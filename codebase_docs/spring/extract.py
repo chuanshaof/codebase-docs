@@ -31,6 +31,16 @@ BOXED = {'int': 'Integer', 'long': 'Long', 'double': 'Double', 'float': 'Float',
          'char': 'Character', 'short': 'Short', 'byte': 'Byte'}
 JAVA_LANG = {'String', 'Object', 'Integer', 'Long', 'Double', 'Float', 'Short', 'Byte', 'Boolean', 'Character',
              'Math', 'System', 'StringBuilder', 'Thread', 'Class', 'Enum', 'Number', 'Runtime', 'Iterable'}
+# common classes of JDK packages, for names that come in through a wildcard import (java.util.*)
+JDK_WILDCARD = {'java.util': {'List', 'ArrayList', 'LinkedList', 'Map', 'HashMap', 'LinkedHashMap', 'TreeMap', 'Set', 'HashSet',
+                              'LinkedHashSet', 'TreeSet', 'Collection', 'Collections', 'Arrays', 'Optional', 'Queue', 'Deque',
+                              'ArrayDeque', 'Iterator', 'Objects', 'UUID', 'Date', 'Calendar', 'Properties', 'Random', 'Scanner',
+                              'StringJoiner', 'Locale', 'Comparator', 'EnumMap', 'EnumSet', 'Stack', 'Vector', 'Hashtable'},
+                'java.util.concurrent': {'ConcurrentHashMap', 'ConcurrentMap', 'CompletableFuture', 'Future', 'ExecutorService',
+                                         'Executors', 'TimeUnit', 'CopyOnWriteArrayList', 'ExecutionException'},
+                'java.io': {'File', 'InputStream', 'OutputStream', 'Reader', 'Writer', 'IOException', 'BufferedReader',
+                            'InputStreamReader', 'ByteArrayOutputStream', 'ByteArrayInputStream', 'PrintWriter', 'Serializable'},
+                'java.time': {'Instant', 'Duration', 'LocalDate', 'LocalDateTime', 'ZonedDateTime', 'ZoneId', 'OffsetDateTime'}}
 LOGGING = re.compile(r'(^|\.)(Logger|Log|LogFactory)$|^org\.slf4j|^org\.apache\.(log4j|logging|commons\.logging)')
 ENUM_METHODS = {'name', 'ordinal', 'compareTo', 'values', 'valueOf', 'getDeclaringClass'}
 OBJECT_METHODS = {'toString', 'equals', 'hashCode', 'getClass', 'notify', 'notifyAll', 'wait', 'clone', 'finalize'}
@@ -194,7 +204,10 @@ def resolve(raw, ctx, scope):
     for c in cands:
         if c in types:
             return c
-    return ctx['imports'][head] + tail if head in ctx['imports'] else t
+    if head in ctx['imports']:
+        return ctx['imports'][head] + tail
+    # shortcut: only the common JDK names in JDK_WILDCARD are known; another one from java.util.* stays a bare name
+    return next((w + '.' + t for w in ctx['wildcards'] if t in JDK_WILDCARD.get(w, ())), t)
 
 
 def var_type(raw, ctx, scope):

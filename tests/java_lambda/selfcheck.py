@@ -88,6 +88,7 @@ checks = {
         and 'onboarding onto a Java (AWS Lambda) codebase' in prompt and 'Java Lambda project' in prompt
         and 'IngestHandler#handleRequest' in prompt and 'DailyReport#generate' in prompt,
     'log line with "from the ..." is not SQL': not any(s['op'] == '?' or 'the' in s['tables'] for n in nodes.values() for s in n.get('sql', [])),
+    'JDK type from a wildcard import (java.util.*) is not an integration': not any('List' in k for k in nodes if k.startswith('ext:')),
     'same class in two folders of one repo is reported': 'defined more than once' in (dup := duplicate_case())
         and 'com.acme.Svc (app-v1/' in dup,
     'docs: each function with the tables and services it reaches':
