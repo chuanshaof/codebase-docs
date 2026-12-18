@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # works under python -I too
-from docs import reach  # noqa: E402
+from docs import path_types, reach  # noqa: E402
 from report import Graph  # noqa: E402
 
 TABLE_DEPTH = 4  # tables reached deeper than this are incidental (lookups of reference data)
@@ -29,33 +29,6 @@ For each question write a "## Q<n>" heading, then:
 - the answer, naming classes as `ClassName` or `ClassName.method` and tables as `table_name`, in backticks;
 - one line per gap: "GAP: <what you needed and could not find>", whenever the docs did not say.
 If the docs do not answer a question at all, write only the GAP lines. Nothing else."""
-
-
-def path_types(G, start, depth=6):
-    """Project classes reached from a method through calls and links, nearest first."""
-    seen, order, todo = {start}, [], [(start, 0)]
-    while todo:
-        mid, d = todo.pop(0)
-        m = G.methods.get(mid)
-        if m is not None and m['kind'] == 'inherited' and m['type'] in G.nodes:  # e.g. Spring Data save() on a repository
-            name = G.nodes[m['type']]['name']
-            if name not in order:
-                order.append(name)
-            continue
-        if m is None or m['kind'] != 'method' or (mid != start and (G.is_accessor(m) or re.match(r'^set[A-Z]', m['name']))):
-            continue  # getters and setters on data objects are not steps of a flow
-        name = G.nodes[m['type']]['name']
-        if name not in order and G.nodes[m['type']]['role'] != 'entity':
-            order.append(name)
-        if d >= depth:
-            continue
-        for e in G.out[mid]:
-            if e['kind'] in ('calls', 'remote'):
-                for nxt in [e['dst']] + G.impls.get(e['dst'], []):
-                    if nxt not in seen:
-                        seen.add(nxt)
-                        todo.append((nxt, d + 1))
-    return order
 
 
 def questions(G):

@@ -133,7 +133,7 @@ checks = {
     'multi-repo: Feign method is not an entry point; external URL reported unmatched': not any(
         n.get('entry') for n in mg['nodes'] if 'NotifierClient#' in n['id']) and "['POST /charges']" in run_multi.stdout,
     'multi-repo docs: endpoint reaches the other repo table; links table; files prefixed by repo': 
-        '| POST | `/api/support/orders/{id}/resend-receipt` | `resendReceipt` (line 16) | notifications |' in mdocs.get('4-api.md', '')
+        '| POST | `/api/support/orders/{id}/resend-receipt` | `resendReceipt` (line 26) | notifications' in mdocs.get('4-api.md', '')
         and '| http | `POST /api/notifications/{id}/resend` | `NotifierClient.resend` | `ResendController.resend` | yes |' in mdocs.get('6-integrations.md', '')
         and '`mock-notifier/src/main/java/com/acme/notifier/web/ResendController.java`' in mdocs.get('4-api.md', ''),
     'kotlin: endpoint, constructor injection, top-level function, Kotlin->Java call': mg and {
@@ -148,6 +148,10 @@ checks = {
     'deskcheck: grading counts named classes, tables, gaps, and lists what was missed':
         '| 3/8 | 1/2 | 1 | `EmailNotificationService`' in desk and '`SmsGateway`' in desk and '| 3/4 | 1/1 | 0 |' in desk
         and '- Q1: the docs do not say what happens after the payment event is published' in desk,
+    'docs: @ModelAttribute method counts for every handler; path column lists classes nearest first':
+        '| `resendReceipt` (line 26) | notifications, orders | JdbcTemplate | NotifierClient, OrderRepository, ResendController, NotificationLog |' in mdocs.get('4-api.md', ''),
+    'docs: JPQL entity name shown as its table in the SQL tables list':
+        '| `orders` | SELECT in `OrderRepository.findWithItems` |' in mdocs.get('5-data-model.md', '') and '| `Order` |' not in mdocs.get('5-data-model.md', ''),
     'ask: task lists controllers and entities': 'Controllers: OrderController, PaymentWebhookController, SupportController' in prompt and 'Entities: LoyaltyAccount, LoyaltyAudit, Order, OrderItem' in prompt,
 }
 for name, ok in checks.items():

@@ -52,9 +52,52 @@ def one_liners(text):
     return out
 
 
+def seeds(G, start):
+    """Where a request starts: the handler, plus the @ModelAttribute methods Spring runs before every handler of that controller."""
+    if not hasattr(G, 'model_attrs'):
+        G.model_attrs = defaultdict(list)
+        for m in G.methods.values():
+            if m['kind'] == 'method' and any(a['name'] == 'ModelAttribute' for a in m.get('annotations', [])):
+                G.model_attrs[m['type']].append(m['id'])
+    m = G.methods.get(start)
+    extra = G.model_attrs.get(m['type'], []) if m and (m.get('entry') or {}).get('kind') == 'http' else []
+    return [start] + [x for x in extra if x != start]
+
+
+def path_types(G, start, depth=6):
+    """Project classes reached from a method through calls and links, nearest first."""
+    seen = set(seeds(G, start))
+    order, todo = [], [(x, 0) for x in seeds(G, start)]
+    seen_starts = set(seen)
+    while todo:
+        mid, d = todo.pop(0)
+        m = G.methods.get(mid)
+        if m is not None and m['kind'] == 'inherited' and m['type'] in G.nodes:  # e.g. Spring Data save() on a repository
+            name = G.nodes[m['type']]['name']
+            if name not in order:
+                order.append(name)
+            continue
+        if m is None or m['kind'] != 'method' or (mid not in seen_starts and (G.is_accessor(m) or re.match(r'^set[A-Z]', m['name']))):
+            continue  # getters and setters on data objects are not steps of a flow
+        name = G.nodes[m['type']]['name']
+        if name not in order and G.nodes[m['type']]['role'] != 'entity':
+            order.append(name)
+        if d >= depth:
+            continue
+        for e in G.out[mid]:
+            if e['kind'] in ('calls', 'remote'):
+                for nxt in [e['dst']] + G.impls.get(e['dst'], []):
+                    if nxt not in seen:
+                        seen.add(nxt)
+                        todo.append((nxt, d + 1))
+    return order
+
+
 def reach(G, start, depth=6):
     """Entities/tables and external systems reachable from a method through project calls."""
-    data, ext, seen, todo = set(), set(), {start}, [(start, 0)]
+    data, ext = set(), set()
+    seen = set(seeds(G, start))
+    todo = [(x, 0) for x in seeds(G, start)]
     while todo:
         mid, d = todo.pop()
         m = G.methods.get(mid)
@@ -169,15 +212,15 @@ def main():
         api += ['', f"## {G.tname(c)}", f"`{t['file']}`" + (f" — {t['doc']}" if t.get('doc') else '')]
         if ctrl_notes.get(t['name']):
             api.append(ctrl_notes[t['name']])
-        api += ['', '| verb | path | handler | reaches data | reaches external |', '|---|---|---|---|---|']
+        api += ['', '| verb | path | handler | reaches data | reaches external | goes through (nearest first) |', '|---|---|---|---|---|---|']
         for m in sorted(by_ctrl[c], key=lambda m: (m['entry']['path'], m['entry']['verb'])):
             data, ext = reach(G, m['id'])
-            api.append(f"| {m['entry']['verb']} | `{m['entry']['path']}` | `{m['name']}` (line {m['line']}) | {short(data)} | {short(ext, 3)} |")
+            api.append(f"| {m['entry']['verb']} | `{m['entry']['path']}` | `{m['name']}` (line {m['line']}) | {', '.join(data)} | {short(ext, 3)} | {short(path_types(G, m['id'])[1:], 6)} |")
     if other:
-        api += ['', '## Other entry points (messages, schedules, startup)', '| kind | detail | handler | reaches data | reaches external |', '|---|---|---|---|---|']
+        api += ['', '## Other entry points (messages, schedules, startup)', '| kind | detail | handler | reaches data | reaches external | goes through (nearest first) |', '|---|---|---|---|---|---|']
         for m in sorted(other, key=lambda m: (m['entry']['kind'], m['id'])):
             data, ext = reach(G, m['id'])
-            api.append(f"| {m['entry']['kind']} | {m['entry'].get('detail', '')} | `{G.tname(m['type'])}.{m['name']}` ({G.nodes[m['type']]['file']}) | {short(data)} | {short(ext, 3)} |")
+            api.append(f"| {m['entry']['kind']} | {m['entry'].get('detail', '')} | `{G.tname(m['type'])}.{m['name']}` ({G.nodes[m['type']]['file']}) | {', '.join(data)} | {short(ext, 3)} | {short(path_types(G, m['id'])[1:], 6)} |")
     written['api.md'] = api
 
     # data model
@@ -214,7 +257,7 @@ def main():
     for m in G.methods.values():
         for q in m.get('sql', []):
             for tb in q['tables']:
-                sqlt[tb].add(f"{q['op']} in `{G.tname(m['type'])}.{m['name']}`")
+                sqlt[G.ent_table.get(tb, tb)].add(f"{q['op']} in `{G.tname(m['type'])}.{m['name']}`")
     if sqlt:
         dm += ['', '## Tables used from SQL, JPQL and DynamoDB calls', '| table | used by |', '|---|---|']
         dm += [f"| `{tb}` | {'; '.join(sorted(v))} |" for tb, v in sorted(sqlt.items())]
