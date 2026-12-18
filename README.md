@@ -1,0 +1,100 @@
+# analyze-java-projects
+
+Build a knowledge graph of an inherited Java codebase **locally**, then hand an LLM one compact
+digest in **one call**. The LLM never reads the raw repo and never runs an agent loop. An agent
+loop re-sends its context on every turn, and that is expensive without prompt caching.
+
+## Pipeline
+
+```
+Java repo ──(1) extract.py──> graph.json ──(2) report.py──> digest.md ──(3) one LLM call──> overview / flow docs
+             tree-sitter, local      queryable graph     flows + catalog,       (part 2, not built yet)
+                                                         token-budgeted
+```
+
+Stages 1 and 2 run locally and cost no tokens.
+
+### Stage 1: `javakg/extract.py`: parse and resolve
+
+- Parses every `.java` file with tree-sitter. No compile is needed, no dependency jars, and a broken
+  build still works. Files with syntax errors are reported and give a partial graph.
+- **Nodes:** types (class, interface, enum, record, nested), methods, inherited framework methods
+  (for example `OrderRepository.save` from `JpaRepository`), and external collaborators called through
+  fields (`RestTemplate`, `KafkaTemplate`, `JdbcTemplate`...).
+- **Edges:** `extends`, `implements`, `has_field`, `calls`, `instantiates`, `overrides`.
+- **Call resolution:** finds the receiver type from locals, parameters, fields (including
+  superclasses and outer classes), `var` initializers, chained project calls, static imports and
+  nested types. Calls on JDK types (String, collections, BigDecimal) are classed as noise.
+- **Semantics:** role (controller, service, repository, entity, ...), entry points (HTTP with full
+  path and verb, `@Scheduled`, Kafka/Rabbit/JMS/SQS listeners, `@EventListener`, `main`, servlets,
+  `MessageListener`, Quartz `Job`, `CommandLineRunner`), repository-to-entity-to-table mapping, raw SQL
+  tables, `@Value`/`@ConfigurationProperties` keys, Maven/Gradle modules and dependencies.
+- **Config files:** only the keys of `application*.yml/.properties` are read. Values are never read,
+  so secrets cannot reach the digest.
+- **Report:** prints the call resolution rate, the top unresolved receivers and parse errors. It
+  warns when there are no entry points or when resolution is below 70%.
+- **Other frameworks:** all framework knowledge sits in the tables at the top of the file
+  (`ROLE_ANNOTATIONS`, `HTTP_VERBS`, `TRIGGERS`, `ENTRY_SUPERTYPES`). Add your stack there.
+
+### Stage 2: `javakg/report.py`: flows and digest
+
+`digest.md` has these sections, in order of value:
+
+1. Overview: modules, dependencies, config keys.
+2. Entry point table.
+3. **Flows**: a call tree from each entry point. Getters are hidden. Setters keep their arguments,
+   so state changes such as `Order.setStatus(OrderStatus.PAID)` show. Each line carries its DB table,
+   SQL, external call with its first argument (topic, SQL, URL), and `@Transactional`. An interface
+   with one implementation is shown through that implementation. An interface with several lists
+   them all.
+4. Data and integrations: entities and tables, raw SQL tables, external systems.
+5. Type catalog: signatures, first line of javadoc, enum values, `@Profile`/`@Conditional*`. Types
+   are ranked by connectivity, and the least connected are cut first when `--budget` runs out.
+6. Health: possibly unused types and methods, hotspots, analysis gaps. The gaps tell the LLM where
+   the graph is blind.
+
+## Run
+
+```sh
+python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Windows path; bin/ on Linux/mac
+.venv/Scripts/python javakg/extract.py <path-to-java-repo> -o out/graph.json
+.venv/Scripts/python javakg/report.py out/graph.json --budget 30000 --depth 8
+.venv/Scripts/python javakg/selfcheck.py        # 20 checks against mock-project/
+```
+
+`mock-project/` is a stand-in Spring Boot order service. It has REST, a webhook, Kafka in and out,
+a scheduler, JPA plus raw JDBC, a REST client, mail, an interface with 1 and with 2 implementations,
+a legacy servlet, a static import and dead code.
+
+## Known limits (static analysis)
+
+- No Spring wiring: the graph cannot see which `@Profile` bean is live, `@Bean` factory methods, or
+  XML config. Calls through reflection or AOP are not visible.
+- The types of lambda parameters are not inferred (`items.forEach(i -> i.getSku())`). Calls on the
+  results of library calls (`findById(id).orElseThrow()...`) are not followed. Both show up in
+  "Analysis gaps".
+- SQL tables come from regexes on string literals. MyBatis XML mappers and JPQL `@NamedQuery` in XML
+  are not read yet.
+- Token counts are estimated as chars/4.
+
+## Existing tools (researched 2026-12)
+
+| Tool | What it is | Why not used as-is |
+|---|---|---|
+| [jQAssistant](https://github.com/jQAssistant) | Scans Java/Maven into Neo4j and is queried with Cypher | Needs a working Maven build and Neo4j. It has no flows or LLM digest. Strong for ad-hoc queries later. |
+| [GitNexus](https://cdn.jsdelivr.net/gh/abhigyanpatwari/GitNexus@main/README.md) | Code graph plus MCP server, with call chains and impact analysis | PolyForm **Noncommercial** licence: check before use at work. It is MCP-based, so an agent queries it many times. |
+| [code-graph-rag](https://github.com/oc-andrey-zaharov/codegraph-core) | Tree-sitter, Memgraph, MCP; Java supported | Needs a graph DB server. It is built for agent queries, not one pass. |
+| [codegraph (optave)](https://github.com/optave/ops-codegraph-tool/wiki) | Tree-sitter into SQLite, 34 languages | Generic. It has no Spring roles, endpoints or flows. |
+| [Codebase-Memory (paper)](https://arxiv.org/abs/2603.27277) | Tree-sitter into SQLite, exposed through MCP | Same agent-loop model. |
+| [AST graphs vs LLM-built graphs (paper)](https://arxiv.org/abs/2601.08773) | Benchmark on Java repos | Evidence for this design: the deterministic AST graph was more complete and cost about $0.32 against $6.80 for the LLM-built one. |
+
+The existing tools solve "let an agent query the code". This tool solves "pre-digest everything
+so one call can explain it". The graph is plain JSON, so it can still be loaded into Neo4j or
+SQLite later.
+
+## Part 2 (next)
+
+Build one prompt from `digest.md`, plus the source bodies of the highest-value methods (entry
+handlers and hubs, ranked) up to the budget, plus a fixed instruction. That instruction asks for
+every deliverable in a single structured response: system overview, a narrative for each flow, a
+domain glossary, risks, and open questions.
