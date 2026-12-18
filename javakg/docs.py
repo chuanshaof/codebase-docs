@@ -34,7 +34,8 @@ def parse_answer(text):
             parts[cur] = []
         elif cur:
             parts[cur].append(line)
-    return {k: '\n'.join(v).strip() for k, v in parts.items()}
+    # drop a leading "# title": each file has its own heading
+    return {k: re.sub(r'\A#\s[^\n]*\n+', '', '\n'.join(v).strip()) for k, v in parts.items()}
 
 
 def one_liners(text):
@@ -168,13 +169,14 @@ def main():
     dm = ['# Data model', nav, '', f"{len(entities)} JPA entities. Relations are fields whose type names another entity.", '',
           '| entity | table | repository | meaning |', '|---|---|---|---|']
     for t in entities:
-        dm.append(f"| [{G.tname(t['id'])}](#{t['name'].lower()}) | `{t.get('table') or t['name']}` | "
+        tbl = f"`{t['table']}`" if t.get('table') else '- (no @Table)'
+        dm.append(f"| [{G.tname(t['id'])}](#{t['name'].lower()}) | {tbl} | "
                   f"{', '.join(G.tname(r['id']) for r in repos[t['id']]) or '-'} | {ent_notes.get(t['name'], t.get('doc') or '')} |")
     for t in entities:
         fields = {n: f for n, f in t['fields'].items() if not f['static']}
         rel = [f"{n} -> {w}" for n, f in fields.items() for w in re.findall(r'[A-Z]\w*', f['type_raw']) if w in names and w != t['name']]
         enums = [(n, G.nodes[f['type']]) for n, f in fields.items() if f.get('type') in G.nodes and G.nodes[f['type']].get('constants')]
-        dm += ['', f"## {t['name']}", f"`{t['file']}`, table `{t.get('table') or t['name']}`" + (f" — {t['doc']}" if t.get('doc') else '')]
+        dm += ['', f"## {t['name']}", f"`{t['file']}`" + (f", table `{t['table']}`" if t.get('table') else '') + (f" — {t['doc']}" if t.get('doc') else '')]
         if ent_notes.get(t['name']):
             dm.append(ent_notes[t['name']])
         dm.append('- fields: ' + ', '.join(f"{n}: {f['type_raw']}" for n, f in fields.items()))
