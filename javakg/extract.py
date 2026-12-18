@@ -25,6 +25,8 @@ TYPE_DECLS = {'class_declaration': 'class', 'interface_declaration': 'interface'
 PRIMS = {'void', 'boolean', 'byte', 'short', 'int', 'long', 'char', 'float', 'double', 'var'}
 JAVA_LANG = {'String', 'Object', 'Integer', 'Long', 'Double', 'Float', 'Short', 'Byte', 'Boolean', 'Character',
              'Math', 'System', 'StringBuilder', 'Thread', 'Class', 'Enum', 'Number', 'Runtime', 'Iterable'}
+LOGGING = re.compile(r'(^|\.)(Logger|Log|LogFactory)$|^org\.slf4j|^org\.apache\.(log4j|logging|commons\.logging)')
+ENUM_METHODS = {'name', 'ordinal', 'compareTo', 'values', 'valueOf', 'getDeclaringClass'}
 OBJECT_METHODS = {'toString', 'equals', 'hashCode', 'getClass', 'notify', 'notifyAll', 'wait', 'clone', 'finalize'}
 
 # Framework knowledge lives in these tables only; extend them for other stacks.
@@ -205,7 +207,7 @@ def parse_file(path, root):
     src = path.read_bytes()
     tree = PARSER.parse(src)
     rel = path.relative_to(root).as_posix()
-    ctx = {'package': '', 'imports': {}, 'wildcards': [], 'static_imports': {}, 'file': rel}
+    ctx = {'package': '', 'imports': {}, 'wildcards': [], 'static_imports': {}, 'static_wildcards': [], 'file': rel}
     for n in tree.root_node.named_children:
         if n.type == 'package_declaration':
             ctx['package'] = txt(n.named_children[-1]) if n.named_children else ''
@@ -214,7 +216,7 @@ def parse_file(path, root):
             name = re.sub(r'^import\s+(static\s+)?|;$', '', s).strip().replace(' ', '')
             static = re.match(r'import\s+static', s) is not None
             if name.endswith('.*'):
-                ctx['wildcards'].append(name[:-2])  # shortcut: static wildcard imports treated as types, fine for lookup
+                ctx['static_wildcards' if static else 'wildcards'].append(name[:-2])
             elif static:
                 cls, _, member = name.rpartition('.')
                 ctx['static_imports'][member] = cls
@@ -392,6 +394,8 @@ class Body:
             obj = self.expr_type(n.child_by_field_name('object'))
             fname = txt(n.child_by_field_name('field'))
             if is_project(obj):
+                if fname in types[obj].get('constants', []):
+                    return obj  # enum constant
                 return find_field(obj, fname) or resolve(fname, types[obj]['_ctx'], obj)
             return f'{obj}.{fname}' if obj else None  # e.g. System.out: library, not project
         if k == 'method_invocation':
@@ -399,7 +403,9 @@ class Body:
             if r['kind'] == 'project':
                 tm = methods[r['target']]
                 return resolve(tm['returns'], types[tm['type']]['_ctx'], tm['type']) if tm['returns'] else None
-            return None
+            # library call results (StringBuilder chains, streams) are library objects; inherited ones
+            # (repo.findById) may hold project types, so those stay unknown
+            return 'library-result' if r['kind'] in ('ignored', 'external') else None
         if k in ('object_creation_expression', 'cast_expression'):
             return resolve(txt(n.child_by_field_name('type')), self.ctx, self.scope)
         if k == 'parenthesized_expression':
@@ -428,9 +434,15 @@ class Body:
             target = find_method(self.scope, name, nargs, with_outer=True)
             if target:
                 res = {'kind': 'project', 'target': target}
-            elif name in self.ctx['static_imports'] and is_project(self.ctx['static_imports'][name]):
-                tgt = find_method(self.ctx['static_imports'][name], name, nargs)
-                res = {'kind': 'project', 'target': tgt} if tgt else res
+            elif name in self.ctx['static_imports']:
+                cls = self.ctx['static_imports'][name]
+                tgt = find_method(cls, name, nargs) if is_project(cls) else None
+                res = {'kind': 'project', 'target': tgt} if tgt else {'kind': 'ignored'}
+            elif any(find_method(w, name, nargs) for w in self.ctx['static_wildcards'] if is_project(w)):
+                w = next(w for w in self.ctx['static_wildcards'] if is_project(w) and find_method(w, name, nargs))
+                res = {'kind': 'project', 'target': find_method(w, name, nargs)}
+            elif any(not is_project(w) for w in self.ctx['static_wildcards']):
+                res = {'kind': 'ignored'}  # shortcut: assumed to come from the library static wildcard import
             elif self.t['external_supers']:
                 res = {'kind': 'inherited', 'recv': self.scope, 'name': name}
         else:
@@ -441,13 +453,14 @@ class Body:
                 target = find_method(recv, name, nargs)
                 if target:
                     res = {'kind': 'project', 'target': target}
-                elif name in OBJECT_METHODS:
+                elif name in OBJECT_METHODS or (types[recv]['type_kind'] == 'enum' and name in ENUM_METHODS):
                     res = {'kind': 'ignored'}
                 elif types[recv]['external_supers'] or any(types[a]['external_supers'] for a in ancestors(recv)):
                     res = {'kind': 'inherited', 'recv': recv, 'name': name}
                 else:
                     unresolved_samples[f'{types[recv]["name"]}.{name}'] += 0 if self.t['test'] else 1
-            elif self.is_field_ref(obj) and not recv.startswith(('java.', 'javax.')) and recv.split('.')[0] not in JAVA_LANG:
+            elif self.is_field_ref(obj) and not recv.startswith(('java.', 'javax.')) and recv.split('.')[0] not in JAVA_LANG \
+                    and not LOGGING.search(recv):
                 # a collaborator held in a field (RestTemplate, KafkaTemplate...); JDK-typed fields are data, not integrations
                 res = {'kind': 'external', 'recv': recv, 'name': name}
             else:
@@ -472,7 +485,9 @@ class Body:
             elif k == 'enhanced_for_statement':
                 self.locals[txt(n.child_by_field_name('name'))] = resolve(txt(n.child_by_field_name('type')), self.ctx, self.scope)
             elif k == 'catch_formal_parameter':
-                self.locals[txt(n.child_by_field_name('name'))] = None
+                ct = next((x for x in n.named_children if x.type == 'catch_type'), None)
+                first = ct.named_children[0] if ct is not None and ct.named_children else None
+                self.locals[txt(n.child_by_field_name('name'))] = resolve(txt(first), self.ctx, self.scope) if first else None
             elif k == 'lambda_expression':
                 p = n.child_by_field_name('parameters')
                 for x in ([p] if p is not None and p.type == 'identifier' else (p.named_children if p else [])):

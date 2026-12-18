@@ -38,6 +38,9 @@ checks = {
     'used classes not dead': not any(f'- type {n} ' in md for n in ('Money', 'CreateOrderRequest', 'OrderStatus')),
     'enum values': 'values: CREATED, PAID, SHIPPED, EXPIRED, CANCELLED' in md,
     'resolution >= 85%': g['meta']['call_resolution_rate'] >= 0.85,
+    'logger is not an integration': 'Logger' not in md and 'EXT Logger' not in md,
+    'catch var, enum constant, library chain resolved': not any(k.startswith(('e.', 'OrderStatus.', 'OrderStatus.CANCELLED')) or 'toLowerCase' in k
+                                                                for k, _ in g['meta']['unresolved_top']),
 }
 for name, ok in checks.items():
     print(('PASS ' if ok else 'FAIL ') + name)

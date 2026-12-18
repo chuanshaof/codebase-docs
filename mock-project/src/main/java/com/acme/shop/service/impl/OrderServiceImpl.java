@@ -6,6 +6,8 @@ import com.acme.shop.service.*;
 import com.acme.shop.web.CreateOrderRequest;
 import com.acme.shop.util.Money;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +20,7 @@ import java.time.temporal.ChronoUnit;
 @Service
 @RequiredArgsConstructor
 public class OrderServiceImpl implements OrderService {
+    private static final Logger log = LoggerFactory.getLogger(OrderServiceImpl.class);
     private final OrderRepository orderRepository;
     private final InventoryService inventoryService;
     private final PaymentService paymentService;
@@ -35,6 +38,7 @@ public class OrderServiceImpl implements OrderService {
             inventoryService.reserve(line.sku(), line.quantity());
         }
         Order saved = orderRepository.save(order);
+        log.info("Order {} placed", saved.getId());
         paymentService.startPayment(saved.getId(), Money.round(saved.getTotal()));
         return saved;
     }
@@ -48,7 +52,12 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public void cancel(Long id) {
         Order order = findOrder(id);
-        order.getItems().forEach(i -> inventoryService.release(i.getSku(), i.getQuantity()));
+        try {
+            order.getItems().forEach(i -> inventoryService.release(i.getSku(), i.getQuantity()));
+        } catch (IllegalStateException e) {
+            log.warn("Release failed: {}", e.getMessage());
+        }
+        String label = OrderStatus.CANCELLED.name().toLowerCase();
         order.setStatus(OrderStatus.CANCELLED);
         orderRepository.save(order);
         notificationService.orderCancelled(order);
