@@ -18,6 +18,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # works under python -I too
 from report import Graph, dead_code, source_line  # noqa: E402
+import cite  # noqa: E402
 
 # file names carry the reading order: 0-3 read top to bottom, 4-6 are tables to look things up in
 FILES = {'README.md': '0-overview.md', 'architecture.md': '1-architecture.md', 'flows.md': '2-flows.md',
@@ -107,6 +108,21 @@ def main():
             print(f"[docs] WARNING: answer is missing {', '.join(missing)}; those parts stay empty.")
     else:
         print('[docs] no --answer: writing the graph-based parts only.')
+    if ans:  # check every name the model cited against the graph; unknown ones are flagged where they appear
+        idx = cite.Index(g)
+        results = {part: cite.check(text, idx) for part, text in ans.items()}
+        bad = {part: [r[0] for r in res if not r[2]] for part, res in results.items()}
+        ans = {part: cite.mark_unknown(text, bad[part]) for part, text in ans.items()}
+        total, nbad = sum(len(r) for r in results.values()), sum(len(b) for b in bad.values())
+        rep = ['# Citation check', '', f'{total} names cited by the model were checked against the code graph: '
+               f'{total - nbad} found, {nbad} not found. Not-found names are marked "(not found in code)" in the docs; '
+               'check each one by hand. Library classes and prose are not checked.', '',
+               '| part | name | kind | found |', '|---|---|---|---|']
+        rep += [f"| {part} | `{tok}` | {kind} | {'yes' if ok else '**NO**'} |" for part, res in results.items() for tok, kind, ok in res]
+        (out.parent / 'citations.md').write_text('\n'.join(rep) + '\n', 'utf-8')
+        print(f'[docs] citations: {total} checked, {total - nbad} found, {nbad} not found (see {out.parent / "citations.md"})')
+        if nbad:
+            print('[docs] WARNING: not found in code: ' + ', '.join(t for b in bad.values() for t in b)[:400])
     ctrl_notes, ent_notes = one_liners(ans.get('controllers')), one_liners(ans.get('entities'))
     meta, b = g['meta'], g['build']
     link = lambda k: f'[{FILES[k][:-3]}]({FILES[k]})'

@@ -39,12 +39,13 @@ with tempfile.TemporaryDirectory() as d:
                              check=True, capture_output=True, text=True)
     prompt = (Path(d) / 'prompt.md').read_text('utf-8')
     answer = Path(d) / 'answer.md'  # a hand-written answer in the format the task asks for
-    answer.write_text('=== README.md ===\nREADME-TEXT\n=== architecture.md ===\nARCH-TEXT\n=== flows.md ===\nFLOW-TEXT\n'
+    answer.write_text('=== README.md ===\nREADME-TEXT, see `OrderServiceImpl.placeOrder` and `OrderServiceImpl.refundEverything`\n=== architecture.md ===\nARCH-TEXT\n=== flows.md ===\nFLOW-TEXT\n'
                       '=== risks.md ===\nRISK-TEXT\n=== controllers ===\n- OrderController: CTRL-NOTE\n'
                       '=== entities ===\n- Order: ENT-NOTE\n', 'utf-8')
     run_docs = subprocess.run([sys.executable, HERE / 'docs.py', graph, '--answer', answer, '-o', Path(d) / 'docs'],
                               check=True, capture_output=True, text=True)
     docs = {p.name: p.read_text('utf-8') for p in (Path(d) / 'docs').glob('*.md')}
+    citations = (Path(d) / 'citations.md').read_text('utf-8') if (Path(d) / 'citations.md').exists() else ''
 
 entries = {n['id'].split('.')[-1]: n['entry'] for n in g['nodes'] if n.get('entry')}
 checks = {
@@ -104,6 +105,9 @@ checks = {
         and g['build']['modules'][0]['spring_boot'] == '3.2.5' and 'Java 17, Spring Boot 3.2.5' in docs['0-overview.md'],
     'change hotspots from git history': [(h['file'], h['commits'], h['fixes']) for h in g.get('source', {}).get('hotspots', [])][:1]
         == [('src/main/java/com/acme/shop/service/InventoryService.java', 2, 1)] and '| file | commits | fixes | last change |' in docs['3-risks.md'],
+    'citations: invented name flagged, real one not': '`OrderServiceImpl.refundEverything` (not found in code)' in docs['0-overview.md']
+        and '`OrderServiceImpl.placeOrder` (not found' not in docs['0-overview.md'] and '| README.md | `OrderServiceImpl.refundEverything` | member | **NO** |' in citations
+        and 'citations.md' not in docs,
     'ask: task lists controllers and entities': 'Controllers: OrderController, PaymentWebhookController' in prompt and 'Entities: LoyaltyAccount, LoyaltyAudit, Order, OrderItem' in prompt,
 }
 for name, ok in checks.items():
