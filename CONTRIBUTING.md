@@ -105,6 +105,8 @@ with `codebase_docs/spring/extract.py tests/spring/mock-project -o out/graph.jso
     collaborator outside the code, such as an HTTP or messaging client).
 - **`edges`**: `src`, `dst`, `kind` (`extends`, `implements`, `has_field`, `calls`, `instantiates`,
   `overrides`, `remote`), plus `line` and call details.
+- **`item_shapes`**: for a table with no entity class, what the code writes to it: `{table: {keys: [...],
+  attributes: {name: type}}}`. Inferred from writes; optional.
 - **`links`**: calls between repos or services: `kind` (`http`, `message`), `via`, `from`, `to`.
 
 A stack that cannot fill a field leaves it out or empty. It must not guess. If the core needs a

@@ -465,7 +465,23 @@ def main():
     if sqlt:
         dm += ['', f'## Tables used from {G.rules.QUERY_SOURCES}', '| table | used by |', '|---|---|']
         dm += [f"| `{tb}` | {'; '.join(sorted(v))} |" for tb, v in sorted(sqlt.items())]
+    shapes = g.get('item_shapes', {})  # tables with no entity class: the keys and attributes the code writes
+    if shapes:
+        dm += ['', '## Items written by this code (tables with no entity class)',
+               'Inferred from the calls that write them. Other code writing the same table may add attributes.', '',
+               '| table | key | attributes |', '|---|---|---|']
+        dm += [f"| `{tb}` | {', '.join(f'`{k}`' for k in sh['keys']) or '-'} | "
+               f"{', '.join(f'`{a}` {ty}' for a, ty in sh['attributes'].items()) or '-'} |" for tb, sh in shapes.items()]
     written['ref/data-model.md'] = dm
+    tabled_names = {t['table'] for t in entities if t.get('table')}
+
+    def shape_note(tb):
+        sh = shapes.get(tb)
+        if not sh:
+            return ''
+        return '; '.join(x for x in (('key ' if len(sh['keys']) == 1 else 'keys ') + ', '.join(f'`{k}`' for k in sh['keys']) if sh['keys'] else '',
+                                     'attributes this code writes: ' + ', '.join(f'`{a}` {ty}' for a, ty in sh['attributes'].items())
+                                     if sh['attributes'] else '') if x)
     erd = diagrams.er(G, entities)
     tabled = [t for t in entities if t.get('table')]
     written['data-model.md'] = ['# Data model', nav, '',
@@ -474,7 +490,8 @@ def main():
         ['', '## Core entities', 'The most connected entities and how they relate (one-to-many: `||--o{`).', ''] + erd if erd else []) + [
         '', '## All tables', '| table | entity | meaning |', '|---|---|---|'] + [
         f"| `{t['table']}` | [{t['name']}](reference/data-model.md#{t['name'].lower()}) | {ent_notes.get(t['name'], t.get('doc') or '')} |"
-        for t in sorted(tabled, key=lambda t: t['table'])]
+        for t in sorted(tabled, key=lambda t: t['table'])] + [  # tables only the queries name: no entity class
+        f"| `{tb}` | - | {shape_note(tb)} |" for tb in sorted(set(sqlt) - tabled_names)]
 
     # integrations
     ext = defaultdict(lambda: defaultdict(set))

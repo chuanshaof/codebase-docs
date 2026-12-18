@@ -66,6 +66,10 @@ HANDLER_VALUE = r'''["']?([A-Za-z_][\w$]*(?:\.[A-Za-z_][\w$]*)+)(?:::([A-Za-z_]\
 DEPLOY_HANDLER = re.compile(r'''^\s*-?\s*["']?[Hh]andler["']?\s*[:=]\s*''' + HANDLER_VALUE + r'\s*,?\s*(#.*)?$')
 CDK_HANDLER = re.compile(r'\.handler\(\s*' + HANDLER_VALUE + r'\s*\)')  # in .java/.kt: `handler = x.y` there is code, not config
 DEPLOY_FILES = re.compile(r'.*\.(ya?ml|json|tf|java|kt)$')
+# an attribute value of the low-level DynamoDB client: AttributeValue.builder().s(..), AttributeValue.fromN(..), v1 withS(..)
+AV_TYPE = re.compile(r'AttributeValue(?:\.builder\(\)\s*\.|\.from|\(\)\s*\.with)(s|n|b|bool|ss|ns|bs|l|m|nul)\(', re.I)
+AV_WORDS = {'s': 'string', 'n': 'number', 'b': 'binary', 'bool': 'boolean', 'ss': 'string set', 'ns': 'number set',
+            'bs': 'binary set', 'l': 'list', 'm': 'map', 'nul': 'null'}
 TABLE_INIT = re.compile(r'\.table(?:Name)?\(\s*"([^"]+)"\s*,\s*TableSchema\.from\w*\(\s*([\w.]+)\.class')
 HTTP_VERBS = {'GetMapping': 'GET', 'PostMapping': 'POST', 'PutMapping': 'PUT', 'DeleteMapping': 'DELETE',
               'PatchMapping': 'PATCH', 'RequestMapping': 'ANY',
@@ -623,6 +627,22 @@ class Body:
         self.memo[key] = res
         return res
 
+    def item_attrs(self, n, nm, args):
+        """DynamoDB item attributes this method writes: Map.of("k", AttributeValue..), item.put(K, AttributeValue..);
+        a Map.of inside .key(..) names the key."""
+        a = [x for x in args.named_children if 'comment' not in x.type] if args is not None else []
+        obj = n.child_by_field_name('object')
+        pairs = list(zip(a[::2], a[1::2])) if nm == 'of' and obj is not None and txt(obj) == 'Map' else \
+            [(a[0], a[1])] if nm == 'put' and len(a) == 2 else []
+        up = n.parent.parent if n.parent is not None and n.parent.type == 'argument_list' else None
+        is_key = up is not None and up.type == 'method_invocation' and txt(up.child_by_field_name('name')) == 'key'
+        for k, v in pairs:
+            t, name = AV_TYPE.search(txt(v)), self.table_name(k)
+            if t and name:
+                self.m.setdefault('_attrs', {})[name] = AV_WORDS[t.group(1).lower()]
+                if is_key:
+                    self.m.setdefault('_keys', set()).add(name)
+
     def on_request(self, n):
         """x.tableName(..) on a DynamoDB request builder (GetItemRequest.builder(), b -> b.tableName in a client call),
         not on deploy setup that creates the table (CDK TableProps.builder().tableName)."""
@@ -708,6 +728,7 @@ class Body:
                         methods[dst] = {'id': dst, 'kind': r['kind'], 'name': r['name'], 'type': r['recv']}
                     edges.append({'src': self.m['id'], 'dst': dst, 'kind': 'calls', 'line': line, 'detail': detail})
                 nm = txt(n.child_by_field_name('name'))
+                self.item_attrs(n, nm, args)
                 tname = self.table_name(args.named_children[0]) if nm in ('table', 'tableName') and args is not None \
                     and args.named_children and (nm == 'table' or self.on_request(n)) else None
                 if tname:
@@ -1023,6 +1044,25 @@ def main():
     for ent, tname in dynamo_tables.items():
         if ent in types and not types[ent].get('table'):
             types[ent]['table'] = tname
+    calls = defaultdict(set)
+    for e in edges:
+        if e['kind'] == 'calls':
+            calls[e['src']].add(e['dst'])
+    item_shapes = {}  # low-level DynamoDB table -> the keys and attributes this code writes (no entity class to read)
+    for m in methods.values():
+        tnames = {tn for _, ent, tn in m.get('_dynamo', []) if ent is None and tn}
+        if not tnames:
+            continue
+        near, todo = {m['id']}, [m['id']]
+        for _ in range(2):  # the method and what it calls two levels down: item builders such as toItem(order)
+            todo = [d for s in todo for d in calls[s] if d in methods and d not in near]
+            near.update(todo)
+        # shortcut: what the method writes two calls down is credited to each of its tables; follow the item variable if tables mix
+        for tn in tnames:
+            shape = item_shapes.setdefault(tn, {'keys': set(), 'attributes': {}})
+            for x in near:
+                shape['keys'] |= methods[x].get('_keys', set())
+                shape['attributes'].update(methods[x].get('_attrs', {}))
     for m in methods.values():  # DynamoDB calls become data access entries like SQL
         by_op = defaultdict(set)
         for op, ent, tname in m.get('_dynamo', []):
@@ -1050,6 +1090,8 @@ def main():
         'repos': [{k: v for k, v in r.items() if k not in ('build', 'config_keys')} for r in repos],
         'config_keys': {k: v for r in repos for k, v in r['config_keys'].items()},
         'links': links,
+        'item_shapes': {tn: {'keys': sorted(s['keys']), 'attributes': dict(sorted(s['attributes'].items()))}
+                        for tn, s in sorted(item_shapes.items()) if s['keys'] or s['attributes']},
         'nodes': [{k: v for k, v in t.items() if not k.startswith('_') and k != 'supers_raw'} | {'supers_raw': [s[1] for s in t['supers_raw']]}
                   for t in types.values()]
                  + [{k: (v if k != 'params' else [p[:2] for p in v]) for k, v in m.items() if not k.startswith('_')}

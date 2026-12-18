@@ -87,7 +87,10 @@ Spring knowledge. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps for a new sta
   reported. AWS SDK clients (`S3Client`, `AmazonSQS`...) are integrations wherever they are held: field, local or
   parameter. DynamoDB entities, keys and reads/writes (SDK v1 mapper, v2 enhanced client) show up as data; with the
   low-level client, the table comes from the request's `.tableName(...)`: a literal, a constant, or
-  `System.getenv("X")`, shown as `${X}` (the value is set at deploy time and not read).
+  `System.getenv("X")`, shown as `${X}` (the value is set at deploy time and not read). The item structure is
+  inferred from the writes: keys from `.key(Map.of(..))`, attributes and their types from `Map.of`/`put` with
+  `AttributeValue`, also in helpers the writer calls. It lists only what this code writes. Deploy setup that
+  creates a table (CDK `TableProps.tableName`) is not counted as data access.
 - **History and pin:** records the analysed commit, branch, dirty state, Java/Spring Boot/Kotlin
   versions, and change hotspots (files with most commits and fix commits in 12 months). A shallow
   clone gets a warning: no hotspots without history.
@@ -149,7 +152,7 @@ then use 5-6 and `reference/` to look things up. The data model comes before the
 |---|---|---|
 | `0-overview.md` | what it is, stack, how it is built, where to start | answer + build facts |
 | `1-architecture.md` | modules, layers, security, transactions, errors; diagram of modules and layers | answer + graph |
-| `2-data-model.md` | ER diagram of the core entities, list of tables | graph (+ one line per entity) |
+| `2-data-model.md` | ER diagram of the core entities, list of all tables (with the item structure of tables that have no entity class) | graph (+ one line per entity) |
 | `3-flows.md` | the main flows step by step, each with a call diagram and the tables it writes | answer + graph |
 | `4-risks.md` | ranked risks, questions for the previous team, possibly unused code | answer + graph |
 | `5-api.md` | endpoints grouped by business area, one row each: endpoint, tables it changes, handler | graph (+ one line per controller) |

@@ -1,5 +1,6 @@
 package com.acme.orders.store;
 
+import java.util.HashMap;
 import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -10,12 +11,19 @@ import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 public class AuditLog {
     private static final String TABLE = System.getenv("AUDIT_TABLE");
     private static final String LIMITS_TABLE = "order_limits";
+    private static final String ORDER_ID = "orderId";
     private final DynamoDbClient client = DynamoDbClient.create();
 
     public void record(String orderId) {
-        PutItemRequest request = PutItemRequest.builder().tableName(TABLE)
-                .item(Map.of("orderId", AttributeValue.builder().s(orderId).build())).build();
+        PutItemRequest request = PutItemRequest.builder().tableName(TABLE).item(toItem(orderId)).build();
         client.putItem(request);
+    }
+
+    static Map<String, AttributeValue> toItem(String orderId) {
+        Map<String, AttributeValue> item = new HashMap<>();
+        item.put(ORDER_ID, AttributeValue.builder().s(orderId).build());
+        item.put("at", AttributeValue.fromN(String.valueOf(System.currentTimeMillis())));
+        return item;
     }
 
     public void forget(String orderId) {

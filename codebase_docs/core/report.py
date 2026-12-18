@@ -253,6 +253,9 @@ def main():
     for t in sorted(G.types.values(), key=lambda t: t['id']):
         if t.get('keys'):
             d.append(f"- {G.tname(t['id'])} {G.rules.KEYS_LABEL}: " + ', '.join(f'{k} `{v}`' for k, v in t['keys'].items()))
+    for tb, sh in g.get('item_shapes', {}).items():  # tables with no entity class: what the code writes
+        d.append(f"- table `{tb}` items (inferred from writes): key {', '.join(sh['keys']) or '?'}; "
+                 + ', '.join(f'{a} {ty}' for a, ty in sh['attributes'].items()))
     ext = defaultdict(lambda: defaultdict(set))
     for m in G.methods.values():
         if m['kind'] == 'external':

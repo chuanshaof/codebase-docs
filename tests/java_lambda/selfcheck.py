@@ -97,6 +97,14 @@ checks = {
         and nodes['com.acme.orders.store.AuditLog#forget(String)'].get('sql') == [{'op': 'DYNAMODB WRITE', 'tables': ['${AUDIT_TABLE}']}],
     'deploy setup code that creates a table (CDK TableProps.tableName) is not data access':
         not any(n.get('sql') for k, n in nodes.items() if 'OrdersStack' in k),
+    'low-level DynamoDB items: keys and attributes the code writes, also through a helper that builds the item':
+        g.get('item_shapes') == {
+            '${AUDIT_TABLE}': {'keys': ['orderId'], 'attributes': {'at': 'number', 'orderId': 'string'}},
+            'order_limits': {'keys': ['customerId'], 'attributes': {'customerId': 'string'}}},
+    'ask: the model is told the item shape': '- table `${AUDIT_TABLE}` items (inferred from writes): key orderId; at number, orderId string' in prompt,
+    'docs: every table on the readable data-model page, with the item shape when there is no entity class':
+        '| `${AUDIT_TABLE}` | - | key `orderId`; attributes this code writes: `at` number, `orderId` string |' in docs['2-data-model.md']
+        and '| `orders` | [OrderRecord]' in docs['2-data-model.md'],
     'docs: each function with the tables and services it reaches':
         '| lambda | SQSEvent, function IngestOrdersFunction | `IngestHandler.handleRequest`' in docs['reference/api.md']
         and re.search(r'`IngestHandler\.handleRequest` \([^)]*\) \| \$\{AUDIT_TABLE\}, orders \|  \| DynamoDbClient, DynamoDbTable, S3Client \|', docs['reference/api.md'])
