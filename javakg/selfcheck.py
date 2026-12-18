@@ -18,6 +18,10 @@ with tempfile.TemporaryDirectory() as d:
     g = json.loads(graph.read_text('utf-8'))
     md = digest.read_text('utf-8')
     small_md = small.read_text('utf-8')
+    env = {k: v for k, v in __import__('os').environ.items() if k not in ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN')}
+    run_ask = subprocess.run([sys.executable, HERE / 'ask.py', graph, '--repo', MOCK], env=env,
+                             check=True, capture_output=True, text=True)
+    prompt = (Path(d) / 'prompt.md').read_text('utf-8')
 
 entries = {n['id'].split('.')[-1]: n['entry'] for n in g['nodes'] if n.get('entry')}
 checks = {
@@ -48,6 +52,9 @@ checks = {
     'copy-setters hidden, constant setters kept': 'setCustomerId' not in md.split('## Flows')[1].split('## Data')[0],
     'shared subtree printed once': md.count('- EXT JavaMailSender.send(msg)') == 1 and '(see above)' in md,
     'budget respected': len(small_md) // 4 <= 1500 * 1.05 and 'WARNING' in run_small.stdout,
+    'ask: dry run sends nothing, prompt has digest, handler and service source': 'nothing sent' in run_ask.stdout
+        and '<digest>' in prompt and 'OrderController#create' in prompt and 'OrderServiceImpl#placeOrder' in prompt
+        and '# 7. Where to start reading' in prompt,
     'build tooling (.mvn wrapper) is not app code': not any('MavenWrapper' in n['id'] for n in g['nodes']),
 }
 for name, ok in checks.items():
