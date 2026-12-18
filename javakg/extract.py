@@ -1,0 +1,629 @@
+#!/usr/bin/env python3
+"""Stage 1: parse a Java codebase into a code knowledge graph (graph.json). Local only, no LLM.
+
+Usage: python extract.py <project_root> [-o out/graph.json]
+
+Nodes: types, methods, inherited framework methods (e.g. JpaRepository.save on a repo),
+external dependencies called through fields (RestTemplate, KafkaTemplate, JdbcTemplate...).
+Edges: extends, implements, has_field, calls, instantiates, overrides.
+"""
+import argparse
+import json
+import re
+import sys
+import xml.etree.ElementTree as ET
+from collections import Counter
+from pathlib import Path
+
+import tree_sitter_java
+from tree_sitter import Language, Parser
+
+PARSER = Parser(Language(tree_sitter_java.language()))
+SKIP_DIRS = {'.git', 'target', 'build', 'out', 'node_modules', '.idea', '.gradle', 'bin'}
+TYPE_DECLS = {'class_declaration': 'class', 'interface_declaration': 'interface', 'enum_declaration': 'enum',
+              'record_declaration': 'record', 'annotation_type_declaration': 'annotation'}
+PRIMS = {'void', 'boolean', 'byte', 'short', 'int', 'long', 'char', 'float', 'double', 'var'}
+JAVA_LANG = {'String', 'Object', 'Integer', 'Long', 'Double', 'Float', 'Short', 'Byte', 'Boolean', 'Character',
+             'Math', 'System', 'StringBuilder', 'Thread', 'Class', 'Enum', 'Number', 'Runtime', 'Iterable'}
+OBJECT_METHODS = {'toString', 'equals', 'hashCode', 'getClass', 'notify', 'notifyAll', 'wait', 'clone', 'finalize'}
+
+# Framework knowledge lives in these tables only; extend them for other stacks.
+ROLE_ANNOTATIONS = {'RestController': 'controller', 'Controller': 'controller', 'Path': 'controller',
+                    'ControllerAdvice': 'controller', 'RestControllerAdvice': 'controller',
+                    'Service': 'service', 'Repository': 'repository', 'Mapper': 'repository',
+                    'Component': 'component', 'Configuration': 'config', 'FeignClient': 'client',
+                    'Entity': 'entity', 'Embeddable': 'entity', 'Document': 'entity', 'Table': 'entity'}
+HTTP_VERBS = {'GetMapping': 'GET', 'PostMapping': 'POST', 'PutMapping': 'PUT', 'DeleteMapping': 'DELETE',
+              'PatchMapping': 'PATCH', 'RequestMapping': 'ANY',
+              'GET': 'GET', 'POST': 'POST', 'PUT': 'PUT', 'DELETE': 'DELETE', 'PATCH': 'PATCH'}
+TRIGGERS = {'Scheduled': 'schedule', 'KafkaListener': 'kafka', 'RabbitListener': 'rabbit', 'JmsListener': 'jms',
+            'SqsListener': 'sqs', 'EventListener': 'event', 'TransactionalEventListener': 'event'}
+# Non-annotation entry points: a method with this name in a class extending/implementing this external type.
+ENTRY_SUPERTYPES = {'HttpServlet': {'doGet', 'doPost', 'doPut', 'doDelete', 'service'},
+                    'MessageListener': {'onMessage'}, 'Job': {'execute'},
+                    'CommandLineRunner': {'run'}, 'ApplicationRunner': {'run'}}
+SQL_TABLE_RE = re.compile(r'\b(?:FROM|JOIN|UPDATE|INTO|TABLE)\s+([A-Za-z_][\w.]*)', re.I)
+SQL_OP_RE = re.compile(r'^\s*(SELECT|INSERT|UPDATE|DELETE|MERGE|WITH|CALL)\b', re.I)
+STRING_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
+
+types = {}      # fqn -> type dict (keys starting with _ are not written out)
+methods = {}    # method id -> method dict
+edges = []
+stats = Counter()
+unresolved_samples = Counter()
+
+
+def txt(n):
+    return n.text.decode('utf-8', 'replace') if n is not None else ''
+
+
+def preorder(n):
+    st = [n]  # iterative: long string concatenations nest deeper than Python's recursion limit
+    while st:
+        x = st.pop()
+        yield x
+        st.extend(reversed(x.named_children))
+
+
+def strings(s):
+    return STRING_RE.findall(s)
+
+
+def doc_of(decl):
+    p = decl.prev_named_sibling
+    if p is None or p.type != 'block_comment' or not p.text.startswith(b'/**'):
+        return None
+    t = re.sub(r'^/\*\*|\*/$', '', txt(p))
+    t = ' '.join(re.sub(r'^\s*\*', '', line) for line in t.splitlines()).split(' @')[0]
+    t = ' '.join(t.split())
+    return t[:240] or None
+
+
+def modifiers(decl):
+    for c in decl.children:
+        if c.type == 'modifiers':
+            return c
+    return None
+
+
+def annotations(decl):
+    out = []
+    m = modifiers(decl)
+    for a in (m.named_children if m else []):
+        if a.type not in ('marker_annotation', 'annotation'):
+            continue
+        args = {}
+        al = a.child_by_field_name('arguments')
+        for x in (al.named_children if al else []):
+            if x.type == 'element_value_pair':
+                args[txt(x.child_by_field_name('key'))] = txt(x.child_by_field_name('value'))
+            elif 'comment' not in x.type:
+                args['value'] = txt(x)
+        out.append({'name': txt(a.child_by_field_name('name')).split('.')[-1], 'args': args})
+    return out
+
+
+def has_mod(decl, word):
+    m = modifiers(decl)
+    return m is not None and word in txt(m).split()
+
+
+def base_type(raw):
+    t = re.sub(r'@\w+(\([^)]*\))?\s*', '', raw or '')
+    t = re.sub(r'<.*>', '', t).replace('[]', '').replace('...', '').replace('final ', '').strip()
+    return t
+
+
+def resolve(raw, ctx, scope):
+    """Type name as written -> (fqn, is_project_type). Mirrors Java's lookup order, simplified."""
+    t = base_type(raw)
+    if not t or t in PRIMS:
+        return None
+    head, _, rest = t.partition('.')
+    tail = '.' + rest if rest else ''
+    cands = []
+    s = scope
+    while s:  # nested types of the enclosing chain, then their supertypes' nested types
+        cands.append(s + '.' + t)
+        cands += [sup + '.' + t for sup in types[s].get('_super_fqns', [])]
+        s = types[s]['outer']
+    if head in ctx['imports']:
+        cands.append(ctx['imports'][head] + tail)
+    cands.append((ctx['package'] + '.' if ctx['package'] else '') + t)
+    cands += [w + '.' + t for w in ctx['wildcards']]
+    cands.append(t)
+    for c in cands:
+        if c in types:
+            return c
+    return ctx['imports'][head] + tail if head in ctx['imports'] else t
+
+
+def is_project(fqn):
+    return fqn in types
+
+
+# ---------------------------------------------------------------- pass 1: declarations
+
+def collect(container, ctx, outer, rel, is_test):
+    for decl in container.named_children:
+        if decl.type == 'enum_body_declarations':
+            collect(decl, ctx, outer, rel, is_test)
+        if decl.type not in TYPE_DECLS:
+            continue
+        name = txt(decl.child_by_field_name('name'))
+        fqn = (outer + '.' if outer else (ctx['package'] + '.' if ctx['package'] else '')) + name
+        supers = []
+        for c in decl.children:
+            rel_kind = {'superclass': 'extends', 'super_interfaces': 'implements', 'extends_interfaces': 'extends'}.get(c.type)
+            if rel_kind:
+                lst = c.named_children[0] if c.named_children and c.named_children[0].type == 'type_list' else c
+                supers += [(rel_kind, txt(x)) for x in lst.named_children]
+        t = {'id': fqn, 'kind': 'type', 'type_kind': TYPE_DECLS[decl.type], 'name': name, 'package': ctx['package'],
+             'outer': outer, 'file': rel, 'line': decl.start_point[0] + 1, 'end_line': decl.end_point[0] + 1,
+             'test': is_test, 'abstract': has_mod(decl, 'abstract'), 'annotations': annotations(decl),
+             'doc': doc_of(decl), 'supers_raw': supers, 'fields': {}, '_ctx': ctx, '_methods': []}
+        types[fqn] = t
+        if decl.type == 'record_declaration':  # components = fields + implicit accessors
+            for p in decl.child_by_field_name('parameters').named_children:
+                if p.type == 'formal_parameter':
+                    pn, pt = txt(p.child_by_field_name('name')), txt(p.child_by_field_name('type'))
+                    t['fields'][pn] = {'type_raw': pt, 'static': False, 'annotations': []}
+                    t['_methods'].append(({'name': pn, 'params': [], 'returns': pt, 'synthetic': True}, None))
+        body = decl.child_by_field_name('body')
+        if body is None:
+            continue
+        if decl.type == 'enum_declaration':
+            t['constants'] = [txt(c.child_by_field_name('name')) for c in body.named_children if c.type == 'enum_constant']
+        for m in body.named_children:
+            if m.type in ('field_declaration', 'constant_declaration'):
+                for d in m.named_children:
+                    if d.type == 'variable_declarator':
+                        t['fields'][txt(d.child_by_field_name('name'))] = {
+                            'type_raw': txt(m.child_by_field_name('type')), 'static': has_mod(m, 'static'),
+                            'annotations': annotations(m)}
+            elif m.type in ('method_declaration', 'constructor_declaration', 'compact_constructor_declaration'):
+                params = []
+                pnode = m.child_by_field_name('parameters')
+                for p in (pnode.named_children if pnode else []):
+                    if p.type in ('formal_parameter', 'spread_parameter'):
+                        pn = p.child_by_field_name('name') or next((x for x in p.named_children if x.type == 'variable_declarator'), None)
+                        ptype = p.child_by_field_name('type') or next((x for x in p.named_children if 'type' in x.type), None)
+                        params.append((txt(pn).split('=')[0].strip(), txt(ptype) + ('...' if p.type == 'spread_parameter' else ''),
+                                       annotations(p)))
+                ctor = m.type != 'method_declaration'
+                t['_methods'].append(({'name': '<init>' if ctor else txt(m.child_by_field_name('name')), 'params': params,
+                                       'returns': None if ctor else txt(m.child_by_field_name('type')),
+                                       'annotations': annotations(m), 'static': has_mod(m, 'static'),
+                                       'abstract': m.child_by_field_name('body') is None,
+                                       'public': has_mod(m, 'public') or t['type_kind'] == 'interface',
+                                       'line': m.start_point[0] + 1, 'end_line': m.end_point[0] + 1,
+                                       'doc': doc_of(m)}, m))
+        collect(body, ctx, fqn, rel, is_test)
+
+
+def parse_file(path, root):
+    src = path.read_bytes()
+    tree = PARSER.parse(src)
+    rel = path.relative_to(root).as_posix()
+    ctx = {'package': '', 'imports': {}, 'wildcards': [], 'static_imports': {}, 'file': rel}
+    for n in tree.root_node.named_children:
+        if n.type == 'package_declaration':
+            ctx['package'] = txt(n.named_children[-1]) if n.named_children else ''
+        elif n.type == 'import_declaration':
+            s = txt(n)
+            name = re.sub(r'^import\s+(static\s+)?|;$', '', s).strip().replace(' ', '')
+            static = re.match(r'import\s+static', s) is not None
+            if name.endswith('.*'):
+                ctx['wildcards'].append(name[:-2])  # shortcut: static wildcard imports treated as types, fine for lookup
+            elif static:
+                cls, _, member = name.rpartition('.')
+                ctx['static_imports'][member] = cls
+            else:
+                ctx['imports'][name.rsplit('.', 1)[-1]] = name
+    collect(tree.root_node, ctx, None, rel, '/src/test/' in '/' + rel or '/test/' in '/' + rel)
+    return rel, tree.root_node.has_error, len(src.splitlines())
+
+
+# ---------------------------------------------------------------- pass 2: types, members, roles
+
+def ann(obj, name):
+    return next((a for a in obj.get('annotations', []) if a['name'] == name), None)
+
+
+def ancestors(fqn):
+    seen, todo = [], list(types[fqn].get('_super_fqns', []))
+    while todo:
+        s = todo.pop(0)
+        if s in types and s not in seen:
+            seen.append(s)
+            todo += types[s].get('_super_fqns', [])
+    return seen
+
+
+def link_types():
+    for fqn, t in types.items():
+        t['_super_fqns'] = []
+        t['external_supers'] = []
+    for fqn, t in types.items():  # supers resolved before members: nested-type lookup walks them
+        for rel_kind, raw in t['supers_raw']:
+            r = resolve(raw, t['_ctx'], t['outer'] or None)
+            if is_project(r):
+                t['_super_fqns'].append(r)
+                edges.append({'src': fqn, 'dst': r, 'kind': rel_kind})
+            else:
+                t['external_supers'].append(raw)
+    for fqn, t in types.items():
+        for fname, f in t['fields'].items():
+            f['type'] = resolve(f['type_raw'], t['_ctx'], fqn)
+            v = ann(f, 'Value')
+            if v:
+                t.setdefault('config_keys', []).extend(re.findall(r'\$\{([^}:]+)', v['args'].get('value', '')))
+            if not f['static']:
+                for word in set(re.findall(r'[A-Z]\w*(?:\.\w+)*', f['type_raw'])):
+                    r = resolve(word, t['_ctx'], fqn)
+                    if is_project(r) and r != fqn:
+                        edges.append({'src': fqn, 'dst': r, 'kind': 'has_field', 'detail': fname})
+        for m, node in t['_methods']:
+            m['id'] = f"{fqn}#{m['name']}({','.join(base_type(p[1]).split('.')[-1] for p in m['params'])})"
+            m.update({'kind': 'method', 'type': fqn})
+            m['_node'] = node
+            methods[m['id']] = m
+            for p in m['params']:
+                v = next((a for a in p[2] if a['name'] == 'Value'), None) if len(p) > 2 else None
+                if v:
+                    t.setdefault('config_keys', []).extend(re.findall(r'\$\{([^}:]+)', v['args'].get('value', '')))
+        cp = ann(t, 'ConfigurationProperties')
+        if cp:
+            t.setdefault('config_keys', []).extend(f + '.*' for f in strings(cp['args'].get('value', '') + cp['args'].get('prefix', '')))
+        # role
+        role = next((ROLE_ANNOTATIONS[a['name']] for a in t['annotations'] if a['name'] in ROLE_ANNOTATIONS), None)
+        ext = [base_type(s).split('.')[-1] for s in t['external_supers']]
+        if role is None and any(e.endswith('Repository') for e in ext):
+            role = 'repository'
+        t['role'] = role
+        # repository -> entity it manages, from JpaRepository<Order, Long> style generics
+        for s in t['external_supers']:
+            g = re.search(r'<\s*([\w.]+)', s)
+            if g and base_type(s).endswith('Repository'):
+                e = resolve(g.group(1), t['_ctx'], fqn)
+                if is_project(e):
+                    t['repo_entity'] = e
+        tb = ann(t, 'Table')
+        if tb:
+            t['table'] = (strings(tb['args'].get('name', '')) or strings(tb['args'].get('value', '')) or [t['name']])[0]
+        elif ann(t, 'Entity'):
+            t['table'] = t['name']
+    for fqn, t in types.items():  # interfaces/abstract bases take the role of their implementors
+        if t['role'] is None and t['type_kind'] in ('interface', 'class'):
+            impl_roles = {types[e['src']]['role'] for e in edges
+                          if e['dst'] == fqn and e['kind'] in ('implements', 'extends') and types[e['src']]['role']}
+            if len(impl_roles) == 1:
+                t['role'] = impl_roles.pop()
+        t['role'] = t['role'] or 'other'
+
+
+def find_method(fqn, name, nargs, with_outer=False):
+    chain = [fqn] + ancestors(fqn)
+    if with_outer:
+        o = types[fqn]['outer']
+        while o:
+            chain += [o] + ancestors(o)
+            o = types[o]['outer']
+    for tf in chain:
+        cands = [m for m, _ in types[tf]['_methods'] if m['name'] == name]
+        if cands:
+            exact = [m for m in cands if len(m['params']) == nargs]
+            return (exact or cands)[0]['id']
+    return None
+
+
+def find_field(fqn, name):
+    chain, o = [], fqn
+    while o:
+        chain += [o] + ancestors(o)
+        o = types[o]['outer']
+    for tf in chain:
+        if name in types[tf]['fields']:
+            return types[tf]['fields'][name]['type']
+    return None
+
+
+def link_overrides():
+    for fqn, t in types.items():
+        for m, _ in t['_methods']:
+            if m['name'] == '<init>' or m.get('static'):
+                continue
+            for a in ancestors(fqn):
+                sup = next((x for x, _ in types[a]['_methods'] if x['name'] == m['name'] and len(x['params']) == len(m['params'])), None)
+                if sup:
+                    edges.append({'src': m['id'], 'dst': sup['id'], 'kind': 'overrides'})
+                    m['overrides'] = True
+
+
+def classify_entry(t, m):
+    names = {a['name']: a for a in m.get('annotations', [])}
+    verb = next((HTTP_VERBS[n] for n in names if n in HTTP_VERBS), None)
+    if verb:
+        mapping = next((names[n] for n in names if n.endswith('Mapping')), None)
+        if mapping and 'method' in mapping['args']:
+            verb = '|'.join(re.findall(r'\b(GET|POST|PUT|DELETE|PATCH)\b', mapping['args']['method'])) or verb
+        prefix = ''
+        o = t
+        while o:  # class-level @RequestMapping / @Path, outermost last
+            ca = ann(o, 'RequestMapping') or ann(o, 'Path')
+            if ca:
+                prefix = (strings(ca['args'].get('value', '') or ca['args'].get('path', '')) or [''])[0] + prefix
+            o = types.get(o['outer']) if o['outer'] else None
+        src = mapping or names.get('Path') or {'args': {}}
+        path = (strings(src['args'].get('value', '') or src['args'].get('path', '')) or [''])[0]
+        return {'kind': 'http', 'verb': verb, 'path': '/' + '/'.join(x.strip('/') for x in (prefix, path) if x.strip('/'))}
+    for n, a in names.items():
+        if n in TRIGGERS:
+            return {'kind': TRIGGERS[n], 'detail': ', '.join(f'{k}={v}' for k, v in a['args'].items())[:160]}
+    if m['name'] == 'main' and m.get('static') and len(m['params']) == 1:
+        return {'kind': 'main'}
+    for s in t['external_supers']:
+        if m['name'] in ENTRY_SUPERTYPES.get(base_type(s).split('.')[-1], ()):
+            return {'kind': 'framework', 'detail': base_type(s)}
+    return None
+
+
+# ---------------------------------------------------------------- pass 3: method bodies
+
+class Body:
+    def __init__(self, t, m):
+        self.t, self.m, self.scope, self.ctx = t, m, t['id'], t['_ctx']
+        self.locals = {p[0]: resolve(p[1], self.ctx, self.scope) for p in m['params']}
+        self.memo = {}
+
+    def expr_type(self, n):
+        k = n.type
+        if k == 'identifier':
+            name = txt(n)
+            if name in self.locals:
+                return self.locals[name]
+            f = find_field(self.scope, name)
+            if f:
+                return f
+            return resolve(name, self.ctx, self.scope) if name[:1].isupper() else None  # static Type.method()
+        if k == 'this':
+            return self.scope
+        if k == 'field_access':
+            obj = self.expr_type(n.child_by_field_name('object'))
+            fname = txt(n.child_by_field_name('field'))
+            if is_project(obj):
+                return find_field(obj, fname) or resolve(fname, types[obj]['_ctx'], obj)
+            return f'{obj}.{fname}' if obj else None  # e.g. System.out: library, not project
+        if k == 'method_invocation':
+            r = self.resolve_call(n)
+            if r['kind'] == 'project':
+                tm = methods[r['target']]
+                return resolve(tm['returns'], types[tm['type']]['_ctx'], tm['type']) if tm['returns'] else None
+            return None
+        if k in ('object_creation_expression', 'cast_expression'):
+            return resolve(txt(n.child_by_field_name('type')), self.ctx, self.scope)
+        if k == 'parenthesized_expression':
+            return self.expr_type(n.named_children[0])
+        if k == 'string_literal':
+            return 'String'
+        if k == 'array_access':
+            return self.expr_type(n.child_by_field_name('array'))
+        return None
+
+    def is_field_ref(self, n):
+        if n.type == 'identifier':
+            return txt(n) not in self.locals and find_field(self.scope, txt(n)) is not None
+        return n.type == 'field_access' and n.child_by_field_name('object').type == 'this'
+
+    def resolve_call(self, n):
+        key = (n.start_byte, n.end_byte)
+        if key in self.memo:
+            return self.memo[key]
+        obj = n.child_by_field_name('object')
+        name = txt(n.child_by_field_name('name'))
+        args = n.child_by_field_name('arguments')
+        nargs = len([a for a in args.named_children if 'comment' not in a.type]) if args else 0
+        res = {'kind': 'unresolved', 'name': name}
+        if obj is None:
+            target = find_method(self.scope, name, nargs, with_outer=True)
+            if target:
+                res = {'kind': 'project', 'target': target}
+            elif name in self.ctx['static_imports'] and is_project(self.ctx['static_imports'][name]):
+                tgt = find_method(self.ctx['static_imports'][name], name, nargs)
+                res = {'kind': 'project', 'target': tgt} if tgt else res
+            elif self.t['external_supers']:
+                res = {'kind': 'inherited', 'recv': self.scope, 'name': name}
+        else:
+            recv = (next(iter(self.t['_super_fqns']), None) or 'super') if obj.type == 'super' else self.expr_type(obj)
+            if recv is None:
+                unresolved_samples[txt(obj)[:60] + '.' + name] += 1
+            elif is_project(recv):
+                target = find_method(recv, name, nargs)
+                if target:
+                    res = {'kind': 'project', 'target': target}
+                elif name in OBJECT_METHODS:
+                    res = {'kind': 'ignored'}
+                elif types[recv]['external_supers'] or any(types[a]['external_supers'] for a in ancestors(recv)):
+                    res = {'kind': 'inherited', 'recv': recv, 'name': name}
+                else:
+                    unresolved_samples[f'{types[recv]["name"]}.{name}'] += 1
+            elif self.is_field_ref(obj) and not recv.startswith(('java.', 'javax.')) and recv.split('.')[0] not in JAVA_LANG:
+                # a collaborator held in a field (RestTemplate, KafkaTemplate...); JDK-typed fields are data, not integrations
+                res = {'kind': 'external', 'recv': recv, 'name': name}
+            else:
+                res = {'kind': 'ignored'}  # String, collections, JDK helpers on locals: noise for flows
+        self.memo[key] = res
+        return res
+
+    def run(self, node):
+        body = node.child_by_field_name('body') if node is not None else None
+        if body is None:
+            return
+        sql = []
+        for n in preorder(body):
+            k = n.type
+            if k == 'local_variable_declaration' or k == 'resource':
+                raw = txt(n.child_by_field_name('type'))
+                for d in ([n] if k == 'resource' else n.named_children):
+                    if d.type in ('variable_declarator', 'resource') and d.child_by_field_name('name'):
+                        val = d.child_by_field_name('value')
+                        self.locals[txt(d.child_by_field_name('name'))] = (
+                            self.expr_type(val) if raw == 'var' and val is not None else resolve(raw, self.ctx, self.scope))
+            elif k == 'enhanced_for_statement':
+                self.locals[txt(n.child_by_field_name('name'))] = resolve(txt(n.child_by_field_name('type')), self.ctx, self.scope)
+            elif k == 'catch_formal_parameter':
+                self.locals[txt(n.child_by_field_name('name'))] = None
+            elif k == 'lambda_expression':
+                p = n.child_by_field_name('parameters')
+                for x in ([p] if p is not None and p.type == 'identifier' else (p.named_children if p else [])):
+                    nm = x.child_by_field_name('name') if x.type == 'formal_parameter' else x
+                    self.locals[txt(nm)] = None  # shortcut: lambda param types not inferred, upgrade if many unresolved
+            elif k == 'method_invocation':
+                stats['calls_total'] += 1
+                r = self.resolve_call(n)
+                stats['calls_' + r['kind']] += 1
+                args = n.child_by_field_name('arguments')
+                detail = ' '.join(txt(args).split())[:100] if args else ''
+                line = n.start_point[0] + 1
+                if r['kind'] == 'project':
+                    edges.append({'src': self.m['id'], 'dst': r['target'], 'kind': 'calls', 'line': line, 'detail': detail})
+                elif r['kind'] in ('inherited', 'external'):
+                    dst = f"{r['recv']}#{r['name']}" if r['kind'] == 'inherited' else f"ext:{r['recv']}#{r['name']}"
+                    if dst not in methods:
+                        methods[dst] = {'id': dst, 'kind': r['kind'], 'name': r['name'], 'type': r['recv']}
+                    edges.append({'src': self.m['id'], 'dst': dst, 'kind': 'calls', 'line': line, 'detail': detail})
+            elif k == 'object_creation_expression':
+                r = resolve(txt(n.child_by_field_name('type')), self.ctx, self.scope)
+                if is_project(r):
+                    edges.append({'src': self.m['id'], 'dst': r, 'kind': 'instantiates', 'line': n.start_point[0] + 1})
+            elif k == 'string_literal':
+                s = txt(n).strip('"')
+                if SQL_TABLE_RE.search(s) and (SQL_OP_RE.match(s) or re.search(r'\b(FROM|JOIN)\b', s, re.I)):
+                    sql.append(s)
+        for a in self.m.get('annotations', []):  # @Query("select ...") on repository methods
+            if a['name'] in ('Query', 'Select', 'Update', 'Insert', 'Delete', 'NamedQuery'):
+                sql += strings(a['args'].get('value', ''))
+        if sql:
+            self.m['sql'] = [{'op': (SQL_OP_RE.match(s).group(1).upper() if SQL_OP_RE.match(s) else '?'),
+                              'tables': sorted(set(SQL_TABLE_RE.findall(s)))} for s in sql]
+
+
+# ---------------------------------------------------------------- build files and config (keys only, never values)
+
+def build_info(root):
+    info = {'modules': [], 'dependencies': []}
+    for pom in sorted(p for p in root.rglob('pom.xml') if not SKIP_DIRS & set(p.parts)):
+        try:
+            x = ET.parse(pom).getroot()
+        except ET.ParseError as e:
+            print(f'  WARN cannot parse {pom}: {e}', file=sys.stderr)
+            continue
+        ns = {'m': x.tag.split('}')[0].strip('{')} if x.tag.startswith('{') else {'m': ''}
+        q = (lambda p: p.replace('m:', '')) if not ns['m'] else (lambda p: p)
+        g = lambda e, p: (e.findtext(q(p), namespaces=ns) or '').strip()
+        info['modules'].append({'file': pom.relative_to(root).as_posix(), 'artifact': g(x, 'm:artifactId'),
+                                'version': g(x, 'm:version'), 'parent': g(x, 'm:parent/m:artifactId')})
+        for d in x.findall(q('m:dependencies/m:dependency'), ns):
+            info['dependencies'].append(f"{g(d, 'm:groupId')}:{g(d, 'm:artifactId')}")
+    for gr in sorted(p for p in root.rglob('build.gradle*') if not SKIP_DIRS & set(p.parts)):
+        info['modules'].append({'file': gr.relative_to(root).as_posix(), 'artifact': gr.parent.name})
+        for m in re.finditer(r'(?:implementation|api|compile|runtimeOnly|compileOnly)\s*\(?\s*[\'"]([^\'"]+)[\'"]', gr.read_text('utf-8', 'replace')):
+            info['dependencies'].append(':'.join(m.group(1).split(':')[:2]))
+    info['dependencies'] = sorted(set(info['dependencies']))
+    return info
+
+
+def config_keys(root):
+    out = {}
+    for f in root.rglob('*'):
+        if SKIP_DIRS & set(f.parts) or not f.is_file() or not re.match(r'(application|bootstrap).*\.(ya?ml|properties)$', f.name):
+            continue
+        keys, stack = [], []
+        for line in f.read_text('utf-8', 'replace').splitlines():
+            if f.suffix == '.properties':
+                m = re.match(r'\s*([^#!\s=:][^=:\s]*)\s*[=:]', line)
+                if m:
+                    keys.append(m.group(1))
+                continue
+            m = re.match(r'^(\s*)([\w.\-\[\]]+):\s*(.*)$', line)
+            if not m or line.lstrip().startswith('#'):
+                continue
+            ind = len(m.group(1))
+            while stack and stack[-1][0] >= ind:
+                stack.pop()
+            stack.append((ind, m.group(2)))
+            if m.group(3).strip() and not m.group(3).strip().startswith('#'):
+                keys.append('.'.join(s[1] for s in stack))
+        out[f.relative_to(root).as_posix()] = keys
+    return out
+
+
+# ---------------------------------------------------------------- main
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument('root')
+    ap.add_argument('-o', '--out', default='out/graph.json')
+    a = ap.parse_args()
+    root = Path(a.root).resolve()
+    files = sorted(p for p in root.rglob('*.java') if not SKIP_DIRS & set(p.relative_to(root).parts))
+    print(f'[extract] {root}: {len(files)} .java files found')
+    if not files:
+        sys.exit('[extract] ERROR: no .java files found. Wrong root?')
+    parse_errors, loc = [], 0
+    for f in files:
+        rel, err, n = parse_file(f, root)
+        loc += n
+        if err:
+            parse_errors.append(rel)
+    print(f'[extract] parsed {loc} lines, {len(types)} types; files with syntax errors: {len(parse_errors)}')
+    link_types()
+    link_overrides()
+    for fqn, t in list(types.items()):
+        for m, node in t['_methods']:
+            e = classify_entry(t, m)
+            if e:
+                m['entry'] = e
+            Body(t, m).run(node)
+
+    resolved = stats['calls_project'] + stats['calls_inherited'] + stats['calls_external'] + stats['calls_ignored']
+    rate = resolved / stats['calls_total'] if stats['calls_total'] else 1.0
+    seen, uniq = set(), []
+    for e in edges:  # one edge per (src, dst, kind); keep first line
+        k = (e['src'], e['dst'], e['kind'])
+        if k not in seen:
+            seen.add(k)
+            uniq.append(e)
+    entries = [m for m in methods.values() if m.get('entry')]
+    graph = {
+        'meta': {'root': root.name, 'files': len(files), 'loc': loc, 'parse_errors': parse_errors,
+                 'calls': dict(stats), 'call_resolution_rate': round(rate, 3),
+                 'unresolved_top': unresolved_samples.most_common(25)},
+        'build': build_info(root),
+        'config_keys': config_keys(root),
+        'nodes': [{k: v for k, v in t.items() if not k.startswith('_') and k != 'supers_raw'} | {'supers_raw': [s[1] for s in t['supers_raw']]}
+                  for t in types.values()]
+                 + [{k: (v if k != 'params' else [p[:2] for p in v]) for k, v in m.items() if not k.startswith('_')}
+                    for m in methods.values()],
+        'edges': uniq,
+    }
+    out = Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(graph, indent=1, default=str), 'utf-8')
+    kinds = Counter(e['kind'] for e in uniq)
+    print(f'[extract] {len(methods)} methods, {len(uniq)} edges {dict(kinds)}')
+    print(f'[extract] entry points: {dict(Counter(m["entry"]["kind"] for m in entries))}')
+    print(f'[extract] calls: {stats["calls_total"]} total, {rate:.0%} resolved '
+          f'(project {stats["calls_project"]}, framework-inherited {stats["calls_inherited"]}, '
+          f'external-dependency {stats["calls_external"]}, JDK/noise {stats["calls_ignored"]}, unresolved {stats["calls_unresolved"]})')
+    if not entries:
+        print('[extract] WARNING: no entry points found. Flows will be empty; add your framework to TRIGGERS/HTTP_VERBS/ENTRY_SUPERTYPES.')
+    if rate < 0.7:
+        print(f'[extract] WARNING: only {rate:.0%} of calls resolved. Top unresolved: {unresolved_samples.most_common(5)}')
+    if parse_errors:
+        print(f'[extract] WARNING: syntax errors in {len(parse_errors)} files (partial graph for them): {parse_errors[:5]}')
+    print(f'[extract] wrote {out}')
+
+
+if __name__ == '__main__':
+    main()
