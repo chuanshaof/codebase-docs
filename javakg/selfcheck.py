@@ -174,6 +174,9 @@ checks = {
         'ArchiveReportJob.java) |  | item_archive | JdbcTemplate | OrderItemRepository, OrderItemRepositoryImpl |' in mdocs.get('4-api.md', ''),
     'docs: JPA cascade: save follows ALL/PERSIST/MERGE transitively, delete follows ALL/REMOVE; no cascade, REFRESH or REMOVE-on-save do not count':
         cascade_case() == ({'A', 'B', 'M'}, {'A', 'B', 'R'}),
+    'ask: prompt gives the model writes / only reads per entry point':
+        '- POST /api/orders `OrderController.create`: writes order_items, orders, stock; only reads -' in prompt
+        and '- GET /api/orders/{id} `OrderController.get`: writes -; only reads orders' in prompt,
     'ask: task lists controllers and entities': 'Controllers: OrderController, PaymentWebhookController, SupportController' in prompt and 'Entities: LoyaltyAccount, LoyaltyAudit, Order, OrderItem' in prompt,
 }
 for name, ok in checks.items():

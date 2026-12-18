@@ -30,6 +30,9 @@ Rules:
 - Base every statement on the digest or the excerpts. Name the class/method it comes from.
 - Mark anything you infer rather than read as "(inferred)". Do not invent behaviour, configuration values or business rules.
 - The digest lists its own analysis gaps; when a conclusion depends on one, say so.
+- <data_access> lists, per entry point, the tables it may write and the tables it only reads (static: repository calls,
+  SQL, JPA cascades, generic base services resolved). Take reads and writes from it; do not call a flow read-only if it
+  lists writes there.
 - Prefer grouping by business capability over listing every endpoint.
 - Respect the length limits in the task: a reader drowning in detail reads nothing."""
 
@@ -101,6 +104,33 @@ def excerpts(g, repo, budget):
     return out, len(ranked), missing
 
 
+def data_access(graph_path, budget):
+    """One line per entry point: tables it may write / only read, from docs.reach(). Writers and non-HTTP first."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from docs import reach
+    from report import Graph
+    G = Graph(json.loads(Path(graph_path).read_text('utf-8')), include_tests=False)
+    rows = []
+    for m in G.methods.values():
+        e = m.get('entry')
+        if not e or e['kind'] == 'main':
+            continue
+        w, r, _ = reach(G, m['id'])
+        if not (w or r):
+            continue
+        what = f"{e['verb']} {e['path']}" if e['kind'] == 'http' else f"{e['kind']} {e.get('detail', '')}".strip()
+        line = f"- {what} `{G.tname(m['type'])}.{m['name']}`: writes {', '.join(w) or '-'}; only reads {', '.join(r) or '-'}"
+        rows.append(((e['kind'] == 'http', not w, what), line))
+    out, used = [], 0
+    for _, line in sorted(rows):
+        if used + est_tokens(line) > budget:
+            out.append(f'- ... {len(rows) - len(out)} more entry points cut (--data-tokens)')
+            break
+        out.append(line)
+        used += est_tokens(line)
+    return '\n'.join(out), len(rows)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('graph')
@@ -108,6 +138,7 @@ def main():
     ap.add_argument('--model', default='claude-sonnet-5-5')
     ap.add_argument('--source-tokens', type=int, default=100000, help='approx tokens of source excerpts to include')
     ap.add_argument('--digest-tokens', type=int, default=0, help='cap the digest (report.py --budget); 0 = uncut')
+    ap.add_argument('--data-tokens', type=int, default=8000, help='approx tokens for the per-entry-point table list')
     ap.add_argument('--max-output', type=int, default=64000, help='max output tokens (thinking included)')
     ap.add_argument('--effort', default='high', choices=['low', 'medium', 'high', 'xhigh', 'max'])
     ap.add_argument('--max-cost', type=float, default=3.0, help='refuse to send if the worst case costs more (USD)')
@@ -127,6 +158,8 @@ def main():
                     '--budget', str(a.digest_tokens or 100000000)], check=True, capture_output=True)
     digest = digest_path.read_text('utf-8')
     src, ranked, missing = excerpts(g, repo, a.source_tokens)
+    data, ndata = data_access(graph_path, a.data_tokens)
+    print(f'[ask] data access: {ndata} entry points with tables (~{est_tokens(data)} tokens)')
     print(f'[ask] digest ~{est_tokens(digest)} tokens; source excerpts: {len(src)} of {ranked} methods (~{a.source_tokens} token cap)')
     if missing:
         print(f'[ask] WARNING: {missing} source files not found under --repo {repo}. Is it the same repo as the graph?')
@@ -137,7 +170,7 @@ def main():
     ctrl = sorted({n['name'] for n in types if n.get('role') == 'controller'})
     ents = sorted({n['name'] for n in types if n.get('role') == 'entity'})
     task = TASK.format(controllers=', '.join(ctrl) or '(none found)', entities=', '.join(ents) or '(none found)')
-    user = f"<digest>\n{digest}\n</digest>\n\n<source_excerpts>\n" + '\n\n'.join(src) + f"\n</source_excerpts>\n\n{task}"
+    user = f"<digest>\n{digest}\n</digest>\n\n<data_access>\n{data}\n</data_access>\n\n<source_excerpts>\n" + '\n\n'.join(src) + f"\n</source_excerpts>\n\n{task}"
     prompt_path = outdir / 'prompt.md'
     prompt_path.write_text(f'<!-- system -->\n{SYSTEM}\n\n<!-- user -->\n{user}\n', 'utf-8')
     messages = [{'role': 'user', 'content': user}]
