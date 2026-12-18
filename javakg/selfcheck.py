@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run both stages on mock-project and assert the facts a reader of the digest needs. Exit 1 on failure."""
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -8,12 +9,12 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REF = {'4-api.md': 'reference/api.md', '5-data-model.md': 'reference/data-model.md'}
+REF = {'api.md': 'reference/api.md', 'data-model.md': 'reference/data-model.md'}
 
 
 def read_docs(folder):
     """Each page, followed by its reference counterpart (the full detail moved there), keyed by page name."""
-    pages = {p.name: p.read_text('utf-8') for p in Path(folder).glob('*.md')}
+    pages = {re.sub(r'^\d+-', '', p.name): p.read_text('utf-8') for p in Path(folder).glob('*.md')}  # 3-flows.md -> flows.md: checks survive a reorder
     for page, ref in REF.items():
         if (Path(folder) / ref).exists():
             pages[page] = pages.get(page, '') + '\n' + (Path(folder) / ref).read_text('utf-8')
@@ -63,7 +64,7 @@ with tempfile.TemporaryDirectory() as d:
     subprocess.run([sys.executable, HERE / 'docs.py', multi_graph], check=True, capture_output=True)
     mg = json.loads(multi_graph.read_text('utf-8'))
     mdocs = read_docs(multi_graph.parent / 'docs')
-    mpages = {p.name: p.read_text('utf-8') for p in (multi_graph.parent / 'docs').glob('*.md')}  # readable pages alone
+    mpages = {re.sub(r'^\d+-', '', p.name): p.read_text('utf-8') for p in (multi_graph.parent / 'docs').glob('*.md')}  # readable pages alone
     # desk check: questions from the graph, a docs-only answer, graded against the graph
     run_desk = subprocess.run([sys.executable, HERE / 'deskcheck.py', multi_graph], capture_output=True, text=True)
     desk_prompt = (multi_graph.parent / 'deskcheck-prompt.md').read_text('utf-8') if run_desk.returncode == 0 else ''
@@ -151,28 +152,28 @@ checks = {
         and any(e['dst'].endswith('Money#round(double)') and 'rounding' in e['src'] for e in g['edges']),
     'log messages are not SQL': not any(n.get('sql') for n in g['nodes'] if n['id'].endswith('RestockListener#onRestock(String)'))
         and 'raw SQL table `stock`' in md,
-    'docs: 7 files, answer parts merged': len(docs) == 7 and 'README-TEXT' in docs['0-overview.md'] and 'ARCH-TEXT' in docs['1-architecture.md']
-        and 'FLOW-TEXT' in docs['2-flows.md'] and 'RISK-TEXT' in docs['3-risks.md'] and 'answer parts found: 6/6' in run_docs.stdout,
-    'docs: controller and entity notes placed': '| [OrderController](#ordercontroller) | `/api/orders` | 4 | CTRL-NOTE |' in docs['4-api.md']
-        and 'ENT-NOTE' in docs['5-data-model.md'],
-    'docs: endpoint reaches tables through interface and inherited repo calls': '| GET | `/api/orders/{id}` | `get` (line 20) |  | orders |' in docs['4-api.md']
-        and '| POST | `/api/orders` | `create` (line 15) | order_items, orders, stock |  | JdbcTemplate, RestTemplate |' in docs['4-api.md'],
-    'docs: enum values and listener in reference': 'status values: CREATED, PAID, SHIPPED, EXPIRED, CANCELLED' in docs['5-data-model.md']
-        and 'warehouse.restock' in docs['6-integrations.md'] and 'LegacyDiscountCalculator' in docs['3-risks.md'],
+    'docs: 7 files, answer parts merged': len(docs) == 7 and 'README-TEXT' in docs['overview.md'] and 'ARCH-TEXT' in docs['architecture.md']
+        and 'FLOW-TEXT' in docs['flows.md'] and 'RISK-TEXT' in docs['risks.md'] and 'answer parts found: 6/6' in run_docs.stdout,
+    'docs: controller and entity notes placed': '| [OrderController](#ordercontroller) | `/api/orders` | 4 | CTRL-NOTE |' in docs['api.md']
+        and 'ENT-NOTE' in docs['data-model.md'],
+    'docs: endpoint reaches tables through interface and inherited repo calls': '| GET | `/api/orders/{id}` | `get` (line 20) |  | orders |' in docs['api.md']
+        and '| POST | `/api/orders` | `create` (line 15) | order_items, orders, stock |  | JdbcTemplate, RestTemplate |' in docs['api.md'],
+    'docs: enum values and listener in reference': 'status values: CREATED, PAID, SHIPPED, EXPIRED, CANCELLED' in docs['data-model.md']
+        and 'warehouse.restock' in docs['integrations.md'] and 'LegacyDiscountCalculator' in docs['risks.md'],
     'lambda handler is an entry point with its event type': entries.get('PointsAwardHandler#handleRequest(SQSEvent,Context)') == {'kind': 'lambda', 'detail': 'SQSEvent'},
     'DynamoDB entities: tables and keys (SDK v1 and v2)': {n['name']: (n.get('table'), n.get('keys')) for n in g['nodes'] if n.get('keys')} == {
         'LoyaltyAccount': ('loyalty_accounts', {'partition': 'customerId', 'sort': 'program'}),
         'LoyaltyAudit': ('loyalty_audit', {'partition': 'customerId', 'sort': 'timestamp'})},
     'DynamoDB reads and writes per method': next(n for n in g['nodes'] if n['id'].endswith('LoyaltyStore#addPoints(LoyaltyAccount,long)')).get('sql')
         == [{'op': 'DYNAMODB WRITE', 'tables': ['loyalty_accounts', 'loyalty_audit']}],
-    'docs: lambda reaches DynamoDB tables; keys in data model': '| lambda | SQSEvent | `PointsAwardHandler.handleRequest`' in docs['4-api.md']
-        and 'loyalty_accounts, loyalty_audit' in docs['4-api.md'] and 'DynamoDB keys: partition `customerId`, sort `program`' in docs['5-data-model.md'],
+    'docs: lambda reaches DynamoDB tables; keys in data model': '| lambda | SQSEvent | `PointsAwardHandler.handleRequest`' in docs['api.md']
+        and 'loyalty_accounts, loyalty_audit' in docs['api.md'] and 'DynamoDB keys: partition `customerId`, sort `program`' in docs['data-model.md'],
     'source pinned: commit and versions': len(g.get('source', {}).get('commit') or '') == 40 and g['build']['modules'][0]['java'] == '17'
-        and g['build']['modules'][0]['spring_boot'] == '3.2.5' and 'Java 17, Spring Boot 3.2.5' in docs['0-overview.md'],
+        and g['build']['modules'][0]['spring_boot'] == '3.2.5' and 'Java 17, Spring Boot 3.2.5' in docs['overview.md'],
     'change hotspots from git history': [(h['file'], h['commits'], h['fixes']) for h in g.get('source', {}).get('hotspots', [])][:1]
-        == [('src/main/java/com/acme/shop/service/InventoryService.java', 2, 1)] and '| file | commits | fixes | last change |' in docs['3-risks.md'],
-    'citations: invented name flagged, real one not': '`OrderServiceImpl.refundEverything` (not found in code)' in docs['0-overview.md']
-        and '`OrderServiceImpl.placeOrder` (not found' not in docs['0-overview.md'] and '| README.md | `OrderServiceImpl.refundEverything` | member | **NO** |' in citations
+        == [('src/main/java/com/acme/shop/service/InventoryService.java', 2, 1)] and '| file | commits | fixes | last change |' in docs['risks.md'],
+    'citations: invented name flagged, real one not': '`OrderServiceImpl.refundEverything` (not found in code)' in docs['overview.md']
+        and '`OrderServiceImpl.placeOrder` (not found' not in docs['overview.md'] and '| README.md | `OrderServiceImpl.refundEverything` | member | **NO** |' in citations
         and 'citations.md' not in docs,
     'multi-repo: Feign call and Kafka topic (via a constant) linked across repos': sorted(
         (x['kind'], x['via'], x['from'].split('.')[-1], x['to'].split('.')[-1], x['cross_repo']) for x in mg.get('links', [])) == [
@@ -181,9 +182,9 @@ checks = {
     'multi-repo: Feign method is not an entry point; external URL reported unmatched': not any(
         n.get('entry') for n in mg['nodes'] if 'NotifierClient#' in n['id']) and "['POST /charges']" in run_multi.stdout,
     'multi-repo docs: endpoint reaches the other repo table; links table; files prefixed by repo': 
-        '| POST | `/api/support/orders/{id}/resend-receipt` | `resendReceipt` (line 26) | notifications' in mdocs.get('4-api.md', '')
-        and '| http | `POST /api/notifications/{id}/resend` | `NotifierClient.resend` | `ResendController.resend` | yes |' in mdocs.get('6-integrations.md', '')
-        and '`mock-notifier/src/main/java/com/acme/notifier/web/ResendController.java`' in mdocs.get('4-api.md', ''),
+        '| POST | `/api/support/orders/{id}/resend-receipt` | `resendReceipt` (line 26) | notifications' in mdocs.get('api.md', '')
+        and '| http | `POST /api/notifications/{id}/resend` | `NotifierClient.resend` | `ResendController.resend` | yes |' in mdocs.get('integrations.md', '')
+        and '`mock-notifier/src/main/java/com/acme/notifier/web/ResendController.java`' in mdocs.get('api.md', ''),
     'kotlin: endpoint, constructor injection, top-level function, Kotlin->Java call': mg and {
         (e['kind'], e['src'].split('.')[-1], e['dst'].split('.')[-1]) for e in mg['edges'] if 'receipt' in e['src']} >= {
         ('calls', 'ReceiptController#show(String,Long)', 'ReceiptService#render(String,Long)'),
@@ -191,20 +192,20 @@ checks = {
         ('calls', 'ReceiptService#render(String,Long)', 'NotificationLog#record(String,String)'),
         ('has_field', 'ReceiptController', 'ReceiptService')}
         and next(n for n in mg['nodes'] if n['id'].endswith('ReceiptController#show(String,Long)')).get('entry') == {'kind': 'http', 'verb': 'GET', 'path': '/api/receipts/{orderId}'},
-    'kotlin docs: Kotlin endpoint reaches the table written by Java code': '| GET | `/api/receipts/{orderId}` | `show` (line 14) | notifications |  | JdbcTemplate |' in mdocs.get('4-api.md', ''),
+    'kotlin docs: Kotlin endpoint reaches the table written by Java code': '| GET | `/api/receipts/{orderId}` | `show` (line 14) | notifications |  | JdbcTemplate |' in mdocs.get('api.md', ''),
     'deskcheck: questions follow a write endpoint across repos': '`POST /webhooks/payment`' in desk_prompt and '<doc name="4-api.md">' in desk_prompt,
     'deskcheck: the reader also gets the reference pages': '<doc name="reference/api.md">' in desk_prompt,
     'deskcheck: grading counts named classes, tables, gaps, and lists what was missed':
         '| 3/8 | 1/3 | 1 | `EmailNotificationService`' in desk and '`SmsGateway`' in desk and '| 3/4 | 1/2 | 0 |' in desk
         and '- Q1: the docs do not say what happens after the payment event is published' in desk,
     'docs: @ModelAttribute method counts for every handler; path column lists classes nearest first':
-        '| `resendReceipt` (line 26) | notifications | orders | JdbcTemplate | NotifierClient, OrderRepository, ResendController, NotificationLog |' in mdocs.get('4-api.md', ''),
+        '| `resendReceipt` (line 26) | notifications | orders | JdbcTemplate | NotifierClient, OrderRepository, ResendController, NotificationLog |' in mdocs.get('api.md', ''),
     'docs: JPQL entity name shown as its table in the SQL tables list':
-        '| `orders` | SELECT in `OrderRepository.findWithItems` |' in mdocs.get('5-data-model.md', '') and '| `Order` |' not in mdocs.get('5-data-model.md', ''),
+        '| `orders` | SELECT in `OrderRepository.findWithItems` |' in mdocs.get('data-model.md', '') and '| `Order` |' not in mdocs.get('data-model.md', ''),
     'docs: generic base service binds its entity (E=OrderItem -> order_items written); other overrides of the base method not followed':
-        'ItemImportJob.java) | order_items |  |  | OrderItemService, EntityServiceBase |' in mdocs.get('4-api.md', ''),
+        'ItemImportJob.java) | order_items |  |  | OrderItemService, EntityServiceBase |' in mdocs.get('api.md', ''),
     'docs: call on a Spring Data repository reaches its custom fragment Impl (no concrete subtype of the repository)':
-        'ArchiveReportJob.java) |  | item_archive | JdbcTemplate | OrderItemRepository, OrderItemRepositoryImpl |' in mdocs.get('4-api.md', ''),
+        'ArchiveReportJob.java) |  | item_archive | JdbcTemplate | OrderItemRepository, OrderItemRepositoryImpl |' in mdocs.get('api.md', ''),
     'docs: JPA cascade: save follows ALL/PERSIST/MERGE transitively, delete follows ALL/REMOVE; no cascade, REFRESH or REMOVE-on-save do not count':
         cascade_case() == ({'A', 'B', 'M'}, {'A', 'B', 'R'}),
     'ask: prompt gives the model writes / only reads per entry point':
@@ -213,12 +214,12 @@ checks = {
     'cite: library calls, abbreviated file paths, bare verbs and constants are not flagged; invented ones are':
         cite_cases(mg) == ([], []),
     'readable api page: grouped by area, one short row per endpoint, link to the reference':
-        '| `POST /api/orders` | order_items, orders, stock | `OrderController.create` |' in mpages.get('4-api.md', '')
-        and '## Order' in mpages.get('4-api.md', '') and '](reference/api.md)' in mpages.get('4-api.md', '')
-        and 'goes through (nearest first)' not in mpages.get('4-api.md', ''),
+        '| `POST /api/orders` | order_items, orders, stock | `OrderController.create` |' in mpages.get('api.md', '')
+        and '## Order' in mpages.get('api.md', '') and '](reference/api.md)' in mpages.get('api.md', '')
+        and 'goes through (nearest first)' not in mpages.get('api.md', ''),
     'diagrams: layers in architecture, ER of core entities in data model':
-        '```mermaid\nflowchart LR' in mpages.get('1-architecture.md', '') and 'controllers (' in mdocs.get('1-architecture.md', '')
-        and 'erDiagram' in mpages.get('5-data-model.md', '') and 'Order ||--o{ OrderItem : has' in mpages.get('5-data-model.md', ''),
+        '```mermaid\nflowchart LR' in mpages.get('architecture.md', '') and 'controllers (' in mdocs.get('architecture.md', '')
+        and 'erDiagram' in mpages.get('data-model.md', '') and 'Order ||--o{ OrderItem : has' in mpages.get('data-model.md', ''),
     'diagrams: a flow with an endpoint trigger gets its call diagram and the tables it writes':
         all(x in flow_diagram_case(mg) for x in ('```mermaid', 'T(["POST /api/orders"])', 'OrderController --> OrderServiceImpl',
                                                   'flow writes: order_items, orders, stock')),
