@@ -19,11 +19,14 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # works under python -I too
 from report import Graph, dead_code, hotspots, source_line  # noqa: E402
 import cite  # noqa: E402
+import diagrams  # noqa: E402
 
 # file names carry the reading order: 0-3 read top to bottom, 4-6 are tables to look things up in
 FILES = {'README.md': '0-overview.md', 'architecture.md': '1-architecture.md', 'flows.md': '2-flows.md',
          'risks.md': '3-risks.md', 'api.md': '4-api.md', 'data-model.md': '5-data-model.md', 'integrations.md': '6-integrations.md'}
 READ, LOOKUP = list(FILES)[:4], list(FILES)[4:]
+REF_FILES = {'ref/api.md': 'reference/api.md', 'ref/data-model.md': 'reference/data-model.md'}
+NAV_REF = '{nav} | Readable summary of this page: one folder up.'
 LLM_PARTS = ['README.md', 'architecture.md', 'flows.md', 'risks.md', 'controllers', 'entities']
 NO_ANSWER = '_(No LLM answer yet: run `ask.py --send`, then `docs.py --answer`. The tables below are complete without it.)_'
 
@@ -288,6 +291,29 @@ WRITE_OP = re.compile(r'INSERT|UPDATE|DELETE|MERGE|REPLACE|WRITE', re.I)
 WRITE_CALL = re.compile(r'(save|insert|update|delete|remove|persist|merge|create|put|add|flush)', re.I)
 
 
+def flows_with_diagrams(G, text):
+    """The model's flows, with a generated diagram under each 'Trigger:' line whose endpoint is in the graph."""
+    http = {(m['entry']['verb'], re.sub(r'\{[^}]*\}', '{}', m['entry']['path'])): m['id']
+            for m in G.methods.values() if (m.get('entry') or {}).get('kind') == 'http'}
+    by_name = {f"{G.tname(m['type'])}.{m['name']}": m['id'] for m in G.methods.values() if m.get('entry')}
+    out = []
+    for line in text.splitlines():
+        out.append(line)
+        if not re.match(r'^\W*Trigger', line, re.I):
+            continue
+        start = None
+        for tok in re.findall(r'`([^`]+)`', line):
+            mt = re.match(r'(GET|POST|PUT|DELETE|PATCH)\s+(/\S*)', tok)
+            if mt:
+                start = http.get((mt.group(1), re.sub(r'\{[^}]*\}', '{}', mt.group(2).rstrip('/'))))
+            start = start or by_name.get(tok.rstrip('()'))
+            if start:
+                break
+        if start:
+            out += [''] + diagrams.flow(G, start, walk, reach, path_types) + ['']
+    return '\n'.join(out)
+
+
 def short(items, n=4):
     return ', '.join(items[:n]) + (f' +{len(items) - n}' if len(items) > n else '') if items else ''
 
@@ -353,12 +379,15 @@ def main():
          '- Config files: ' + ', '.join(f'`{f}`' for f in g['config_keys']) + ' (keys in [integrations](integrations.md))']
     written['README.md'] = r
 
-    written['architecture.md'] = ['# Architecture', nav, '', ans.get('architecture.md') or NO_ANSWER]
-    written['flows.md'] = ['# Key flows', nav, '', ans.get('flows.md') or NO_ANSWER,
+    lay = diagrams.layers(G)
+    written['architecture.md'] = ['# Architecture', nav, '', ans.get('architecture.md') or NO_ANSWER] + (
+        ['', '## Diagram: modules and layers', 'Boxes are classes by role (count in brackets); arrows are calls between them, '
+         'found in the code.', ''] + lay if lay else [])
+    written['flows.md'] = ['# Key flows', nav, '', flows_with_diagrams(G, ans.get('flows.md')) if ans.get('flows.md') else NO_ANSWER,
                            '', '_Every entry point with the data and systems it reaches is listed in [api](api.md)._']
 
     # API: controller by controller, then the other entry points
-    api = ['# API and entry points', nav, '',
+    api = ['# API reference (every detail)', NAV_REF.format(nav=nav), '',
            f"{len(http)} HTTP endpoints in {len(controllers)} controllers. \"Reaches\" = tables and external systems "
            'found by following calls up to 6 levels from the handler (static analysis: interface calls may miss some).', '',
            '## Controllers', '| controller | base path | endpoints | purpose |', '|---|---|---|---|']
@@ -386,7 +415,15 @@ def main():
         for m in sorted(other, key=lambda m: (m['entry']['kind'], m['id'])):
             wr, rd, ext = reach(G, m['id'])
             api.append(f"| {m['entry']['kind']} | {m['entry'].get('detail', '')} | `{G.tname(m['type'])}.{m['name']}` ({G.nodes[m['type']]['file']}) | {', '.join(wr)} | {', '.join(rd)} | {short(ext, 3)} | {short(path_types(G, m['id'])[1:], 6)} |")
-    written['api.md'] = api
+    written['ref/api.md'] = api
+    written['api.md'] = ['# API', nav, '',
+        f"{len(http)} HTTP endpoints, grouped by business area. **changes** = tables the endpoint may write "
+        '(\"reads only\" when it writes none). Every detail per endpoint (tables read, outside systems, classes it goes '
+        'through): [reference/api](reference/api.md).'] + diagrams.endpoint_index(G, http, reach, ctrl_notes) + (
+        ['', '## Other entry points', '| trigger | handler | changes |', '|---|---|---|'] +
+        [f"| {m['entry']['kind']} {m['entry'].get('detail', '')} | `{G.tname(m['type'])}.{m['name']}` | "
+         f"{', '.join(reach(G, m['id'])[0][:3]) or '-'} |" for m in sorted(other, key=lambda m: (m['entry']['kind'], m['id']))]
+        if other else [])
 
     # data model
     names = {t['name']: t for t in entities}
@@ -394,7 +431,7 @@ def main():
     for t in G.types.values():
         if t.get('repo_entity'):
             repos[t['repo_entity']].append(t)
-    dm = ['# Data model', nav, '', f"{len(entities)} entities (JPA and DynamoDB). Relations are fields whose type names another entity.", '',
+    dm = ['# Data model reference (every detail)', NAV_REF.format(nav=nav), '', f"{len(entities)} entities (JPA and DynamoDB). Relations are fields whose type names another entity.", '',
           '| entity | table | repository | meaning |', '|---|---|---|---|']
     for t in entities:
         tbl = f"`{t['table']}`" if t.get('table') else '- (no @Table)'
@@ -426,7 +463,16 @@ def main():
     if sqlt:
         dm += ['', '## Tables used from SQL, JPQL and DynamoDB calls', '| table | used by |', '|---|---|']
         dm += [f"| `{tb}` | {'; '.join(sorted(v))} |" for tb, v in sorted(sqlt.items())]
-    written['data-model.md'] = dm
+    written['ref/data-model.md'] = dm
+    erd = diagrams.er(G, entities)
+    tabled = [t for t in entities if t.get('table')]
+    written['data-model.md'] = ['# Data model', nav, '',
+        f"{len(entities)} entities, {len(tabled)} with their own table. Fields, relations, enum values and repository "
+        'queries per entity: [reference/data-model](reference/data-model.md).'] + (
+        ['', '## Core entities', 'The most connected entities and how they relate (one-to-many: `||--o{`).', ''] + erd if erd else []) + [
+        '', '## All tables', '| table | entity | meaning |', '|---|---|---|'] + [
+        f"| `{t['table']}` | [{t['name']}](reference/data-model.md#{t['name'].lower()}) | {ent_notes.get(t['name'], t.get('doc') or '')} |"
+        for t in sorted(tabled, key=lambda t: t['table'])]
 
     # integrations
     ext = defaultdict(lambda: defaultdict(set))
@@ -482,6 +528,12 @@ def main():
 
     for old in list(FILES) + list(FILES.values()):  # files from an earlier layout or run
         (out / old).unlink(missing_ok=True)
+    (out / 'reference').mkdir(exist_ok=True)
+    for k, f in REF_FILES.items():
+        text = '\n'.join(written[k])
+        for k2, f2 in FILES.items():
+            text = text.replace(f']({k2})', f'](../{f2})').replace(f']({f2})', f'](../{f2})').replace('](../../', '](../')
+        (out / f).write_text(text + '\n', 'utf-8')
     for k, f in FILES.items():
         text = '\n'.join(written[k])
         for k2, f2 in FILES.items():

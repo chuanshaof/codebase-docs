@@ -8,6 +8,16 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+REF = {'4-api.md': 'reference/api.md', '5-data-model.md': 'reference/data-model.md'}
+
+
+def read_docs(folder):
+    """Each page, followed by its reference counterpart (the full detail moved there), keyed by page name."""
+    pages = {p.name: p.read_text('utf-8') for p in Path(folder).glob('*.md')}
+    for page, ref in REF.items():
+        if (Path(folder) / ref).exists():
+            pages[page] = pages.get(page, '') + '\n' + (Path(folder) / ref).read_text('utf-8')
+    return pages
 MOCK = HERE.parent / 'mock-project'
 
 def make_history(dst):
@@ -44,7 +54,7 @@ with tempfile.TemporaryDirectory() as d:
                       '=== entities ===\n- Order: ENT-NOTE\n', 'utf-8')
     run_docs = subprocess.run([sys.executable, HERE / 'docs.py', graph, '--answer', answer, '-o', Path(d) / 'docs'],
                               check=True, capture_output=True, text=True)
-    docs = {p.name: p.read_text('utf-8') for p in (Path(d) / 'docs').glob('*.md')}
+    docs = read_docs(Path(d) / 'docs')
     # two repos of one system, linked by a Feign call and a Kafka topic
     shutil.copytree(HERE.parent / 'mock-notifier', Path(d) / 'mock-notifier')
     multi_graph = Path(d) / 'multi' / 'graph.json'
@@ -52,7 +62,8 @@ with tempfile.TemporaryDirectory() as d:
                                check=True, capture_output=True, text=True)
     subprocess.run([sys.executable, HERE / 'docs.py', multi_graph], check=True, capture_output=True)
     mg = json.loads(multi_graph.read_text('utf-8'))
-    mdocs = {p.name: p.read_text('utf-8') for p in (multi_graph.parent / 'docs').glob('*.md')}
+    mdocs = read_docs(multi_graph.parent / 'docs')
+    mpages = {p.name: p.read_text('utf-8') for p in (multi_graph.parent / 'docs').glob('*.md')}  # readable pages alone
     # desk check: questions from the graph, a docs-only answer, graded against the graph
     run_desk = subprocess.run([sys.executable, HERE / 'deskcheck.py', multi_graph], capture_output=True, text=True)
     desk_prompt = (multi_graph.parent / 'deskcheck-prompt.md').read_text('utf-8') if run_desk.returncode == 0 else ''
@@ -74,6 +85,16 @@ def cite_cases(graph):
     fake = ['NO_SUCH_CONSTANT', '.../shop/domain/Invoice.java', 'OrderServiceImpl.refundEverything']
     flagged = lambda tok: (idx.check(tok) or (None, True))[1] is False
     return [t for t in real if flagged(t)], [t for t in fake if not flagged(t)]
+
+
+def flow_diagram_case(graph):
+    """docs.flows_with_diagrams on a flow whose trigger is an endpoint: a mermaid block with the classes and writes."""
+    sys.path.insert(0, str(HERE))
+    import docs
+    from report import Graph
+    if not hasattr(docs, 'flows_with_diagrams'):
+        return ''
+    return docs.flows_with_diagrams(Graph(graph, include_tests=False), '## Placing an order\nTrigger: `POST /api/orders` -> `OrderController.create`.\n1. step')
 
 
 def cascade_case():
@@ -172,6 +193,7 @@ checks = {
         and next(n for n in mg['nodes'] if n['id'].endswith('ReceiptController#show(String,Long)')).get('entry') == {'kind': 'http', 'verb': 'GET', 'path': '/api/receipts/{orderId}'},
     'kotlin docs: Kotlin endpoint reaches the table written by Java code': '| GET | `/api/receipts/{orderId}` | `show` (line 14) | notifications |  | JdbcTemplate |' in mdocs.get('4-api.md', ''),
     'deskcheck: questions follow a write endpoint across repos': '`POST /webhooks/payment`' in desk_prompt and '<doc name="4-api.md">' in desk_prompt,
+    'deskcheck: the reader also gets the reference pages': '<doc name="reference/api.md">' in desk_prompt,
     'deskcheck: grading counts named classes, tables, gaps, and lists what was missed':
         '| 3/8 | 1/3 | 1 | `EmailNotificationService`' in desk and '`SmsGateway`' in desk and '| 3/4 | 1/2 | 0 |' in desk
         and '- Q1: the docs do not say what happens after the payment event is published' in desk,
@@ -190,6 +212,16 @@ checks = {
         and '- GET /api/orders/{id} `OrderController.get`: writes -; only reads orders' in prompt,
     'cite: library calls, abbreviated file paths, bare verbs and constants are not flagged; invented ones are':
         cite_cases(mg) == ([], []),
+    'readable api page: grouped by area, one short row per endpoint, link to the reference':
+        '| `POST /api/orders` | order_items, orders, stock | `OrderController.create` |' in mpages.get('4-api.md', '')
+        and '## Order' in mpages.get('4-api.md', '') and '](reference/api.md)' in mpages.get('4-api.md', '')
+        and 'goes through (nearest first)' not in mpages.get('4-api.md', ''),
+    'diagrams: layers in architecture, ER of core entities in data model':
+        '```mermaid\nflowchart LR' in mpages.get('1-architecture.md', '') and 'controllers (' in mdocs.get('1-architecture.md', '')
+        and 'erDiagram' in mpages.get('5-data-model.md', '') and 'Order ||--o{ OrderItem : has' in mpages.get('5-data-model.md', ''),
+    'diagrams: a flow with an endpoint trigger gets its call diagram and the tables it writes':
+        all(x in flow_diagram_case(mg) for x in ('```mermaid', 'T(["POST /api/orders"])', 'OrderController --> OrderServiceImpl',
+                                                  'flow writes: order_items, orders, stock')),
     'ask: task lists controllers and entities': 'Controllers: OrderController, PaymentWebhookController, SupportController' in prompt and 'Entities: LoyaltyAccount, LoyaltyAudit, Order, OrderItem' in prompt,
 }
 for name, ok in checks.items():

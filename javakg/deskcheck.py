@@ -100,10 +100,10 @@ def main():
     (out / 'deskcheck-questions.json').write_text(json.dumps(qs, indent=1), 'utf-8')
     if not a.grade:
         docs = Path(a.docs or out / 'docs')
-        files = sorted(docs.glob('*.md'))
+        files = sorted(docs.glob('*.md')) + sorted(docs.glob('reference/*.md'))  # the reader gets the dictionary too
         if not files:
             sys.exit(f'[deskcheck] ERROR: no docs in {docs}. Run docs.py first.')
-        body = '\n\n'.join(f'<doc name="{f.name}">\n{f.read_text("utf-8")}\n</doc>' for f in files)
+        body = '\n\n'.join(f'<doc name="{f.relative_to(docs).as_posix()}">\n{f.read_text("utf-8")}\n</doc>' for f in files)
         qtext = '\n'.join(f'Q{i}. {q["q"]}' for i, q in enumerate(qs, 1))
         (out / 'deskcheck-prompt.md').write_text(f'{INSTRUCTIONS}\n\n<docs>\n{body}\n</docs>\n\n<questions>\n{qtext}\n</questions>\n', 'utf-8')
         print(f'[deskcheck] {len(qs)} questions from the graph; wrote {out / "deskcheck-prompt.md"} '
