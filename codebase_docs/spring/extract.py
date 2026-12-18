@@ -76,6 +76,7 @@ SQL_CLAUSE_START = re.compile(r'^\s*(FROM|JOIN|LEFT|RIGHT|INNER|OUTER|WHERE|AND|
 SQL_SHAPE = re.compile(r'\bSELECT\b.+\bFROM\b|\bUPDATE\s+[\w.]+\s+SET\b|\bINSERT\s+INTO\b|\bDELETE\s+FROM\b'
                        r'|\bFROM\s+[\w.]+(\s+(AS\s+)?\w+)?\s+(WHERE|JOIN|LEFT|INNER|ORDER\s+BY|GROUP\s+BY)\b', re.I)
 SQL_OP_RE = re.compile(r'^\s*(SELECT|INSERT|UPDATE|DELETE|MERGE|WITH|CALL)\b', re.I)
+LOG_CALLS = {'print', 'println', 'printf', 'trace', 'debug', 'info', 'warn', 'warning', 'error', 'fatal', 'log'}
 STRING_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
 types = {}      # fqn -> type dict (keys starting with _ are not written out)
@@ -93,6 +94,14 @@ def register_type(t):
     if old is not None and old['file'] != t['file']:
         duplicates.append((t['id'], t['file'], old['file']))
     types[t['id']] = t
+
+
+def in_log_call(n):
+    """The literal is (part of) the message of a print or logger call: "read " + id + " from the database in ms "."""
+    p = n.parent
+    while p is not None and p.type in ('binary_expression', 'parenthesized_expression', 'argument_list'):
+        p = p.parent
+    return p is not None and p.type == 'method_invocation' and txt(p.child_by_field_name('name')) in LOG_CALLS
 
 
 def looks_like_sql(s, piece=False):
@@ -674,7 +683,8 @@ class Body:
                     edges.append({'src': self.m['id'], 'dst': r, 'kind': 'instantiates', 'line': n.start_point[0] + 1})
             elif k == 'string_literal':
                 s = txt(n).strip('"')
-                if SQL_TABLE_RE.search(s) and looks_like_sql(s, n.parent is not None and n.parent.type == 'binary_expression'):
+                if SQL_TABLE_RE.search(s) and looks_like_sql(s, n.parent is not None and n.parent.type == 'binary_expression') \
+                        and not in_log_call(n):
                     sql.append(s)
         for a in self.m.get('annotations', []):  # @Query("select ...") on repository methods
             if a['name'] in ('Query', 'Select', 'Update', 'Insert', 'Delete', 'NamedQuery'):
