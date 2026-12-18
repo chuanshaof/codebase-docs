@@ -22,9 +22,11 @@ import cite  # noqa: E402
 import diagrams  # noqa: E402
 
 # file names carry the reading order: 0-3 read top to bottom, 4-6 are tables to look things up in
-FILES = {'README.md': '0-overview.md', 'architecture.md': '1-architecture.md', 'flows.md': '2-flows.md',
-         'risks.md': '3-risks.md', 'api.md': '4-api.md', 'data-model.md': '5-data-model.md', 'integrations.md': '6-integrations.md'}
-READ, LOOKUP = list(FILES)[:4], list(FILES)[4:]
+# Reading order: overview, then the data model before the flows (newcomers first ask which type stands for a
+# domain concept, and the flows name tables), then risks. API and integrations are looked up, not read.
+FILES = {'README.md': '0-overview.md', 'architecture.md': '1-architecture.md', 'data-model.md': '2-data-model.md',
+         'flows.md': '3-flows.md', 'risks.md': '4-risks.md', 'api.md': '5-api.md', 'integrations.md': '6-integrations.md'}
+READ, LOOKUP = list(FILES)[:5], list(FILES)[5:]
 REF_FILES = {'ref/api.md': 'reference/api.md', 'ref/data-model.md': 'reference/data-model.md'}
 NAV_REF = '{nav} | Readable summary of this page: one folder up.'
 LLM_PARTS = ['README.md', 'architecture.md', 'flows.md', 'risks.md', 'controllers', 'entities']
@@ -383,7 +385,7 @@ def main():
     written['architecture.md'] = ['# Architecture', nav, '', ans.get('architecture.md') or NO_ANSWER] + (
         ['', '## Diagram: modules and layers', 'Boxes are classes by role (count in brackets); arrows are calls between them, '
          'found in the code.', ''] + lay if lay else [])
-    written['flows.md'] = ['# Key flows', nav, '', flows_with_diagrams(G, ans.get('flows.md')) if ans.get('flows.md') else NO_ANSWER,
+    written['flows.md'] = ['# Key flows', nav, '', 'Table and entity names are explained in [data-model](data-model.md).', '', flows_with_diagrams(G, ans.get('flows.md')) if ans.get('flows.md') else NO_ANSWER,
                            '', '_Every entry point with the data and systems it reaches is listed in [api](api.md)._']
 
     # API: controller by controller, then the other entry points

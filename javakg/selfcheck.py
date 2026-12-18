@@ -65,6 +65,7 @@ with tempfile.TemporaryDirectory() as d:
     mg = json.loads(multi_graph.read_text('utf-8'))
     mdocs = read_docs(multi_graph.parent / 'docs')
     mpages = {re.sub(r'^\d+-', '', p.name): p.read_text('utf-8') for p in (multi_graph.parent / 'docs').glob('*.md')}  # readable pages alone
+    mnames = sorted(p.name for p in (multi_graph.parent / 'docs').glob('*.md'))  # the stripped keys above hide numbering
     # desk check: questions from the graph, a docs-only answer, graded against the graph
     run_desk = subprocess.run([sys.executable, HERE / 'deskcheck.py', multi_graph], capture_output=True, text=True)
     desk_prompt = (multi_graph.parent / 'deskcheck-prompt.md').read_text('utf-8') if run_desk.returncode == 0 else ''
@@ -166,6 +167,10 @@ checks = {
         'LoyaltyAudit': ('loyalty_audit', {'partition': 'customerId', 'sort': 'timestamp'})},
     'DynamoDB reads and writes per method': next(n for n in g['nodes'] if n['id'].endswith('LoyaltyStore#addPoints(LoyaltyAccount,long)')).get('sql')
         == [{'op': 'DYNAMODB WRITE', 'tables': ['loyalty_accounts', 'loyalty_audit']}],
+    'docs: reading order is overview, architecture, data model, flows, risks; api and integrations are look-up':
+        '[1-architecture](1-architecture.md) > [2-data-model](2-data-model.md) > [3-flows](3-flows.md) > [4-risks](4-risks.md) | Look up: [5-api](5-api.md)'
+        in docs['overview.md'] and '[data-model](2-data-model.md)' in docs['flows.md']
+        and mnames == ['0-overview.md', '1-architecture.md', '2-data-model.md', '3-flows.md', '4-risks.md', '5-api.md', '6-integrations.md'],
     'docs: lambda reaches DynamoDB tables; keys in data model': '| lambda | SQSEvent | `PointsAwardHandler.handleRequest`' in docs['api.md']
         and 'loyalty_accounts, loyalty_audit' in docs['api.md'] and 'DynamoDB keys: partition `customerId`, sort `program`' in docs['data-model.md'],
     'source pinned: commit and versions': len(g.get('source', {}).get('commit') or '') == 40 and g['build']['modules'][0]['java'] == '17'
@@ -193,7 +198,7 @@ checks = {
         ('has_field', 'ReceiptController', 'ReceiptService')}
         and next(n for n in mg['nodes'] if n['id'].endswith('ReceiptController#show(String,Long)')).get('entry') == {'kind': 'http', 'verb': 'GET', 'path': '/api/receipts/{orderId}'},
     'kotlin docs: Kotlin endpoint reaches the table written by Java code': '| GET | `/api/receipts/{orderId}` | `show` (line 14) | notifications |  | JdbcTemplate |' in mdocs.get('api.md', ''),
-    'deskcheck: questions follow a write endpoint across repos': '`POST /webhooks/payment`' in desk_prompt and '<doc name="4-api.md">' in desk_prompt,
+    'deskcheck: questions follow a write endpoint across repos': '`POST /webhooks/payment`' in desk_prompt and '<doc name="5-api.md">' in desk_prompt,
     'deskcheck: the reader also gets the reference pages': '<doc name="reference/api.md">' in desk_prompt,
     'deskcheck: grading counts named classes, tables, gaps, and lists what was missed':
         '| 3/8 | 1/3 | 1 | `EmailNotificationService`' in desk and '`SmsGateway`' in desk and '| 3/4 | 1/2 | 0 |' in desk
