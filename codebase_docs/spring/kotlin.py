@@ -131,7 +131,7 @@ def collect(container, ctx, outer, rel, is_test, stem):
         tp = kid(decl, 'type_parameters')
         if tp is not None:
             t['type_params'] = [txt(kid(x, 'identifier')) for x in kids(tp, 'type_parameter')]
-        X.types[fqn] = t
+        X.register_type(t)
         for cp in kids(kid(kid(decl, 'primary_constructor'), 'class_parameters'), 'class_parameter'):
             if {'val', 'var'} & {c.type for c in cp.children}:  # constructor-injected collaborators and data fields
                 t['fields'][txt(kid(cp, 'identifier'))] = {'type_raw': type_of(cp) or 'Any', 'static': False, 'annotations': annotations(cp)}

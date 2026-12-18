@@ -83,7 +83,16 @@ methods = {}    # method id -> method dict
 edges = []
 stats = Counter()
 unresolved_samples = Counter()
+duplicates = []  # (fqn, file kept, file dropped): one class name defined twice, e.g. two copies of one app
 dynamo_tables = {}  # entity fqn -> table name, from client.table("name", TableSchema.fromBean(X.class))
+
+
+def register_type(t):
+    """Add a parsed type; a second class of the same name replaces the first, so record it to report."""
+    old = types.get(t['id'])
+    if old is not None and old['file'] != t['file']:
+        duplicates.append((t['id'], t['file'], old['file']))
+    types[t['id']] = t
 
 
 def looks_like_sql(s, piece=False):
@@ -213,7 +222,7 @@ def collect(container, ctx, outer, rel, is_test):
         if tp is not None:
             t['type_params'] = [txt(next((c for c in x.named_children if c.type in ('type_identifier', 'identifier')), x)).split()[0]
                                 for x in tp.named_children if x.type == 'type_parameter']
-        types[fqn] = t
+        register_type(t)
         if decl.type == 'record_declaration':  # components = fields + implicit accessors
             for p in decl.child_by_field_name('parameters').named_children:
                 if p.type == 'formal_parameter':
@@ -905,21 +914,23 @@ def main():
         if kotlin:
             import kotlin as kt  # noqa: E402  (codebase_docs/spring/kotlin.py; needs tree-sitter-kotlin)
             kt.init(sys.modules[__name__])
-        before, rloc = set(types), 0
+        rloc = 0
         prefix = root.name + '/' if multi else ''
         for f in files + kotlin:
             rel, err, n = (kt.parse_file if f.suffix == '.kt' else parse_file)(f, root, prefix)
             rloc += n
             if err:
                 parse_errors.append(rel)
-        dup = len(before) + sum(1 for t in types.values() if t['file'].startswith(prefix)) - len(types) if multi else 0
-        if dup > 0:
-            print(f'[extract] WARNING: {dup} classes in {root.name} have the same name as classes in an earlier repo; the later one wins.')
         loc += rloc
         nfiles += len(files) + len(kotlin)
         repos.append({'name': root.name, 'prefix': prefix, 'files': len(files), 'loc': rloc, 'kotlin_files': len(kotlin),
                       'source': git_info(root), 'build': build_info(root, prefix), 'config_keys': config_keys(root, prefix)})
     print(f'[extract] parsed {loc} lines, {len(types)} types; files with syntax errors: {len(parse_errors)}')
+    if duplicates:
+        folders = Counter(tuple(sorted((kept.split('/src/')[0], dropped.split('/src/')[0]))) for _, kept, dropped in duplicates)
+        print(f'[extract] WARNING: {len(duplicates)} classes are defined more than once (copies of one app?); only the last '
+              f'is kept, the rest of the graph is wrong for them. Run on one copy at a time. Folders: {dict(folders.most_common(3))}; '
+              f'e.g. ' + ', '.join(f'{f} ({d} replaced by {k})' for f, k, d in duplicates[:3]))
     link_types()
     link_overrides()
     declared, missing, other = {}, [], []  # (class, method) -> function name, for handlers the deploy config names

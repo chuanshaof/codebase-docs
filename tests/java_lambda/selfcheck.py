@@ -35,6 +35,16 @@ def deploy_cases():
         return sorted(h[:3] for h in x.deploy_handlers(Path(d)))
 
 
+def duplicate_case():
+    """Two copies of one app in one repo: the same class twice must be reported, not silently dropped."""
+    with tempfile.TemporaryDirectory() as d:
+        for copy in ('app-v1', 'app-v2'):
+            f = Path(d) / copy / 'src/main/java/com/acme/Svc.java'
+            f.parent.mkdir(parents=True)
+            f.write_text('package com.acme;\npublic class Svc { void run() {} }\n', 'utf-8')
+        return run(ROOT / 'codebase_docs' / 'java_lambda' / 'extract.py', d, '-o', Path(d) / 'g.json').stdout
+
+
 with tempfile.TemporaryDirectory() as d:
     repo = Path(d) / 'mock-lambda'  # a throwaway git repo, so the run never reads this repo's own history
     shutil.copytree(MOCK, repo)
@@ -77,6 +87,8 @@ checks = {
     'ask: dry run, Lambda wording, both handlers in the prompt': 'nothing sent' in run_ask.stdout
         and 'onboarding onto a Java (AWS Lambda) codebase' in prompt and 'Java Lambda project' in prompt
         and 'IngestHandler#handleRequest' in prompt and 'DailyReport#generate' in prompt,
+    'same class in two folders of one repo is reported': 'defined more than once' in (dup := duplicate_case())
+        and 'com.acme.Svc (app-v1/' in dup,
     'docs: each function with the tables and services it reaches':
         '| lambda | SQSEvent, function IngestOrdersFunction | `IngestHandler.handleRequest`' in docs['reference/api.md']
         and re.search(r'`IngestHandler\.handleRequest` \([^)]*\) \| orders \|  \| DynamoDbTable, S3Client \|', docs['reference/api.md'])

@@ -45,7 +45,9 @@ leading `/c/` as `C:/`).
 "$PY" -I "$J/core/ask.py" "<out>/graph.json" --repo <first repo>      # dry run: writes <out>/prompt.md, sends nothing
 ```
 Relay what extract prints: files, types, entry points, call resolution rate. Warn loudly if it finds no entry points
-or the resolution rate is under 80%: the docs will be thin. Relay any line about Lambda handlers named in the deploy
+or the resolution rate is under 80%: the docs will be thin. If it warns that classes are defined more than once, the
+repo holds copies of one app (variants, old versions): show the folders it names and ask which one to analyse, then
+rerun on that folder only. Relay any line about Lambda handlers named in the deploy
 config but not found in the code (renamed or removed functions), and any NOTE about handlers outside this code
 (another language, or a framework adapter such as Spring Cloud Function's `FunctionInvoker`).
 

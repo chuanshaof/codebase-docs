@@ -40,7 +40,9 @@ leading `/c/` as `C:/`).
 "$PY" -I "$J/core/ask.py" "<out>/graph.json" --repo <first repo>      # dry run: writes <out>/prompt.md, sends nothing
 ```
 Relay what extract prints: files, types, entry points, call resolution rate. Warn loudly if it finds no entry points
-or the resolution rate is under 80%: the docs will be thin.
+or the resolution rate is under 80%: the docs will be thin. If it warns that classes are defined more than once, the
+repo holds copies of one app (variants, old versions): show the folders it names and ask which one to analyse, then
+rerun on that folder only.
 
 If ask prints an `input` over 100,000 tokens, run it again with `--digest-tokens 40000 --source-tokens 12000`. The
 subagent in step 3 reads `prompt.md` into its own context, and a larger prompt does not fit there whole. Tell the user
