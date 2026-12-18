@@ -105,8 +105,8 @@ def stale_left():
         (Path(tmp) / 'docs').mkdir()
         (Path(tmp) / 'docs' / '9-old-page.md').write_text('old', 'utf-8')
         (Path(tmp) / 'graph.json').write_text(json.dumps(mg), 'utf-8')  # the checks run after the main temp folder is gone
-        subprocess.run([sys.executable, '-I', str(HERE / 'docs.py'), str(Path(tmp) / 'graph.json'), '-o', str(Path(tmp) / 'docs')],
-                       check=True, capture_output=True, text=True)
+        subprocess.run([sys.executable, '-I', str(HERE / 'docs.py'), 'graph.json', '-o', 'docs'],  # relative, as people type it
+                       check=True, capture_output=True, text=True, cwd=tmp)
         return (Path(tmp) / 'docs' / '9-old-page.md').exists()
 
 

@@ -528,7 +528,7 @@ def main():
            f"- Most common unresolved calls: {', '.join(f'`{k}` x{v}' for k, v in meta['unresolved_top'][:8])}"]
     written['risks.md'] = rk
 
-    for old in list(FILES) + sorted(out.glob('[0-9]-*.md')):  # files from an earlier layout, order or run
+    for old in list(FILES) + sorted(p.name for p in out.glob('[0-9]-*.md')):  # files from an earlier layout, order or run
         (out / old).unlink(missing_ok=True)
     (out / 'reference').mkdir(exist_ok=True)
     for k, f in REF_FILES.items():
