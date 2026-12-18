@@ -58,19 +58,18 @@ def one_liners(text):
 
 
 def seeds(G, start):
-    """Where a request starts: the handler, plus the @ModelAttribute methods Spring runs before every handler of that controller."""
-    if not hasattr(G, 'model_attrs'):
-        G.model_attrs = defaultdict(list)
+    """Where a request starts: the handler, plus the methods the framework runs before every handler of that class
+    (rules.PRE_HANDLERS, e.g. Spring's @ModelAttribute)."""
+    if not hasattr(G, 'pre_handlers'):
+        G.pre_handlers = defaultdict(list)
         for m in G.methods.values():
-            if m['kind'] == 'method' and any(a['name'] == 'ModelAttribute' for a in m.get('annotations', [])):
-                G.model_attrs[m['type']].append(m['id'])
+            if m['kind'] == 'method' and any(a['name'] in G.rules.PRE_HANDLERS for a in m.get('annotations', [])):
+                G.pre_handlers[m['type']].append(m['id'])
     m = G.methods.get(start)
-    extra = G.model_attrs.get(m['type'], []) if m and (m.get('entry') or {}).get('kind') == 'http' else []
+    extra = G.pre_handlers.get(m['type'], []) if m and (m.get('entry') or {}).get('kind') == 'http' else []
     return [start] + [x for x in extra if x != start]
 
 
-REPO_BASES = {'JpaRepository', 'CrudRepository', 'PagingAndSortingRepository', 'ListCrudRepository', 'ListPagingAndSortingRepository',
-              'MongoRepository', 'ReactiveCrudRepository', 'R2dbcRepository', 'JpaSpecificationExecutor', 'Repository'}
 DISPATCH_CAP = 8  # more concrete receivers than this: the call is generic plumbing, follow only the declared method
 
 
@@ -137,7 +136,7 @@ def dispatch(G, dst, recv, exact):
                  if G.nodes[t].get('type_kind') in ('class', 'enum', 'record') and not G.nodes[t].get('abstract')]
     if len(concretes) > DISPATCH_CAP:
         return [(dst, recv)]
-    if not concretes:  # e.g. a Spring Data repository: its custom fragment Impl implements a parent interface only
+    if not concretes:  # e.g. a repository interface: its custom fragment Impl implements a parent interface only
         found = [(x, t) for t, x in cands.items() if x != dst]
         return found if 0 < len(found) <= DISPATCH_CAP else [(dst, recv)]
     out = []
@@ -171,23 +170,20 @@ def step(G, mid, concrete):
     return out
 
 
-CASCADE_SAVE = re.compile(r'CascadeType\.(ALL|PERSIST|MERGE)')
-CASCADE_DELETE = re.compile(r'CascadeType\.(ALL|REMOVE)|orphanRemoval\s*=\s*true')
-
-
 def table_of(G, ent):
     return G.nodes[ent].get('table') or G.tname(ent)
 
 
 def cascaded(G, ent, deleting):
-    """Entities JPA also writes when `ent` is saved (or deleted): relations marked cascade, followed transitively."""
+    """Entities also written when `ent` is saved (or deleted): relations marked cascade (rules.RELATIONS, e.g. JPA's
+    @OneToMany(cascade=...)), followed transitively."""
     if not hasattr(G, 'ent_by_name'):
         G.ent_by_name = {n['name']: i for i, n in G.nodes.items() if n.get('role') == 'entity'}
-    rule = CASCADE_DELETE if deleting else CASCADE_SAVE
+    rule = G.rules.CASCADE_DELETE if deleting else G.rules.CASCADE_SAVE
     out, todo = set(), [ent]
     while todo:
         for f in G.nodes[todo.pop()].get('fields', {}).values():
-            args = ' '.join(f"{k}={v}" for a in f.get('annotations', []) if a['name'] in ('OneToMany', 'OneToOne', 'ManyToOne', 'ManyToMany')
+            args = ' '.join(f"{k}={v}" for a in f.get('annotations', []) if a['name'] in G.rules.RELATIONS
                             for k, v in a['args'].items())
             if args and rule.search(args):
                 inner = re.findall(r'\w+', re.sub(r'^[\w.]*<|>$', '', f.get('type_raw', '')))
@@ -208,9 +204,9 @@ def entity_write(G, ent, method_name, written, read):
 
 
 def generic_repo_entity(G, mid, concrete, ext_type):
-    """A call on a Spring Data repository field typed with a type parameter (JpaRepository<E, K> in a generic base
-    service): the entity that parameter is bound to for this concrete receiver."""
-    if ext_type.rsplit('.', 1)[-1] not in REPO_BASES or not concrete:
+    """A call on a library repository field typed with a type parameter (rules.REPO_BASES, e.g. JpaRepository<E, K>
+    in a generic base service): the entity that parameter is bound to for this concrete receiver."""
+    if ext_type.rsplit('.', 1)[-1] not in G.rules.REPO_BASES or not concrete:
         return None
     t = G.methods[mid]['type']
     for f in G.nodes[t].get('fields', {}).values():
@@ -251,11 +247,11 @@ def path_types(G, start, depth=6):
         v = G.nodes.get(via) or {}
         if via != m['type'] and v.get('type_kind') == 'interface' and not v.get('type_params') and v.get('name') not in order:
             order.append(v['name'])  # the interface the caller holds (OrderService); generic base interfaces are plumbing
-        if m['kind'] == 'inherited' and m['type'] in G.nodes:  # e.g. Spring Data save() on a repository
+        if m['kind'] == 'inherited' and m['type'] in G.nodes:  # a library method on a project type: a repository's save()
             name = G.nodes[m['type']]['name']
         elif m['kind'] != 'method':
             continue
-        elif mid not in starts and (G.is_accessor(m) or re.match(r'^set[A-Z]', m['name'])):
+        elif mid not in starts and (G.is_accessor(m) or G.is_setter(m)):
             continue  # getters and setters on data objects are not steps of a flow
         elif G.nodes[m['type']]['role'] == 'entity':
             continue
@@ -372,10 +368,10 @@ def main():
     # README: the LLM introduction, then facts from the build
     r = [f"# {meta['root']}", nav, '', ans.get('README.md') or NO_ANSWER, '', '## Facts from the code',
          f"- {source_line(g)}",
-         f"- {meta['files']} source files (Java and Kotlin), {meta['loc']} lines, {len(G.types)} types (tests excluded).",
+         f"- {meta['files']} source files ({G.rules.LANGUAGES}), {meta['loc']} lines, {len(G.types)} types (tests excluded).",
          f"- {len(http)} HTTP endpoints in {len(controllers)} controllers, {len(other)} other entry points "
          f"(listeners, jobs, main): see [api](api.md).",
-         f"- {len(entities)} entities (JPA and DynamoDB): see [data-model](data-model.md).",
+         f"- {len(entities)} entities ({G.rules.ENTITY_KINDS}): see [data-model](data-model.md).",
          '- Modules: ' + '; '.join(f"`{m['artifact']}` {m.get('version') or ''} ({m['file']})" for m in b['modules']),
          '- Main dependencies: ' + ', '.join(sorted({d.split(':')[1] if ':' in d else d for d in b['dependencies']})),
          '- Config files: ' + ', '.join(f'`{f}`' for f in g['config_keys']) + ' (keys in [integrations](integrations.md))']
@@ -433,10 +429,10 @@ def main():
     for t in G.types.values():
         if t.get('repo_entity'):
             repos[t['repo_entity']].append(t)
-    dm = ['# Data model reference (every detail)', NAV_REF.format(nav=nav), '', f"{len(entities)} entities (JPA and DynamoDB). Relations are fields whose type names another entity.", '',
+    dm = ['# Data model reference (every detail)', NAV_REF.format(nav=nav), '', f"{len(entities)} entities ({G.rules.ENTITY_KINDS}). Relations are fields whose type names another entity.", '',
           '| entity | table | repository | meaning |', '|---|---|---|---|']
     for t in entities:
-        tbl = f"`{t['table']}`" if t.get('table') else '- (no @Table)'
+        tbl = f"`{t['table']}`" if t.get('table') else G.rules.NO_TABLE
         dm.append(f"| [{G.tname(t['id'])}](#{t['name'].lower()}) | {tbl} | "
                   f"{', '.join(G.tname(r['id']) for r in repos[t['id']]) or '-'} | {ent_notes.get(t['name'], t.get('doc') or '')} |")
     for t in entities:
@@ -448,7 +444,7 @@ def main():
             dm.append(ent_notes[t['name']])
         dm.append('- fields: ' + ', '.join(f"{n}: {f['type_raw']}" for n, f in fields.items()))
         if t.get('keys'):
-            dm.append('- DynamoDB keys: ' + ', '.join(f"{k} `{v}`" for k, v in t['keys'].items()))
+            dm.append(f'- {G.rules.KEYS_LABEL}: ' + ', '.join(f"{k} `{v}`" for k, v in t['keys'].items()))
         if rel:
             dm.append('- relations: ' + ', '.join(rel))
         for n, e in enums:
@@ -463,7 +459,7 @@ def main():
             for tb in q['tables']:
                 sqlt[G.ent_table.get(tb, tb)].add(f"{q['op']} in `{G.tname(m['type'])}.{m['name']}`")
     if sqlt:
-        dm += ['', '## Tables used from SQL, JPQL and DynamoDB calls', '| table | used by |', '|---|---|']
+        dm += ['', f'## Tables used from {G.rules.QUERY_SOURCES}', '| table | used by |', '|---|---|']
         dm += [f"| `{tb}` | {'; '.join(sorted(v))} |" for tb, v in sorted(sqlt.items())]
     written['ref/data-model.md'] = dm
     erd = diagrams.er(G, entities)
@@ -496,15 +492,14 @@ def main():
         it += ['', '## Links between services and components', 'Outgoing HTTP calls matched to endpoints, and sent messages '
                'matched to listeners, by path or topic/queue name.', '', '| kind | via | from | to | between repos |', '|---|---|---|---|---|']
         it += [f"| {x['kind']} | `{x['via']}` | {name(x['from'])} | {name(x['to'])} | {'yes' if x['cross_repo'] else ''} |" for x in links]
-    keyed = [t for t in G.types.values() if t.get('config_keys') or any(x['name'] in ('Profile',) or x['name'].startswith('Conditional') for x in t['annotations'])]
+    keyed = [t for t in G.types.values() if t.get('config_keys') or any(G.rules.CONDITION.match(x['name']) for x in t['annotations'])]
     it += ['', '## Configuration keys by file']
     for f, ks in g['config_keys'].items():
         it += [f'### `{f}`', ', '.join(f'`{k}`' for k in ks)]
     if keyed:
         it += ['', '## Classes that read config or switch on profiles', '| class | keys | condition |', '|---|---|---|']
         for t in sorted(keyed, key=lambda t: t['id']):
-            cond = ' '.join(f"@{x['name']}({', '.join(x['args'].values())})" for x in t['annotations']
-                            if x['name'] == 'Profile' or x['name'].startswith('Conditional'))
+            cond = ' '.join(f"@{x['name']}({', '.join(x['args'].values())})" for x in t['annotations'] if G.rules.CONDITION.match(x['name']))
             it.append(f"| `{G.tname(t['id'])}` | {', '.join(f'`{k}`' for k in t.get('config_keys') or [])} | {cond} |")
     written['integrations.md'] = it
 
@@ -512,7 +507,7 @@ def main():
     dead_t, dead_m, _ = dead_code(G)
     rk = ['# Risks, unused code, open questions', nav, '', ans.get('risks.md') or NO_ANSWER, '',
           f"## Possibly unused code ({len(dead_t)} types, {len(dead_m)} methods)",
-          'No static references found. Check reflection, Spring wiring, templates and config before deleting.', '']
+          f'No static references found. Check {G.rules.UNUSED_CAVEAT} before deleting.', '']
     rk += [f"- type {md_link(G, t)}" for t in sorted(dead_t, key=lambda t: t['id'])]
     rk += [f"- method `{G.tname(m['type'])}.{m['name']}` ({G.types[m['type']]['file']}:{m['line']})" for m in sorted(dead_m, key=lambda m: m['id'])]
     hs = hotspots(g)
@@ -524,7 +519,7 @@ def main():
     else:
         warns = [s.get('warning') for s in [r['source'] for r in g.get('repos') or []] or [g.get('source', {})] if s.get('warning')]
         rk.append(f"_Not available: {'; '.join(warns) or 'no commits in the period'}._")
-    rk += ['', '## Analysis gaps', f"- Call resolution {meta['call_resolution_rate']:.0%}. Not visible: Spring wiring, reflection, AOP, XML config.",
+    rk += ['', '## Analysis gaps', f"- Call resolution {meta['call_resolution_rate']:.0%}. Not visible: {G.rules.NOT_VISIBLE}.",
            f"- Most common unresolved calls: {', '.join(f'`{k}` x{v}' for k, v in meta['unresolved_top'][:8])}"]
     written['risks.md'] = rk
 

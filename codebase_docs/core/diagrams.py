@@ -25,14 +25,14 @@ def fence(lines):
 
 def module_of(G, t):
     """Top folder of a type's file when the repo has several modules (sm-shop, sm-core), else ''."""
-    f = G.nodes[t].get('file', '')
-    head = f.split('/src/')[0] if '/src/' in f else ''
+    f, sep = G.nodes[t].get('file', ''), G.rules.MODULE_DIR
+    head = f.split(sep)[0] if sep in f else ''
     return head.split('/')[-1] if head else ''
 
 
 def area_of(G, t):
     """Business area of a controller from its package: com.x.api.v1.customer.CustomerApi -> Customer."""
-    parts = [p for p in G.nodes[t].get('package', '').split('.') if p][2:]  # skip the org prefix (com.company)
+    parts = [p for p in G.nodes[t].get('package', '').split('.') if p][G.rules.PACKAGE_PREFIX:]  # skip the org prefix (com.company)
     for p in reversed(parts):
         if p.lower() not in GENERIC_PKG:
             return re.sub(r'(?<!^)(?=[A-Z])', ' ', p).capitalize()

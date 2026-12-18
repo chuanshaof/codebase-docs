@@ -1,0 +1,42 @@
+"""What the shared core needs to know about Spring code (Java, Kotlin): names, conventions and wording.
+
+The core loads this file through `meta.stack` in graph.json (see core/report.py load_rules). A new stack copies it
+to codebase_docs/<stack>/rules.py and fills in its own values; every name here is read by the core.
+"""
+import re
+
+# --- the prompt (core/ask.py) and page text (core/report.py, core/docs.py)
+LANGUAGES = 'Java and Kotlin'  # "N source files (Java and Kotlin)"
+PROMPT_STACK = 'Java (Maven, Spring)'  # "onboarding onto a ... codebase"
+PROMPT_PROJECT = 'Java project'  # "the way a developer reads a new ..."
+DATA_ACCESS_HOW = 'repository calls, SQL, JPA cascades, generic base services resolved'
+NOT_VISIBLE = 'Spring wiring, reflection, AOP, XML config'  # analysis gaps
+UNUSED_CAVEAT = 'reflection, Spring wiring, templates and config'  # "check ... before deleting"
+ENTITY_KINDS = 'JPA and DynamoDB'  # "N entities (JPA and DynamoDB)"
+NO_TABLE = '- (no @Table)'
+QUERY_SOURCES = 'SQL, JPQL and DynamoDB calls'  # "Tables used from ..."
+KEYS_LABEL = 'DynamoDB keys'  # an entity's 'keys' field
+STORE_OPS = {'DYNAMODB': 'DynamoDB'}  # sql op prefix -> store name; any other op is raw SQL
+VERSIONS = {'java': 'Java', 'spring_boot': 'Spring Boot', 'kotlin': 'Kotlin'}  # build module key -> name
+
+# --- naming conventions
+ACCESSOR = re.compile(r'^(get|is|has)[A-Z]')  # getters: hidden from flows
+SETTER = re.compile(r'^set[A-Z]')
+# setter args worth showing: constants (state transitions like setStatus(OrderStatus.PAID)), not copies like setX(src.getX())
+CONST_ARGS = re.compile(r'^\((?:[A-Z]\w*\.[A-Z][A-Z0-9_]*|true|false|null|-?[\d.]+[LlFfDd]?|"[^"]*")\)$')
+SOURCE_EXTS = ('java', 'kt', 'kts')  # source and build-script files; a cited `Name` may be Name.java
+PACKAGE_PREFIX = 2  # package parts before the business area: com.company
+MODULE_DIR = '/src/'  # a module's files sit under <module>/src/
+
+# --- annotations
+FLOW_TAGS = ('Transactional', 'Async', 'Cacheable', 'Retryable', 'PreAuthorize', 'Secured')  # shown on flow lines
+CONDITION = re.compile(r'^(Profile|Conditional\w*)$')  # the class is live only under a profile or condition
+BEAN_CHOICE = re.compile(r'^(Profile|Primary|Qualifier|Conditional\w*)$')  # which bean is live depends on these
+PRE_HANDLERS = {'ModelAttribute'}  # methods run before every HTTP handler of their class
+
+# --- persistence
+RELATIONS = {'OneToMany', 'OneToOne', 'ManyToOne', 'ManyToMany'}
+CASCADE_SAVE = re.compile(r'CascadeType\.(ALL|PERSIST|MERGE)')
+CASCADE_DELETE = re.compile(r'CascadeType\.(ALL|REMOVE)|orphanRemoval\s*=\s*true')
+REPO_BASES = {'JpaRepository', 'CrudRepository', 'PagingAndSortingRepository', 'ListCrudRepository', 'ListPagingAndSortingRepository',
+              'MongoRepository', 'ReactiveCrudRepository', 'R2dbcRepository', 'JpaSpecificationExecutor', 'Repository'}

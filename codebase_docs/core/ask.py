@@ -2,8 +2,8 @@
 """Stage 3: one LLM call that explains the codebase from the digest plus key source excerpts.
 
 Usage:
-  python ask.py out/graph.json --repo <java-repo>            # dry run: build prompt, count tokens, show cost
-  python ask.py out/graph.json --repo <java-repo> --send     # the one paid call (needs ANTHROPIC_API_KEY)
+  python ask.py out/graph.json --repo <repo>            # dry run: build prompt, count tokens, show cost
+  python ask.py out/graph.json --repo <repo> --send     # the one paid call (needs ANTHROPIC_API_KEY)
 
 Writes out/prompt.md (exactly what is sent; read it before --send: it contains your source code)
 and, with --send, out/answer.md, which docs.py turns into out/docs/. Nothing is sent without --send, and never above --max-cost.
@@ -17,11 +17,14 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # works under python -I too
+from report import Graph, load_rules  # noqa: E402
+
 # USD per million tokens (input, output), from Anthropic's price list as of 2026-11; check before relying on it
 PRICES = {'claude-sonnet-5-5': (2.0, 10.0), 'claude-opus-5-5': (4.0, 20.0), 'claude-haiku-5-5': (0.10, 0.50)}
-ACCESSOR = re.compile(r'^(get|is|has|set)[A-Z]')
 
-SYSTEM = """You are a senior engineer onboarding onto a Java (Maven, Spring) codebase that your team has taken over.
+# {stack}, {project}, {data_access_how}: from the stack's rules.py
+SYSTEM = """You are a senior engineer onboarding onto a {stack} codebase that your team has taken over.
 You receive a static-analysis digest (entry points, call trees, data access, integrations, type catalog, possibly
 unused code, analysis gaps) and source excerpts of the most important methods. You get this one request only:
 there is no follow-up, so put everything into this answer.
@@ -30,14 +33,14 @@ Rules:
 - Base every statement on the digest or the excerpts. Name the class/method it comes from.
 - Mark anything you infer rather than read as "(inferred)". Do not invent behaviour, configuration values or business rules.
 - The digest lists its own analysis gaps; when a conclusion depends on one, say so.
-- <data_access> lists, per entry point, the tables it may write and the tables it only reads (static: repository calls,
-  SQL, JPA cascades, generic base services resolved). Take reads and writes from it; do not call a flow read-only if it
+- <data_access> lists, per entry point, the tables it may write and the tables it only reads (static:
+  {data_access_how}). Take reads and writes from it; do not call a flow read-only if it
   lists writes there.
 - Prefer grouping by business capability over listing every endpoint.
 - Respect the length limits in the task: a reader drowning in detail reads nothing."""
 
 TASK = """Write onboarding docs for a developer who just took over this codebase. They read the way a developer
-reads a new Java project: what is it and how is it built, how is it organized, what comes in (controllers,
+reads a new {project}: what is it and how is it built, how is it organized, what comes in (controllers,
 listeners, jobs), what it stores, how the main things work, what it talks to, what to worry about.
 
 Tables of endpoints, entities, fields, config keys and unused code are generated separately from the analysis:
@@ -73,12 +76,12 @@ def est_tokens(s):
     return len(s) // 4  # shortcut: chars/4, only used when no API key is set for count_tokens
 
 
-def excerpts(g, repo, budget):
+def excerpts(g, repo, budget, rules):
     """Source of entry handlers first, then the most-called methods, until the token budget is spent."""
     nodes = {n['id']: n for n in g['nodes']}
     fan_in = Counter(e['dst'] for e in g['edges'] if e['kind'] == 'calls')
     methods = [n for n in g['nodes'] if n['kind'] == 'method' and n.get('line') and not nodes[n['type']].get('test')
-               and not n.get('abstract') and not ACCESSOR.match(n['name'])]
+               and not n.get('abstract') and not rules.ACCESSOR.match(n['name']) and not rules.SETTER.match(n['name'])]
     entries = sorted((m for m in methods if m.get('entry')), key=lambda m: m['id'])
     # logic lives in services, not in thin controller handlers: those get 70% of the budget
     others = sorted((m for m in methods if not m.get('entry')), key=lambda m: (-fan_in[m['id']] - 3 * bool(m.get('sql')), m['id']))
@@ -94,7 +97,7 @@ def excerpts(g, repo, budget):
         lines = cache[f]
         if lines is None:
             continue
-        block = f"### {m['id']} ({f}:{m['line']}-{m['end_line']})\n```java\n" + '\n'.join(lines[m['line'] - 1:m['end_line']]) + '\n```'
+        block = f"### {m['id']} ({f}:{m['line']}-{m['end_line']})\n```{Path(f).suffix[1:]}\n" + '\n'.join(lines[m['line'] - 1:m['end_line']]) + '\n```'
         kind = bool(m.get('entry'))
         if spent[kind] + est_tokens(block) > cap[kind]:
             continue  # a smaller one may still fit
@@ -106,9 +109,7 @@ def excerpts(g, repo, budget):
 
 def data_access(graph_path, budget):
     """One line per entry point: tables it may write / only read, from docs.reach(). Writers and non-HTTP first."""
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
     from docs import reach
-    from report import Graph
     G = Graph(json.loads(Path(graph_path).read_text('utf-8')), include_tests=False)
     rows = []
     for m in G.methods.values():
@@ -134,7 +135,7 @@ def data_access(graph_path, budget):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('graph')
-    ap.add_argument('--repo', required=True, help='root of the Java project the graph was built from')
+    ap.add_argument('--repo', required=True, help='root of the project the graph was built from')
     ap.add_argument('--model', default='claude-sonnet-5-5')
     ap.add_argument('--source-tokens', type=int, default=100000, help='approx tokens of source excerpts to include')
     ap.add_argument('--digest-tokens', type=int, default=0, help='cap the digest (report.py --budget); 0 = uncut')
@@ -157,7 +158,9 @@ def main():
     subprocess.run([sys.executable, Path(__file__).with_name('report.py'), graph_path, '-o', digest_path,
                     '--budget', str(a.digest_tokens or 100000000)], check=True, capture_output=True)
     digest = digest_path.read_text('utf-8')
-    src, ranked, missing = excerpts(g, repo, a.source_tokens)
+    rules = load_rules(g)
+    system = SYSTEM.format(stack=rules.PROMPT_STACK, data_access_how=rules.DATA_ACCESS_HOW)
+    src, ranked, missing = excerpts(g, repo, a.source_tokens, rules)
     data, ndata = data_access(graph_path, a.data_tokens)
     print(f'[ask] data access: {ndata} entry points with tables (~{est_tokens(data)} tokens)')
     print(f'[ask] digest ~{est_tokens(digest)} tokens; source excerpts: {len(src)} of {ranked} methods (~{a.source_tokens} token cap)')
@@ -169,10 +172,10 @@ def main():
     types = [n for n in g['nodes'] if n['kind'] == 'type' and not n.get('test')]
     ctrl = sorted({n['name'] for n in types if n.get('role') == 'controller'})
     ents = sorted({n['name'] for n in types if n.get('role') == 'entity'})
-    task = TASK.format(controllers=', '.join(ctrl) or '(none found)', entities=', '.join(ents) or '(none found)')
+    task = TASK.format(project=rules.PROMPT_PROJECT, controllers=', '.join(ctrl) or '(none found)', entities=', '.join(ents) or '(none found)')
     user = f"<digest>\n{digest}\n</digest>\n\n<data_access>\n{data}\n</data_access>\n\n<source_excerpts>\n" + '\n\n'.join(src) + f"\n</source_excerpts>\n\n{task}"
     prompt_path = outdir / 'prompt.md'
-    prompt_path.write_text(f'<!-- system -->\n{SYSTEM}\n\n<!-- user -->\n{user}\n', 'utf-8')
+    prompt_path.write_text(f'<!-- system -->\n{system}\n\n<!-- user -->\n{user}\n', 'utf-8')
     messages = [{'role': 'user', 'content': user}]
 
     price_in, price_out = PRICES.get(a.model, (None, None))
@@ -183,10 +186,10 @@ def main():
     if have_key:
         import anthropic
         client = anthropic.Anthropic()
-        tin = client.messages.count_tokens(model=a.model, system=SYSTEM, messages=messages).input_tokens  # free
+        tin = client.messages.count_tokens(model=a.model, system=system, messages=messages).input_tokens  # free
         how = 'exact (count_tokens)'
     else:
-        tin = est_tokens(SYSTEM + user)
+        tin = est_tokens(system + user)
         how = 'ESTIMATE chars/4, code often runs 20-30% higher; set ANTHROPIC_API_KEY for an exact count'
     worst = tin * price_in / 1e6 + a.max_output * price_out / 1e6
     print(f'[ask] input {tin} tokens ({how})')
@@ -205,7 +208,7 @@ def main():
     print('[ask] sending (streaming; long answers take minutes)...', flush=True)
     chars = 0
     with client.beta.messages.stream(
-        model=a.model, max_tokens=a.max_output, system=SYSTEM, messages=messages,
+        model=a.model, max_tokens=a.max_output, system=system, messages=messages,
         output_config={'effort': a.effort},
         betas=['server-side-fallback-2026-07-01'], fallbacks='default',  # a declined request is retried on a fallback model
     ) as stream:

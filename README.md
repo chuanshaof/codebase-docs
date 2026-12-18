@@ -53,9 +53,9 @@ skills/spring/          the /codebase-docs:spring skill (SKILL.md, setup.sh)
 tests/spring/           selfcheck.py and the mock repos it runs on
 ```
 
-`graph.json` is the contract between a stack and the core: a stack only has to write it. The core
-still holds some Spring knowledge that the next stack must move out first. [CONTRIBUTING.md](CONTRIBUTING.md)
-has the steps for a new stack, the graph fields and that list.
+`graph.json` is the contract between a stack and the core: a stack writes it, and names itself in
+`meta.stack` so the core can load its `rules.py` (annotations, naming, wording). The core holds no
+Spring knowledge. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps for a new stack and the graph fields.
 
 ### Stage 1: `codebase_docs/spring/extract.py`: parse and resolve
 

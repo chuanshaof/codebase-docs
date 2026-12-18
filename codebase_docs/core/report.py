@@ -7,23 +7,42 @@ The digest is written for two readers: you, and later one single LLM call. Secti
 value; when the token budget runs out, the type catalog is cut first (lowest-ranked types first).
 """
 import argparse
+import importlib.util
 import json
 import re
+import sys
 from collections import defaultdict
+from functools import lru_cache
 from pathlib import Path
 
-ACCESSOR = re.compile(r'^(get|is|has)[A-Z]')
-# setter args worth showing: constants (state transitions like setStatus(OrderStatus.PAID)), not copies like setX(src.getX())
-CONST_ARGS = re.compile(r'^\((?:[A-Z]\w*\.[A-Z][A-Z0-9_]*|true|false|null|-?[\d.]+[LlFfDd]?|"[^"]*")\)$')
+STACKS = Path(__file__).resolve().parents[1]  # codebase_docs/: one folder per stack, each with its rules.py
 
 
 def est_tokens(s):
     return len(s) // 4  # shortcut: chars/4 estimate, swap in a real tokenizer if the budget gets tight
 
 
+@lru_cache(maxsize=None)
+def stack_rules(stack):
+    """codebase_docs/<stack>/rules.py: the names, conventions and wording of one stack (Spring: annotations, JPA...)."""
+    path = STACKS / str(stack) / 'rules.py'
+    if not re.fullmatch(r'\w+', str(stack)) or not path.is_file():
+        sys.exit(f"ERROR: graph.json names stack {stack!r}, which has no {STACKS.name}/<stack>/rules.py. "
+                 "Rebuild the graph with the stack's extract.py.")
+    spec = importlib.util.spec_from_file_location(f'{stack}_rules', path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def load_rules(g):
+    return stack_rules(g['meta'].get('stack'))
+
+
 class Graph:
     def __init__(self, g, include_tests):
         self.g = g
+        self.rules = load_rules(g)
         self.nodes = {n['id']: n for n in g['nodes']}
         self.types = {k: n for k, n in self.nodes.items() if n['kind'] == 'type' and (include_tests or not n['test'])}
         self.methods = {k: n for k, n in self.nodes.items() if n['kind'] != 'type'
@@ -51,7 +70,10 @@ class Graph:
         return f"{t['package'].rsplit('.', 1)[-1]}.{t['name']}" if t['name'] in self.ambiguous else t['name']
 
     def is_accessor(self, m):
-        return m['kind'] == 'method' and not m['params'] and (m.get('synthetic') or ACCESSOR.match(m['name']))
+        return m['kind'] == 'method' and not m['params'] and (m.get('synthetic') or self.rules.ACCESSOR.match(m['name']))
+
+    def is_setter(self, m):
+        return self.rules.SETTER.match(m['name']) is not None
 
     def calls(self, mid):
         return sorted((e for e in self.out[mid] if e['kind'] == 'calls' and e['dst'] in self.methods), key=lambda e: e.get('line', 0))
@@ -66,16 +88,16 @@ def label(G, m, detail=''):
     if m['kind'] == 'inherited':
         return f"{G.tname(m['type'])}.{m['name']}{db}"
     s = f"{G.tname(m['type'])}.{m['name']}{db}"
-    if re.match(r'^set[A-Z]', m['name']):
+    if G.is_setter(m):
         s += detail
-    tags = [a['name'] for a in m.get('annotations', []) if a['name'] in ('Transactional', 'Async', 'Cacheable', 'Retryable', 'PreAuthorize', 'Secured')]
+    tags = [a['name'] for a in m.get('annotations', []) if a['name'] in G.rules.FLOW_TAGS]
     tags += [f"SQL {q['op']} {','.join(q['tables'])}" for q in m.get('sql', [])]
     return s + (f"  @{' @'.join(tags)}" if tags and not tags[0].startswith('SQL') else (f"  [{'; '.join(tags)}]" if tags else ''))
 
 
 def noise(G, e):
     t = G.methods[e['dst']]
-    return G.is_accessor(t) or (re.match(r'^set[A-Z]', t['name']) and not CONST_ARGS.match(e.get('detail', '')))
+    return G.is_accessor(t) or (G.is_setter(t) and not G.rules.CONST_ARGS.match(e.get('detail', '')))
 
 
 def flow(G, root, max_depth, expanded):
@@ -140,17 +162,17 @@ def dead_code(G):
     dead_ids = {t['id'] for t in dead_t}
     dead_m = [m for m in G.methods.values() if m['kind'] == 'method' and m['type'] not in dead_ids
               and m['id'] not in used and not m.get('entry') and not m.get('overrides') and not m.get('annotations')
-              and m['name'] != '<init>' and not G.is_accessor(m) and not re.match(r'^set[A-Z]', m['name'])]
+              and m['name'] != '<init>' and not G.is_accessor(m) and not G.is_setter(m)]
     return dead_t, dead_m, used
 
 
 def source_line(g):
     """Which commit and platform versions the analysis describes, so readers can tell when it is stale."""
-    repos = g.get('repos') or []
+    repos, names = g.get('repos') or [], load_rules(g).VERSIONS
     if len(repos) > 1:
-        return '\n- '.join(f"{r['name']}: " + _source_line(r['source'], [m for m in g['build']['modules'] if m['file'].startswith(r['prefix'])])
+        return '\n- '.join(f"{r['name']}: " + _source_line(r['source'], [m for m in g['build']['modules'] if m['file'].startswith(r['prefix'])], names)
                         for r in repos)
-    return _source_line(g.get('source', {}), g['build']['modules'])
+    return _source_line(g.get('source', {}), g['build']['modules'], names)
 
 
 def hotspots(g):
@@ -158,8 +180,7 @@ def hotspots(g):
     return sorted((h for s in src for h in s.get('hotspots', [])), key=lambda h: (-h['commits'], -h['fixes'], h['file']))
 
 
-def _source_line(src, mods):
-    names = {'java': 'Java', 'spring_boot': 'Spring Boot', 'kotlin': 'Kotlin'}
+def _source_line(src, mods, names):
     vers = sorted({f"{v} {m[k]}" for m in mods for k, v in names.items() if m.get(k)})
     pin = (f"commit {src['commit'][:12]} on {src['branch']} ({src['date']}){', uncommitted changes' if src.get('dirty') else ''}"
            if src.get('commit') else 'no git commit')
@@ -195,7 +216,7 @@ def main():
     b = g['build']
     sec['overview'] = '\n'.join([
         f"# Code digest: {meta['root']}",
-        f"{meta['files']} source files (Java and Kotlin), {meta['loc']} lines, {len(G.types)} types. "
+        f"{meta['files']} source files ({G.rules.LANGUAGES}), {meta['loc']} lines, {len(G.types)} types. "
         f"Call resolution {meta['call_resolution_rate']:.0%} (static analysis; reflection/DI wiring not visible).",
         'Modules: ' + '; '.join(f"{m['artifact']} {m.get('version', '')} (parent {m.get('parent') or '-'})" for m in b['modules']),
         'Dependencies: ' + ', '.join(d.split(':')[1] if ':' in d else d for d in b['dependencies']),
@@ -226,11 +247,12 @@ def main():
         for q in m.get('sql', []):
             for tb in q['tables']:
                 sqlt[tb].add(f"{q['op']} by {G.tname(m['type'])}.{m['name']}")
-    d += [f"- {'DynamoDB' if all(x.startswith('DYNAMODB') for x in v) else 'raw SQL'} table `{tb}`: {'; '.join(sorted(v))}"
-          for tb, v in sorted(sqlt.items())]
+    def store(ops):  # every op on the table from one store (DYNAMODB WRITE...) names it, else it is SQL
+        return next((name for pre, name in G.rules.STORE_OPS.items() if all(x.startswith(pre) for x in ops)), 'raw SQL')
+    d += [f"- {store(v)} table `{tb}`: {'; '.join(sorted(v))}" for tb, v in sorted(sqlt.items())]
     for t in sorted(G.types.values(), key=lambda t: t['id']):
         if t.get('keys'):
-            d.append(f"- {G.tname(t['id'])} DynamoDB keys: " + ', '.join(f'{k} `{v}`' for k, v in t['keys'].items()))
+            d.append(f"- {G.tname(t['id'])} {G.rules.KEYS_LABEL}: " + ', '.join(f'{k} `{v}`' for k, v in t['keys'].items()))
     ext = defaultdict(lambda: defaultdict(set))
     for m in G.methods.values():
         if m['kind'] == 'external':
@@ -276,8 +298,7 @@ def main():
               [s for s in t['supers_raw'] if s.split('<')[0].rsplit('.', 1)[-1] not in {G.nodes.get(x, {}).get('name') for x in [e['dst'] for e in G.out[t['id']]]}]
         head = f"- **{G.tname(t['id'])}** ({t['role']} {t['type_kind']}, {t['file']})"
         head += f" : {', '.join(sup)}" if sup else ''
-        cond = [f"@{x['name']}({', '.join(x['args'].values())})" for x in t['annotations']
-                if x['name'] in ('Profile', 'Primary', 'Qualifier') or x['name'].startswith('Conditional')]
+        cond = [f"@{x['name']}({', '.join(x['args'].values())})" for x in t['annotations'] if G.rules.BEAN_CHOICE.match(x['name'])]
         head += f" {' '.join(cond)}" if cond else ''  # which bean is live depends on these
         head += f" — {t['doc']}" if t.get('doc') else ''
         lines = [head]
@@ -289,7 +310,7 @@ def main():
             lines.append('  config: ' + ', '.join(t['config_keys']))
         sig = [f"{m['name']}({', '.join(p[1] for p in m['params'])})" + (f": {m['returns']}" if m.get('returns') and m['returns'] != 'void' else '')
                + (f" — {m['doc']}" if m.get('doc') else '')
-               for m in ms if m.get('public') and not m.get('synthetic') and not (t['role'] == 'entity' and (G.is_accessor(m) or m['name'].startswith('set')))
+               for m in ms if m.get('public') and not m.get('synthetic') and not (t['role'] == 'entity' and (G.is_accessor(m) or G.is_setter(m)))
                and m['name'] != '<init>']
         if sig:
             lines.append('  methods: ' + '; '.join(sig))

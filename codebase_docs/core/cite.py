@@ -25,6 +25,9 @@ VERB = re.compile(r'^(GET|POST|PUT|DELETE|PATCH)\s+', re.I)
 class Index:
     def __init__(self, g):
         G = Graph(g, include_tests=True)
+        self.source_exts = G.rules.SOURCE_EXTS
+        exts = '|'.join(re.escape(x) for x in self.source_exts)
+        self.file_ext = re.compile(rf'\.({exts}|ya?ml|properties|xml|sql|md)$')
         self.types = defaultdict(set)  # simple name -> fqns
         for t in G.types.values():
             self.types[t['name']].add(t['id'])
@@ -48,7 +51,7 @@ class Index:
                       {tb for m in G.methods.values() for q in m.get('sql', []) for tb in q['tables']}
         self.packages = {t['package'] for t in G.types.values()}
         self.dirs = {d for f in self.files for d in (f.rsplit('/', i)[0] for i in range(1, f.count('/') + 1))}
-        # names the code uses but does not define (JDK, Spring, libraries): citing them is fine, not checkable
+        # names the code uses but does not define (standard and framework libraries): citing them is fine, not checkable
         words = ' '.join([t.get('supers_raw') and ' '.join(t['supers_raw']) or '' for t in G.types.values()]
                          + [f['type_raw'] for t in G.types.values() for f in t['fields'].values()]
                          + [' '.join([m.get('returns') or ''] + [p[1] for p in m.get('params', [])]) for m in G.methods.values()]
@@ -78,17 +81,17 @@ class Index:
         if re.fullmatch(r'(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)', t, re.I):
             return None  # a bare HTTP verb is not a name
         t = VERB.sub('', t)
-        is_file = re.search(r'\.(java|kt|ya?ml|properties|xml|sql|md)$', t) is not None
+        is_file = self.file_ext.search(t) is not None
         if not is_file and t.startswith(('/', '.../')) or (VERB.match(token.strip()) and '/' in t):
             # endpoint: path params compared by position only; "..." stands for any prefix or rest
             pieces = [self.norm_path(x) for x in t.split('...') if x.strip('/')]
             paths = [self.norm_path(x) for x in self.paths]
             return 'path', any(all(pc in x for pc in pieces) for x in paths) if pieces else None
-        if '/' in t or re.search(r'\.(java|kts?|ya?ml|properties|xml)$', t):
+        if '/' in t or is_file and not t.endswith(('.sql', '.md')):
             pieces = [x.strip('/') for x in t.replace('*', '...').split('...') if x.strip('/')]
             has_ext = re.search(r'\.\w+$', t) is not None
             hit = any(all(pc in f for pc in pieces) for f in self.files | self.dirs) or \
-                  (not has_ext and any(f.endswith(('/' + t + '.java', '/' + t + '.kt')) for f in self.files))
+                  (not has_ext and any(f.endswith(tuple(f'/{t}.{x}' for x in self.source_exts)) for f in self.files))
             return ('file', hit) if hit or has_ext else None  # extensionless misses are often views or templates
         if t in self.tables:
             return 'table', True

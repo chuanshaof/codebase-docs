@@ -915,7 +915,7 @@ def main():
             uniq.append(e)
     entries = [m for m in methods.values() if m.get('entry')]
     graph = {
-        'meta': {'root': ' + '.join(r['name'] for r in repos), 'files': nfiles, 'loc': loc, 'parse_errors': parse_errors,
+        'meta': {'stack': 'spring', 'root': ' + '.join(r['name'] for r in repos), 'files': nfiles, 'loc': loc, 'parse_errors': parse_errors,
                  'calls': dict(stats), 'call_resolution_rate': round(rate, 3),
                  'unresolved_top': [x for x in unresolved_samples.most_common(25) if x[1]],
                  # simple names of imported library classes (SpringApplication, StringUtils): cite.py treats them as known

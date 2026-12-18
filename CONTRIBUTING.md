@@ -31,6 +31,7 @@ codebase_docs/core/      graph.json -> digest, prompt, docs, checks. Shared by e
 codebase_docs/<stack>/   stage 1 for one stack: repo -> graph.json
   spring/extract.py      Java and Spring (also Maven/Gradle builds, AWS Lambda handlers in Java)
   spring/kotlin.py       the Kotlin front end, called by extract.py
+  spring/rules.py        what the core needs to know about Spring: annotations, JPA, conventions, wording
 skills/<stack>/          the skill: SKILL.md (steps the agent follows) and setup.sh (Python env)
 tests/<stack>/           selfcheck.py and the mock repos it runs on
 .claude-plugin/          plugin.json and marketplace.json
@@ -41,7 +42,7 @@ requirements.txt         parsers for every stack, plus the API SDK for ask.py --
 
 | You want to | Change |
 |---|---|
-| Support another Java framework or annotation (Micronaut, Quarkus, a new listener) | The tables at the top of `codebase_docs/spring/extract.py`: `ROLE_ANNOTATIONS`, `HTTP_VERBS`, `TRIGGERS`, `ENTRY_SUPERTYPES`, `LAMBDA_SUPERS`. Add the case to the mock and a check. |
+| Support another Java framework or annotation (Micronaut, Quarkus, a new listener) | The tables at the top of `codebase_docs/spring/extract.py`: `ROLE_ANNOTATIONS`, `HTTP_VERBS`, `TRIGGERS`, `ENTRY_SUPERTYPES`, `LAMBDA_SUPERS`. If the docs must treat it differently (cascades, conditions, flow tags), `codebase_docs/spring/rules.py`. Add the case to the mock and a check. |
 | Support another language or framework family (FastAPI, Express, Python Lambda) | A new stack: see below. |
 | Change what the docs contain or how they look | `codebase_docs/core/docs.py` (and `diagrams.py`). |
 | Change what the model is asked | The task text in `codebase_docs/core/ask.py`. |
@@ -58,18 +59,13 @@ of the framework (`fastapi`), not the language, unless the language alone decide
    nothing needs to build. Print the same report lines as the Spring extractor: files found, parse
    errors, entry points, call resolution rate, and a warning when there are no entry points or the
    rate is low.
-2. **Move the Spring knowledge out of the core.** The core still assumes Spring in a few places.
-   The first new stack has to move them behind the stack, so the core stays stack-free:
-   - the system prompt in `core/ask.py` ("a Java (Maven, Spring) codebase");
-   - the annotation names in `core/report.py` (`Transactional`, `Async`, ...) and its stack names;
-   - in `core/docs.py`: `@ModelAttribute` pre-handlers, JPA relation annotations, the Spring Data
-     repository special cases, `@Profile`/`@Conditional*` config, and the "Spring wiring" wording in
-     the gaps section.
-
-   Do this as its own commit, with the Spring selfcheck passing before and after, then add the
-   stack on top. Let the stack's real needs decide the shape (for example, the extractor names its
-   stack in `graph.json` and the core reads stack rules from `codebase_docs/<stack>/`). Do not
-   design that hook before a second stack needs it.
+   It writes `"stack": "<stack>"` in `meta`: that is how the core finds the stack's rules.
+2. **Rules.** Copy `codebase_docs/spring/rules.py` to `codebase_docs/<stack>/rules.py` and give
+   every name a value for the stack: the prompt wording, getter and setter naming, file extensions,
+   annotations that mark a condition or run before a handler, cascade and repository conventions.
+   The core reads every name there, so leave none out; use an empty set or a pattern that never
+   matches (`re.compile(r'(?!)')`) for a concept the stack does not have. The core holds no stack
+   knowledge: `tests/spring/selfcheck.py` fails if a Spring name appears in a `core/` string.
 3. **Skill.** Add `skills/<stack>/SKILL.md`, copied from `skills/spring/SKILL.md` and changed where
    the stack differs: the `name`, the description (when to use it, what it reads), how to detect a
    repo of this stack, and the extractor path. Keep the steps, the one subagent call and the
@@ -89,8 +85,8 @@ of the framework (`fastapi`), not the language, unless the language alone decide
 The core reads only this file. Field names below are what the core uses today; look at a real one
 with `codebase_docs/spring/extract.py tests/spring/mock-project -o out/graph.json`.
 
-- **`meta`**: `root`, `files`, `loc`, `parse_errors`, `calls`, `call_resolution_rate`,
-  `unresolved_top`, `imported_names`.
+- **`meta`**: `stack` (the folder under `codebase_docs/` that holds `rules.py`), `root`, `files`,
+  `loc`, `parse_errors`, `calls`, `call_resolution_rate`, `unresolved_top`, `imported_names`.
 - **`repos`**: one entry per analysed repo: `name`, `prefix` (path prefix of its files), `files`,
   `loc`, `source` (commit, branch, date, dirty, hotspots).
 - **`build`**: `modules`, `dependencies`. **`source`**: the analysed commit.

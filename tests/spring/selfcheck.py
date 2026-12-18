@@ -127,7 +127,23 @@ def cascade_case():
               'A': {'b': rel('Set<B>', 'OneToMany', 'CascadeType.ALL')}}
     G = type('G', (), {})()
     G.nodes = {x: {'name': x, 'role': 'entity', 'fields': fields.get(x, {})} for x in 'PARMNFB'}
+    from report import stack_rules
+    G.rules = stack_rules('spring')
     return docs.cascaded(G, 'P', False), docs.cascaded(G, 'P', True)
+
+
+def core_stack_words():
+    """String literals in core/*.py (docstrings and comments aside) that name Spring things: these belong in spring/rules.py."""
+    import ast
+    words = re.compile(r'Spring|JPA|JPQL|DynamoDB|Java\b|Kotlin|@Table|ModelAttribute|Conditional|Transactional|```java')
+    hits = []
+    for f in sorted(CORE.glob('*.py')):
+        tree = ast.parse(f.read_text('utf-8'))
+        docs = {id(n.body[0].value) for n in ast.walk(tree) if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef))
+                and n.body and isinstance(n.body[0], ast.Expr)}
+        hits += [f'{f.name}:{n.lineno}' for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+                 and id(n) not in docs and words.search(n.value)]
+    return hits
 
 
 entries = {n['id'].split('.')[-1]: n['entry'] for n in g['nodes'] if n.get('entry')}
@@ -244,6 +260,8 @@ checks = {
     'diagrams: a flow with an endpoint trigger gets its call diagram and the tables it writes':
         all(x in flow_diagram_case(mg) for x in ('```mermaid', 'T(["POST /api/orders"])', 'OrderController --> OrderServiceImpl',
                                                   'flow writes: order_items, orders, stock')),
+    'graph names its stack; the core holds no Spring names (they are in spring/rules.py)':
+        g['meta'].get('stack') == 'spring' and core_stack_words() == [],
     'ask: task lists controllers and entities': 'Controllers: OrderController, PaymentWebhookController, SupportController' in prompt and 'Entities: LoyaltyAccount, LoyaltyAudit, Order, OrderItem' in prompt,
 }
 for name, ok in checks.items():
