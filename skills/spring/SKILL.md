@@ -1,6 +1,6 @@
 ---
 name: spring
-description: Generate onboarding docs for an inherited Spring codebase in Java or Kotlin (Maven or Gradle, JPA, messaging, Java AWS Lambda handlers): overview, architecture, data model, key flows, risks, API and integrations, with diagrams. Use when the user wants to understand, document or take over a Spring or other Java/Kotlin project, or asks for /codebase-docs:spring.
+description: Generate onboarding docs for an inherited Spring codebase in Java or Kotlin (Maven or Gradle, JPA, messaging, Java AWS Lambda handlers): overview, architecture, data model, key flows, risks, API and integrations, with diagrams. Use when the user wants to understand, document or take over a Spring or other Java/Kotlin project, or asks for /codebase-docs:spring. For a repo of AWS Lambda functions with no Spring app, use /codebase-docs:java-lambda.
 ---
 
 # Spring codebase docs

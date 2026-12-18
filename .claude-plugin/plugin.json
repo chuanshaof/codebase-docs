@@ -1,9 +1,9 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "codebase-docs",
-  "version": "0.1.0",
-  "description": "Onboarding docs for an inherited codebase, one skill per stack (today: Spring, Java or Kotlin): static analysis builds the tables and diagrams, one model call writes the explanations.",
+  "version": "0.2.0",
+  "description": "Onboarding docs for an inherited codebase, one skill per stack (today: Spring, and AWS Lambda functions in Java or Kotlin): static analysis builds the tables and diagrams, one model call writes the explanations.",
   "author": { "name": "chuanshaof" },
   "repository": "https://github.com/chuanshaof/codebase-docs",
-  "keywords": ["java", "spring", "kotlin", "onboarding", "docs", "knowledge-graph"]
+  "keywords": ["java", "spring", "kotlin", "aws-lambda", "onboarding", "docs", "knowledge-graph"]
 }

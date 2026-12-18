@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Run every stage on mock-lambda (Java AWS Lambda functions, no Spring) and assert what a reader needs. Exit 1 on failure."""
+import importlib.util
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent  # tests/java_lambda: this file and its mock repo
+ROOT = HERE.parents[1]
+CORE = ROOT / 'codebase_docs' / 'core'
+STACK = ROOT / 'codebase_docs' / 'java_lambda'
+MOCK = HERE / 'mock-lambda'
+H = 'com.acme.orders.handler.'
+
+
+def run(*a):
+    return subprocess.run([sys.executable, '-I', *map(str, a)], check=True, capture_output=True, text=True)
+
+
+def deploy_cases():
+    """Handler names in serverless.yml, Terraform and CDK; ordinary Java `handler = x.y` code is not config."""
+    spec = importlib.util.spec_from_file_location('java_front', ROOT / 'codebase_docs' / 'spring' / 'extract.py')
+    x = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(x)
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / 'serverless.yml').write_text('functions:\n  ingest:\n    handler: com.acme.Ingest::handleRequest\n'
+                                               '  thumbs:\n    handler: app.lambda_handler  # Python\n', 'utf-8')
+        (Path(d) / 'main.tf').write_text('resource "aws_lambda_function" "f" {\n  handler = "com.acme.Report"\n}\n', 'utf-8')
+        (Path(d) / 'Stack.java').write_text('class Stack { void a() { Function.Builder.create(this, "F").handler("com.acme.Cdk::run");\n'
+                                            '  this.handler = factory.create; } }\n', 'utf-8')
+        return sorted(h[:3] for h in x.deploy_handlers(Path(d)))
+
+
+with tempfile.TemporaryDirectory() as d:
+    repo = Path(d) / 'mock-lambda'  # a throwaway git repo, so the run never reads this repo's own history
+    shutil.copytree(MOCK, repo)
+    for a in (['init', '-q'], ['add', '-A'], ['commit', '-q', '-m', 'initial import']):
+        subprocess.run(['git', '-C', repo, '-c', 'user.name=selfcheck', '-c', 'user.email=selfcheck@example.invalid', *a],
+                       check=True, capture_output=True)
+    graph = Path(d) / 'out' / 'graph.json'
+    run_extract = run(STACK / 'extract.py', repo, '-o', graph)
+    run_ask = run(CORE / 'ask.py', graph, '--repo', repo)  # dry run: sends nothing
+    prompt = (graph.parent / 'prompt.md').read_text('utf-8')
+    answer = graph.parent / 'answer.md'
+    answer.write_text('=== README.md ===\nREADME-TEXT\n=== architecture.md ===\nA\n=== flows.md ===\nF\n=== risks.md ===\nK\n'
+                      '=== controllers ===\n=== entities ===\n- OrderRecord: ENT-NOTE\n', 'utf-8')
+    run_docs = run(CORE / 'docs.py', graph, '--answer', answer)
+    g = json.loads(graph.read_text('utf-8'))
+    docs = {p.relative_to(graph.parent / 'docs').as_posix(): p.read_text('utf-8') for p in (graph.parent / 'docs').rglob('*.md')}
+
+nodes = {n['id']: n for n in g['nodes']}
+entries = {k[len(H):]: n['entry'] for k, n in nodes.items() if n.get('entry')}
+calls = {(e['src'].split('.')[-1], e['dst'].split('.')[-1]) for e in g['edges'] if e['kind'] == 'calls'}
+checks = {
+    'graph names the java_lambda stack': g['meta'].get('stack') == 'java_lambda',
+    'interface handler: event type and the function that deploys it':
+        entries.get('IngestHandler#handleRequest(SQSEvent,Context)') == {'kind': 'lambda', 'detail': 'SQSEvent, function IngestOrdersFunction'},
+    'plain-class handler named only in template.yaml is an entry point':
+        entries.get('DailyReport#generate(Map)') == {'kind': 'lambda', 'detail': 'Map, function DailyReportFunction'},
+    'no other entry points': len(entries) == 2,
+    'handler in deploy config but not in code is reported':
+        "not found in the code (renamed or removed?): ['com.acme.orders.handler.RetiredHandler::run (template.yaml:33)']" in run_extract.stdout,
+    'SDK client in a local and in a parameter is an integration; its static factory is not':
+        {('IngestHandler#handleRequest(SQSEvent,Context)', 'S3Client#putObject'), ('DailyReport#notify(SnsClient,String)', 'SnsClient#publish')} <= calls
+        and not any(dst.endswith('#create') for _, dst in calls),
+    'builder lambda given to an SDK call is not unresolved': not any(k.startswith('b.') for k, _ in g['meta']['unresolved_top']),
+    'DynamoDB table named in a field initializer; reads and writes per method':
+        nodes['com.acme.orders.store.OrderRecord'].get('table') == 'orders'
+        and nodes['com.acme.orders.store.OrderStore#save(OrderRecord)'].get('sql') == [{'op': 'DYNAMODB WRITE', 'tables': ['orders']}],
+    'deploy config: serverless.yml, Terraform, CDK read; Java code is not': deploy_cases() == [
+        ('app.lambda_handler', None, 'thumbs'), ('com.acme.Cdk', 'run', None), ('com.acme.Ingest', 'handleRequest', 'ingest'),
+        ('com.acme.Report', None, None)],
+    'ask: dry run, Lambda wording, both handlers in the prompt': 'nothing sent' in run_ask.stdout
+        and 'onboarding onto a Java (AWS Lambda) codebase' in prompt and 'Java Lambda project' in prompt
+        and 'IngestHandler#handleRequest' in prompt and 'DailyReport#generate' in prompt,
+    'docs: each function with the tables and services it reaches':
+        '| lambda | SQSEvent, function IngestOrdersFunction | `IngestHandler.handleRequest`' in docs['reference/api.md']
+        and re.search(r'`IngestHandler\.handleRequest` \([^)]*\) \| orders \|  \| DynamoDbTable, S3Client \|', docs['reference/api.md'])
+        and re.search(r'`DailyReport\.generate` \([^)]*\) \|  \| orders \| DynamoDbTable, SnsClient \|', docs['reference/api.md']),
+    'docs: data model keys, Lambda gaps, answer merged': 'DynamoDB keys: partition `orderId`' in docs['reference/data-model.md']
+        and 'Not visible: deploy-time wiring' in docs['4-risks.md'] and 'README-TEXT' in docs['0-overview.md']
+        and 'ENT-NOTE' in docs['reference/data-model.md'] and 'WARNING' not in run_docs.stdout and 'answer parts found: 5/5' in run_docs.stdout,
+    'docs: no empty endpoint or controller sections when there is no HTTP': 'No HTTP endpoints.' in docs['5-api.md']
+        and 'Areas:' not in docs['5-api.md'] and '## Controllers' not in docs['reference/api.md'],
+}
+for name, ok in checks.items():
+    print(('PASS ' if ok else 'FAIL ') + name)
+sys.exit(0 if all(checks.values()) else 1)

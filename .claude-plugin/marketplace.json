@@ -1,9 +1,9 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "codebase-docs",
-  "description": "Onboarding docs for a codebase you have taken over. One skill per stack; today: Spring (Java or Kotlin).",
+  "description": "Onboarding docs for a codebase you have taken over. One skill per stack; today: Spring and Java Lambda (Java or Kotlin).",
   "owner": { "name": "chuanshaof" },
   "plugins": [
-    { "name": "codebase-docs", "description": "Docs for an inherited codebase, one skill per stack (today: /codebase-docs:spring): tables and diagrams from static analysis, explanations from one model call.", "source": "./", "category": "development" }
+    { "name": "codebase-docs", "description": "Docs for an inherited codebase, one skill per stack (today: /codebase-docs:spring, /codebase-docs:java-lambda): tables and diagrams from static analysis, explanations from one model call.", "source": "./", "category": "development" }
   ]
 }

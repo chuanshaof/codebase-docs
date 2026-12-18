@@ -1,7 +1,7 @@
 # Contributing
 
 codebase-docs turns a codebase someone has inherited into onboarding docs. It is one Claude Code
-plugin with one skill per stack (today: `/codebase-docs:spring`). This guide says where a change
+plugin with one skill per stack (today: `/codebase-docs:spring`, `/codebase-docs:java-lambda`). This guide says where a change
 goes, how to add a stack, and what every change must keep true.
 
 ## Rules every change keeps
@@ -11,7 +11,8 @@ goes, how to add a stack, and what every change must keep true.
   tool calls from the model, no second call to "fix up" the first.
 - **Nothing is built or run.** Analysis reads source files only. A repo that does not compile must
   still give a (partial) graph.
-- **Config values are never read**, only key names. Secrets must not be able to reach the prompt.
+- **Config values are never read**, only key names. Secrets must not be able to reach the prompt. The one exception
+  is a Lambda `handler` value in deploy config, matched against the classes in the code; only a match is kept.
 - **Facts come from the graph, prose from the model.** Tables, lists and diagrams in `docs/` are
   made from `graph.json`. The model writes explanations only, and every name it cites is checked
   against the graph (`core/cite.py`).
@@ -32,6 +33,8 @@ codebase_docs/<stack>/   stage 1 for one stack: repo -> graph.json
   spring/extract.py      Java and Spring (also Maven/Gradle builds, AWS Lambda handlers in Java)
   spring/kotlin.py       the Kotlin front end, called by extract.py
   spring/rules.py        what the core needs to know about Spring: annotations, JPA, conventions, wording
+  java_lambda/           Java Lambda: extract.py runs spring/extract.py as stack java_lambda; rules.py takes the
+                         spring rules and changes the wording. A stack on the same language reuses its front end.
 skills/<stack>/          the skill: SKILL.md (steps the agent follows) and setup.sh (Python env)
 tests/<stack>/           selfcheck.py and the mock repos it runs on
 .claude-plugin/          plugin.json and marketplace.json
@@ -43,6 +46,7 @@ requirements.txt         parsers for every stack, plus the API SDK for ask.py --
 | You want to | Change |
 |---|---|
 | Support another Java framework or annotation (Micronaut, Quarkus, a new listener) | The tables at the top of `codebase_docs/spring/extract.py`: `ROLE_ANNOTATIONS`, `HTTP_VERBS`, `TRIGGERS`, `ENTRY_SUPERTYPES`, `LAMBDA_SUPERS`. If the docs must treat it differently (cascades, conditions, flow tags), `codebase_docs/spring/rules.py`. Add the case to the mock and a check. |
+| Read another kind of Lambda deploy config | `deploy_handlers` and `DEPLOY_HANDLER` in `codebase_docs/spring/extract.py`; a case in `deploy_cases` in `tests/java_lambda/selfcheck.py`. |
 | Support another language or framework family (FastAPI, Express, Python Lambda) | A new stack: see below. |
 | Change what the docs contain or how they look | `codebase_docs/core/docs.py` (and `diagrams.py`). |
 | Change what the model is asked | The task text in `codebase_docs/core/ask.py`. |
@@ -96,7 +100,7 @@ with `codebase_docs/spring/extract.py tests/spring/mock-project -o out/graph.jso
     `entity`, `client`, `config`, `component`, `other`), `annotations`, `fields`, `table`, ...
   - `method`: `id`, `type` (owner id), `name`, `params`, `returns`, `line`, `annotations`, `entry`
     (`{kind, detail}` when it is an entry point; `kind` is `http`, `schedule`, a listener kind,
-    `lambda`, `main`, ...), `sql`, ...
+    `lambda` (detail: event type, and `function <name>` when the deploy config names it), `main`, ...), `sql`, ...
   - `inherited` (a framework method such as `save` from a repository base) and `external` (a
     collaborator outside the code, such as an HTTP or messaging client).
 - **`edges`**: `src`, `dst`, `kind` (`extends`, `implements`, `has_field`, `calls`, `instantiates`,
@@ -111,6 +115,7 @@ concept the new stack does not have, change the core to cope with it missing, an
 ```sh
 python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # bin/ on Linux/mac
 .venv/Scripts/python tests/spring/selfcheck.py                          # every PASS, exit 0
+.venv/Scripts/python tests/java_lambda/selfcheck.py                     # every PASS, exit 0
 ```
 
 - Run every stack's `selfcheck.py` before each commit. They need no API key and cost nothing.

@@ -4,8 +4,9 @@ Build a knowledge graph of an inherited codebase **locally**, then hand an LLM o
 digest in **one call**. The LLM never reads the raw repo and never runs an agent loop. An agent
 loop re-sends its context on every turn, and that is expensive without prompt caching.
 
-One skill per stack. Today: **Spring** (Java and Kotlin, Maven or Gradle). To add a stack or change
-the tool, see [CONTRIBUTING.md](CONTRIBUTING.md).
+One skill per stack. Today: **Spring** (`/codebase-docs:spring`: Java and Kotlin, Maven or Gradle) and
+**Java Lambda** (`/codebase-docs:java-lambda`: AWS Lambda functions in Java or Kotlin, with SAM, CloudFormation,
+Serverless, Terraform or CDK deploy config). To add a stack or change the tool, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 
 ## Example: Shopizer
@@ -26,7 +27,8 @@ the code; the 5 not found are URL patterns from the security config.
 /plugin install codebase-docs --marketplace chuanshaof/codebase-docs
 ```
 
-Then `/codebase-docs:spring <path-to-repo>` (several paths for one system, `-o <folder>` for the output; default
+Then `/codebase-docs:spring <path-to-repo>`, or `/codebase-docs:java-lambda <path-to-repo>` for a repo of Lambda
+functions (several paths for one system, `-o <folder>` for the output; default
 `<repo>/codebase-docs/`, which git ignores: read `docs/0-overview.md` in it). It sets up its own Python packages on first run (tree-sitter only, about 20 MB, needs
 Python 3.9+ on PATH), runs stages 1-4 below, and makes the one model call through a fresh Claude Code subagent,
 on the session's model, instead of an API key. The marketplace repo is private: teammates need read access to it.
@@ -48,9 +50,11 @@ follow: `docs.py` checks every name the model cites against the graph (`citation
 
 ```
 codebase_docs/core/     stages 2-4 and the checks: graph.json -> digest, prompt, docs. Shared by every stack.
-codebase_docs/spring/   stage 1 for Spring: Java and Kotlin repo -> graph.json
-skills/spring/          the /codebase-docs:spring skill (SKILL.md, setup.sh)
-tests/spring/           selfcheck.py and the mock repos it runs on
+codebase_docs/spring/   stage 1 for Spring: Java and Kotlin repo -> graph.json (the Java front end)
+codebase_docs/java_lambda/  stage 1 for Java Lambda: the same front end, Lambda wording in rules.py
+skills/spring/          the /codebase-docs:spring skill (SKILL.md, setup.sh shared by every skill)
+skills/java-lambda/     the /codebase-docs:java-lambda skill
+tests/<stack>/          selfcheck.py and the mock repos it runs on
 ```
 
 `graph.json` is the contract between a stack and the core: a stack writes it, and names itself in
@@ -77,13 +81,17 @@ Spring knowledge. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps for a new sta
 - **Several repos as one system:** `extract.py repoA repoB ...` prefixes files with the repo name and
   links the repos: Feign clients and literal URLs in RestTemplate/WebClient calls to the endpoint they
   hit, Kafka/Rabbit/JMS/SQS sends to the listener on that topic. Unmatched outside calls are listed.
-- **AWS:** Lambda handlers (`RequestHandler`, `RequestStreamHandler`) are entry points; DynamoDB
-  entities, keys and reads/writes (SDK v1 mapper, v2 enhanced client) show up as data.
+- **AWS:** Lambda handlers (`RequestHandler`, `RequestStreamHandler`) are entry points; so is any method the
+  deploy config names as a handler (`Handler:` in SAM/CloudFormation, `handler:` in serverless.yml, `handler =` in
+  Terraform, `.handler("...")` in CDK), with its function name. Handlers named there but missing from the code are
+  reported. AWS SDK clients (`S3Client`, `AmazonSQS`...) are integrations wherever they are held: field, local or
+  parameter. DynamoDB entities, keys and reads/writes (SDK v1 mapper, v2 enhanced client) show up as data.
 - **History and pin:** records the analysed commit, branch, dirty state, Java/Spring Boot/Kotlin
   versions, and change hotspots (files with most commits and fix commits in 12 months). A shallow
   clone gets a warning: no hotspots without history.
 - **Config files:** only the keys of `application*.yml/.properties` are read. Values are never read,
-  so secrets cannot reach the digest.
+  so secrets cannot reach the digest. The one exception is a Lambda `handler` value in deploy config: it is matched
+  against the classes in the code, and only a match is kept.
 - **Report:** prints the call resolution rate, the top unresolved receivers and parse errors. It
   warns when there are no entry points or when resolution is below 70%.
 - **Other Java frameworks:** all framework knowledge sits in the tables at the top of the file
@@ -206,6 +214,8 @@ Source only, never built. The rate counts production code; test code is reported
 | spring-petclinic | 50 | 97% | 18 | fits in 30k (3.7k tokens) |
 | shopizer (commit 6a4a0a6) | 1,204 | 99% | 315 | `--budget 73720` (full digest about 200k) |
 | spring-petclinic-kotlin | 38 `.kt` | 90% | 19 | fits in 30k |
+| aws-lambda-developer-guide `sample-apps/java-events` (java-lambda) | 18 | 100% | 15 | fits in 30k (4.6k tokens) |
+| aws-lambda-developer-guide `sample-apps/s3-java` (java-lambda) | 4 | 100% | 1 | fits in 30k (2.2k tokens) |
 
 Desk check of the generated docs: petclinic 7/7 classes and 3/3 tables named, 12 gaps; shopizer
 10/24 classes and 5/14 tables, 13 gaps (flows outside the documented few, truncated table lists).
@@ -223,6 +233,8 @@ python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Window
 .venv/Scripts/python codebase_docs/core/ask.py out/graph.json --repo <path-to-java-repo> --send   # the paid call -> out/answer.md, out/docs/
 .venv/Scripts/python codebase_docs/core/docs.py out/graph.json [--answer out/answer.md]   # docs/ only, free
 .venv/Scripts/python tests/spring/selfcheck.py      # checks against tests/spring/mock-project/ + mock-notifier/ (no API call)
+.venv/Scripts/python tests/java_lambda/selfcheck.py # checks against tests/java_lambda/mock-lambda/ (no API call)
+.venv/Scripts/python codebase_docs/java_lambda/extract.py <path-to-lambda-repo> -o out/graph.json   # Lambda wording in the docs
 .venv/Scripts/python codebase_docs/spring/extract.py <repoA> <repoB> -o out/system/graph.json   # several repos as one system
 .venv/Scripts/python codebase_docs/core/deskcheck.py out/graph.json [--grade out/deskcheck-answer.md]
 ```
@@ -232,7 +244,9 @@ Shopizer above). It is a stand-in Spring Boot order service. It has REST, a webh
 a scheduler, JPA plus raw JDBC, a REST client, mail, an interface with 1 and with 2 implementations,
 a legacy servlet, a static import, a logger, a JPQL `@Query`, a `catch` and dead code, a Lambda
 handler, DynamoDB entities and a Feign client. `tests/spring/mock-notifier/` is a second service (Java and Kotlin)
-that the first calls over HTTP and Kafka, for the multi-repo checks.
+that the first calls over HTTP and Kafka, for the multi-repo checks. `tests/java_lambda/mock-lambda/` is two Lambda
+functions with a SAM template: an SQS handler, a plain-class handler named only in the template, S3 and SNS clients
+in a local and a parameter, a DynamoDB table, and a handler the template names that the code no longer has.
 
 ## Known limits (static analysis)
 
@@ -245,6 +259,9 @@ that the first calls over HTTP and Kafka, for the multi-repo checks.
   file with a library `import static ...*` are treated as library noise without checking.
 - SQL tables come from regexes on string literals. MyBatis XML mappers and JPQL `@NamedQuery` in XML
   are not read yet.
+- Lambda: event sources, IAM and environment values (bucket, queue and topic names) are deploy-time and not read,
+  so the docs show which AWS service a function calls, not which bucket or queue. A handler named in deploy config
+  by a non-literal (`!Sub`, a variable) is not found. Python and Node handlers are listed as outside the code.
 - Token counts are estimated as chars/4.
 
 ## Existing tools (researched 2026-12)

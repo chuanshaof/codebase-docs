@@ -21,6 +21,7 @@ import tree_sitter_java
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # kotlin.py sits next to this file; works under python -I
 from tree_sitter import Language, Parser
 
+STACK = 'spring'  # meta.stack: the rules the core reads; codebase_docs/java_lambda/extract.py sets its own
 PARSER = Parser(Language(tree_sitter_java.language()))
 SKIP_DIRS = {'.git', 'target', 'build', 'out', 'node_modules', '.idea', '.gradle', 'bin', '.mvn'}  # .mvn: Maven wrapper
 TYPE_DECLS = {'class_declaration': 'class', 'interface_declaration': 'interface', 'enum_declaration': 'enum',
@@ -47,6 +48,15 @@ DYNAMO_KEYS = {'DynamoDBHashKey': 'partition', 'DynamoDbPartitionKey': 'partitio
 DYNAMO_HANDLES = ('DynamoDbTable', 'DynamoDbAsyncTable', 'DynamoDBMapper', 'DynamoDbClient', 'DynamoDbAsyncClient', 'AmazonDynamoDB')
 DYNAMO_WRITE = re.compile(r'^(put|save|update|delete|batchWrite|transactWrite|batchSave|batchDelete)', re.I)
 LAMBDA_SUPERS = {'RequestHandler', 'RequestStreamHandler'}
+# AWS SDK service clients (v2 S3Client, v1 AmazonS3): integrations even when held in a local or parameter, as Lambda code does
+SDK_CLIENT = re.compile(r'^(software\.amazon\.awssdk\.services|com\.amazonaws\.services)\.(?!lambda\.runtime\.)[\w.]+\.(\w+Client|Amazon\w+)$')
+# a Lambda handler named in deploy config: SAM/CloudFormation `Handler:`, serverless.yml `handler:`, Terraform `handler =`,
+# CDK `.handler("...")`; value `pkg.Class` or `pkg.Class::method`
+HANDLER_VALUE = r'''["']?([A-Za-z_][\w$]*(?:\.[A-Za-z_][\w$]*)+)(?:::([A-Za-z_]\w*))?["']?'''
+DEPLOY_HANDLER = re.compile(r'''^\s*-?\s*["']?[Hh]andler["']?\s*[:=]\s*''' + HANDLER_VALUE + r'\s*,?\s*(#.*)?$')
+CDK_HANDLER = re.compile(r'\.handler\(\s*' + HANDLER_VALUE + r'\s*\)')  # in .java/.kt: `handler = x.y` there is code, not config
+DEPLOY_FILES = re.compile(r'.*\.(ya?ml|json|tf|java|kt)$')
+TABLE_INIT = re.compile(r'\.table(?:Name)?\(\s*"([^"]+)"\s*,\s*TableSchema\.from\w*\(\s*([\w.]+)\.class')
 HTTP_VERBS = {'GetMapping': 'GET', 'PostMapping': 'POST', 'PutMapping': 'PUT', 'DeleteMapping': 'DELETE',
               'PatchMapping': 'PATCH', 'RequestMapping': 'ANY',
               'GET': 'GET', 'POST': 'POST', 'PUT': 'PUT', 'DELETE': 'DELETE', 'PATCH': 'PATCH'}
@@ -220,6 +230,8 @@ def collect(container, ctx, outer, rel, is_test):
                 for d in m.named_children:
                     if d.type == 'variable_declarator':
                         val = d.child_by_field_name('value')
+                        if val is not None:
+                            t.setdefault('_field_inits', []).append(txt(val))
                         t['fields'][txt(d.child_by_field_name('name'))] = {
                             'type_raw': txt(m.child_by_field_name('type')), 'static': has_mod(m, 'static'),
                             'annotations': annotations(m)} | (
@@ -337,6 +349,9 @@ def link_types():
                     r = resolve(word, t['_ctx'], fqn)
                     if is_project(r) and r != fqn:
                         edges.append({'src': fqn, 'dst': r, 'kind': 'has_field', 'detail': fname})
+        for init in t.get('_field_inits', []):  # client.table("orders", TableSchema.fromBean(X.class)) in a field
+            for tname, bean in TABLE_INIT.findall(init):
+                dynamo_tables[resolve(bean, t['_ctx'], fqn)] = tname
         for m, node in t['_methods']:
             m['id'] = f"{fqn}#{m['name']}({','.join(base_type(p[1]).split('.')[-1] for p in m['params'])})"
             m.update({'kind': 'method', 'type': fqn})
@@ -566,8 +581,8 @@ class Body:
                     res = {'kind': 'inherited', 'recv': recv, 'name': name}
                 else:
                     unresolved_samples[f'{types[recv]["name"]}.{name}'] += 0 if self.t['test'] else 1
-            elif self.is_field_ref(obj) and not recv.startswith(('java.', 'javax.')) and recv.split('.')[0] not in JAVA_LANG \
-                    and not LOGGING.search(recv):
+            elif SDK_CLIENT.match(recv) and not (obj.type == 'identifier' and txt(obj)[:1].isupper()) or self.is_field_ref(obj) and not recv.startswith(('java.', 'javax.')) \
+                    and recv.split('.')[0] not in JAVA_LANG and not LOGGING.search(recv):
                 # a collaborator held in a field (RestTemplate, KafkaTemplate...); JDK-typed fields are data, not integrations
                 res = {'kind': 'external', 'recv': recv, 'name': name}
             else:
@@ -612,9 +627,12 @@ class Body:
                 self.locals[txt(n.child_by_field_name('name'))] = resolve(txt(first), self.ctx, self.scope) if first else None
             elif k == 'lambda_expression':
                 p = n.child_by_field_name('parameters')
+                call = n.parent.parent if n.parent is not None and n.parent.type == 'argument_list' else None
+                # sns.publish(b -> b.topicArn(..)): the parameter of a lambda given to an external client is that library's builder
+                lib = call is not None and call.type == 'method_invocation' and self.resolve_call(call)['kind'] == 'external'
                 for x in ([p] if p is not None and p.type == 'identifier' else (p.named_children if p else [])):
                     nm = x.child_by_field_name('name') if x.type == 'formal_parameter' else x
-                    self.locals[txt(nm)] = None  # shortcut: lambda param types not inferred, upgrade if many unresolved
+                    self.locals[txt(nm)] = 'library-result' if lib else None  # shortcut: lambda param types not inferred, upgrade if many unresolved
             elif k == 'method_invocation':
                 pre = 'test_' if self.t['test'] else ''
                 stats[pre + 'calls_total'] += 1
@@ -843,6 +861,29 @@ def config_keys(root, prefix=''):
     return out
 
 
+def deploy_handlers(root):
+    """Lambda handlers named in deploy config: (class, method or None, function name or None, file:line).
+
+    Handler values are read only to match a class in the code, never written out otherwise: they name code, not secrets.
+    """
+    out = []
+    for f in root.rglob('*'):
+        rel = f.relative_to(root)
+        if SKIP_DIRS & set(rel.parts) or 'cdk.out' in rel.parts or not f.is_file() or not DEPLOY_FILES.match(f.name):
+            continue
+        keys = []  # YAML key path, to name the function: Resources.<Name>.Properties.Handler, functions.<name>.handler
+        for i, line in enumerate(f.read_text('utf-8', 'replace').splitlines(), 1):
+            k = re.match(r'^(\s*)-?\s*([\w.\-]+):', line) if f.suffix in ('.yml', '.yaml') else None
+            if k:
+                keys = [x for x in keys if x[0] < len(k.group(1))] + [(len(k.group(1)), k.group(2))]
+            h = (CDK_HANDLER if f.suffix in ('.java', '.kt') else DEPLOY_HANDLER).search(line)
+            if h:
+                path = [x[1] for x in keys]
+                fn = (path[-3] if len(path) > 2 and path[-2] == 'Properties' else path[-2] if len(path) > 1 else None) if k else None
+                out.append((h.group(1).replace('$', '.'), h.group(2), fn, f'{rel.as_posix()}:{i}'))
+    return out
+
+
 # ---------------------------------------------------------------- main
 
 def main():
@@ -881,10 +922,27 @@ def main():
     print(f'[extract] parsed {loc} lines, {len(types)} types; files with syntax errors: {len(parse_errors)}')
     link_types()
     link_overrides()
+    declared, missing, other = {}, [], []  # (class, method) -> function name, for handlers the deploy config names
+    for root in roots:
+        for cls, meth, fn, where in deploy_handlers(root):
+            t = types.get(cls)
+            ms = [m for m, _ in t['_methods'] if m['name'] == (meth or 'handleRequest')] if t else []
+            if ms:
+                declared[(cls, ms[0]['name'])] = fn
+            elif t or '.' in cls and cls.rsplit('.', 1)[0] in {x['package'] for x in types.values()}:
+                missing.append(f"{cls}{'::' + meth if meth else ''} ({where})")  # a class of this code's packages that is not there
+            else:
+                other.append(cls)
     for fqn, t in list(types.items()):
         feign = ann(t, 'FeignClient')
         for m, node in t['_methods']:
             e = classify_entry(t, m)
+            if (fqn, m['name']) in declared:  # deploy config names it: a Lambda handler, also a plain class with no Lambda interface
+                fn = declared.pop((fqn, m['name']))
+                if not e or e['kind'] != 'lambda':
+                    e = {'kind': 'lambda', 'detail': base_type(m['params'][0][1]).split('.')[-1] if m['params'] else '-'}
+                if fn:
+                    e['detail'] += f', function {fn}'
             if e and feign and e['kind'] == 'http':  # a Feign interface method is an outgoing call, not an endpoint
                 base = (strings(feign['args'].get('path', '')) or [''])[0]
                 m['remote'] = {'verb': e['verb'], 'path': '/' + '/'.join(x.strip('/') for x in (base, e['path']) if x.strip('/'))}
@@ -915,7 +973,7 @@ def main():
             uniq.append(e)
     entries = [m for m in methods.values() if m.get('entry')]
     graph = {
-        'meta': {'stack': 'spring', 'root': ' + '.join(r['name'] for r in repos), 'files': nfiles, 'loc': loc, 'parse_errors': parse_errors,
+        'meta': {'stack': STACK, 'root': ' + '.join(r['name'] for r in repos), 'files': nfiles, 'loc': loc, 'parse_errors': parse_errors,
                  'calls': dict(stats), 'call_resolution_rate': round(rate, 3),
                  'unresolved_top': [x for x in unresolved_samples.most_common(25) if x[1]],
                  # simple names of imported library classes (SpringApplication, StringUtils): cite.py treats them as known
@@ -958,6 +1016,10 @@ def main():
         unmatched = [x for x in remote_unmatched]
         if unmatched:
             print(f"[extract] NOTE: {len(unmatched)} outgoing calls/messages had no matching endpoint or listener in the analysed repos: {unmatched[:5]}")
+    if missing:
+        print(f'[extract] WARNING: deploy config names {len(missing)} Lambda handlers not found in the code (renamed or removed?): {missing[:5]}')
+    if other:
+        print(f'[extract] NOTE: deploy config names {len(other)} handlers outside this code (another language, or a framework adapter): {other[:5]}')
     if not entries:
         print('[extract] WARNING: no entry points found. Flows will be empty; add your framework to TRIGGERS/HTTP_VERBS/ENTRY_SUPERTYPES.')
     if rate < 0.7:
