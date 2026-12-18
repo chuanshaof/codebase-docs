@@ -91,17 +91,17 @@ the report prints the `--budget` that gives full flows.
 
 ### Stage 4: `javakg/docs.py`: docs for people
 
-Writes `docs/` with 7 linked files plus `docs/reference/`. Diagrams are Mermaid: GitHub and GitLab draw them; in VS Code install a Mermaid preview extension. The number is the reading order: read 0-3 top to bottom,
-then use 4-6 to look things up.
+Writes `docs/` with 7 linked files plus `docs/reference/`. Diagrams are Mermaid: GitHub and GitLab draw them; in VS Code install a Mermaid preview extension. The number is the reading order: read 0-4 top to bottom,
+then use 5-6 and `reference/` to look things up. The data model comes before the flows because the flows name its tables, and because people new to a codebase first ask which class stands for a business concept (Sillito et al., FSE 2006).
 
 | File | Content | Source |
 |---|---|---|
 | `0-overview.md` | what it is, stack, how it is built, where to start | answer + build facts |
 | `1-architecture.md` | modules, layers, security, transactions, errors; diagram of modules and layers | answer + graph |
-| `2-flows.md` | the main flows step by step, each with a call diagram and the tables it writes | answer + graph |
-| `3-risks.md` | ranked risks, questions for the previous team, possibly unused code | answer + graph |
-| `4-api.md` | endpoints grouped by business area, one row each: endpoint, tables it changes, handler | graph (+ one line per controller) |
-| `5-data-model.md` | ER diagram of the core entities, list of tables | graph (+ one line per entity) |
+| `2-data-model.md` | ER diagram of the core entities, list of tables | graph (+ one line per entity) |
+| `3-flows.md` | the main flows step by step, each with a call diagram and the tables it writes | answer + graph |
+| `4-risks.md` | ranked risks, questions for the previous team, possibly unused code | answer + graph |
+| `5-api.md` | endpoints grouped by business area, one row each: endpoint, tables it changes, handler | graph (+ one line per controller) |
 | `reference/api.md`, `reference/data-model.md` | the dictionary: per endpoint tables written and read, outside systems, classes it goes through; per entity fields, relations, enum values, queries | graph |
 | `6-integrations.md` | outside calls, listeners and jobs, config keys | graph |
 
