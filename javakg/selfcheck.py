@@ -126,6 +126,14 @@ checks = {
         '| POST | `/api/support/orders/{id}/resend-receipt` | `resendReceipt` (line 16) | notifications |' in mdocs.get('4-api.md', '')
         and '| http | `POST /api/notifications/{id}/resend` | `NotifierClient.resend` | `ResendController.resend` | yes |' in mdocs.get('6-integrations.md', '')
         and '`mock-notifier/src/main/java/com/acme/notifier/web/ResendController.java`' in mdocs.get('4-api.md', ''),
+    'kotlin: endpoint, constructor injection, top-level function, Kotlin->Java call': mg and {
+        (e['kind'], e['src'].split('.')[-1], e['dst'].split('.')[-1]) for e in mg['edges'] if 'receipt' in e['src']} >= {
+        ('calls', 'ReceiptController#show(String,Long)', 'ReceiptService#render(String,Long)'),
+        ('calls', 'ReceiptService#render(String,Long)', 'ReceiptKt#formatAmount(Long)'),
+        ('calls', 'ReceiptService#render(String,Long)', 'NotificationLog#record(String,String)'),
+        ('has_field', 'ReceiptController', 'ReceiptService')}
+        and next(n for n in mg['nodes'] if n['id'].endswith('ReceiptController#show(String,Long)')).get('entry') == {'kind': 'http', 'verb': 'GET', 'path': '/api/receipts/{orderId}'},
+    'kotlin docs: Kotlin endpoint reaches the table written by Java code': '| GET | `/api/receipts/{orderId}` | `show` (line 14) | notifications | JdbcTemplate |' in mdocs.get('4-api.md', ''),
     'ask: task lists controllers and entities': 'Controllers: OrderController, PaymentWebhookController, SupportController' in prompt and 'Entities: LoyaltyAccount, LoyaltyAudit, Order, OrderItem' in prompt,
 }
 for name, ok in checks.items():

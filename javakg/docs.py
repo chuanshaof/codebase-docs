@@ -137,7 +137,7 @@ def main():
     # README: the LLM introduction, then facts from the build
     r = [f"# {meta['root']}", nav, '', ans.get('README.md') or NO_ANSWER, '', '## Facts from the code',
          f"- {source_line(g)}",
-         f"- {meta['files']} Java files, {meta['loc']} lines, {len(G.types)} types (tests excluded).",
+         f"- {meta['files']} source files (Java and Kotlin), {meta['loc']} lines, {len(G.types)} types (tests excluded).",
          f"- {len(http)} HTTP endpoints in {len(controllers)} controllers, {len(other)} other entry points "
          f"(listeners, jobs, main): see [api](api.md).",
          f"- {len(entities)} entities (JPA and DynamoDB): see [data-model](data-model.md).",

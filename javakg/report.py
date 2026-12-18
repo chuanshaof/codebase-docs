@@ -194,7 +194,7 @@ def main():
     b = g['build']
     sec['overview'] = '\n'.join([
         f"# Code digest: {meta['root']}",
-        f"{meta['files']} Java files, {meta['loc']} lines, {len(G.types)} types. "
+        f"{meta['files']} source files (Java and Kotlin), {meta['loc']} lines, {len(G.types)} types. "
         f"Call resolution {meta['call_resolution_rate']:.0%} (static analysis; reflection/DI wiring not visible).",
         'Modules: ' + '; '.join(f"{m['artifact']} {m.get('version', '')} (parent {m.get('parent') or '-'})" for m in b['modules']),
         'Dependencies: ' + ', '.join(d.split(':')[1] if ':' in d else d for d in b['dependencies']),

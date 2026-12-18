@@ -17,6 +17,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import tree_sitter_java
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # kotlin.py sits next to this file; works under python -I
 from tree_sitter import Language, Parser
 
 PARSER = Parser(Language(tree_sitter_java.language()))
@@ -819,14 +821,17 @@ def main():
     parse_errors, loc, repos, nfiles = [], 0, [], 0
     for root in roots:
         files = sorted(p for p in root.rglob('*.java') if not SKIP_DIRS & set(p.relative_to(root).parts))
-        kotlin = [p for p in root.rglob('*.kt') if not SKIP_DIRS & set(p.relative_to(root).parts)]
-        print(f'[extract] {root}: {len(files)} .java files found')
-        if not files:
-            sys.exit(f'[extract] ERROR: no .java files found in {root}. Wrong root?')
+        kotlin = sorted(p for p in root.rglob('*.kt') if not SKIP_DIRS & set(p.relative_to(root).parts))
+        print(f'[extract] {root}: {len(files)} .java and {len(kotlin)} .kt files found')
+        if not files and not kotlin:
+            sys.exit(f'[extract] ERROR: no .java or .kt files found in {root}. Wrong root?')
+        if kotlin:
+            import kotlin as kt  # noqa: E402  (javakg/kotlin.py; needs tree-sitter-kotlin)
+            kt.init(sys.modules[__name__])
         before, rloc = set(types), 0
         prefix = root.name + '/' if multi else ''
-        for f in files:
-            rel, err, n = parse_file(f, root, prefix)
+        for f in files + kotlin:
+            rel, err, n = (kt.parse_file if f.suffix == '.kt' else parse_file)(f, root, prefix)
             rloc += n
             if err:
                 parse_errors.append(rel)
@@ -834,7 +839,7 @@ def main():
         if dup > 0:
             print(f'[extract] WARNING: {dup} classes in {root.name} have the same name as classes in an earlier repo; the later one wins.')
         loc += rloc
-        nfiles += len(files)
+        nfiles += len(files) + len(kotlin)
         repos.append({'name': root.name, 'prefix': prefix, 'files': len(files), 'loc': rloc, 'kotlin_files': len(kotlin),
                       'source': git_info(root), 'build': build_info(root, prefix), 'config_keys': config_keys(root, prefix)})
     print(f'[extract] parsed {loc} lines, {len(types)} types; files with syntax errors: {len(parse_errors)}')
@@ -849,7 +854,7 @@ def main():
                 m['remote'] = {'verb': e['verb'], 'path': '/' + '/'.join(x.strip('/') for x in (base, e['path']) if x.strip('/'))}
             elif e:
                 m['entry'] = e
-            Body(t, m).run(node)
+            (kt.KBody if t.get('lang') == 'kotlin' else Body)(t, m).run(node)
     for r in repos:  # hotspot paths in the same form as type files
         for h in r['source'].get('hotspots', []):
             h['file'] = r['prefix'] + h['file']
@@ -908,7 +913,7 @@ def main():
         if src.get('warning'):
             print(f"[extract] WARNING{tag}: {src['warning']}")
         if r['kotlin_files']:
-            print(f"[extract] WARNING{tag}: {r['kotlin_files']} Kotlin (.kt) files are NOT analysed; their classes, calls and endpoints are missing.")
+            print(f"[extract]{tag} {r['kotlin_files']} Kotlin files read by the Kotlin front end (same heuristics; lambdas and extension functions less precise)")
     if links or multi:
         cross = sum(1 for x in links if x['cross_repo'])
         print(f"[extract] links: {len(links)} HTTP/messaging links ({cross} between repos)")
