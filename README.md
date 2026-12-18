@@ -100,7 +100,7 @@ then use 4-6 to look things up.
 | `1-architecture.md` | modules, layers, security, transactions, errors | answer |
 | `2-flows.md` | the main flows step by step | answer |
 | `3-risks.md` | ranked risks, questions for the previous team, possibly unused code | answer + graph |
-| `4-api.md` | every controller and endpoint, with the tables and outside systems each one reaches | graph (+ one line per controller) |
+| `4-api.md` | every controller and endpoint: tables it writes, tables it only reads, outside systems, and the classes it goes through | graph (+ one line per controller) |
 | `5-data-model.md` | entities, tables, fields, relations, enum values, repository queries | graph (+ one line per entity) |
 | `6-integrations.md` | outside calls, listeners and jobs, config keys | graph |
 
