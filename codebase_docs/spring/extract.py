@@ -623,6 +623,17 @@ class Body:
         self.memo[key] = res
         return res
 
+    def on_request(self, n):
+        """x.tableName(..) on a DynamoDB request builder (GetItemRequest.builder(), b -> b.tableName in a client call),
+        not on deploy setup that creates the table (CDK TableProps.builder().tableName)."""
+        root = n.child_by_field_name('object')
+        while root is not None and root.type == 'method_invocation':
+            root = root.child_by_field_name('object')
+        if root is None or root.type != 'identifier':
+            return False
+        typ = resolve(txt(root), self.ctx, self.scope) if txt(root)[:1].isupper() else self.expr_type(root)
+        return typ == 'library-result' or bool(re.search(r'Request(\.Builder)?$', typ or ''))
+
     def table_name(self, a):
         """A table name argument: a literal, a String constant, or System.getenv("X") (shown as ${X}); else None."""
         s = txt(a)
@@ -698,7 +709,7 @@ class Body:
                     edges.append({'src': self.m['id'], 'dst': dst, 'kind': 'calls', 'line': line, 'detail': detail})
                 nm = txt(n.child_by_field_name('name'))
                 tname = self.table_name(args.named_children[0]) if nm in ('table', 'tableName') and args is not None \
-                    and args.named_children else None
+                    and args.named_children and (nm == 'table' or self.on_request(n)) else None
                 if tname:
                     bean = re.search(r'TableSchema\.from\w*\(\s*([\w.]+)\.class', txt(args))
                     if bean:

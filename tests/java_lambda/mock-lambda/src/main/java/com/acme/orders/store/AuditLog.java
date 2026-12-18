@@ -18,6 +18,10 @@ public class AuditLog {
         client.putItem(request);
     }
 
+    public void forget(String orderId) {
+        client.deleteItem(b -> b.tableName(TABLE).key(Map.of("orderId", AttributeValue.builder().s(orderId).build())));
+    }
+
     public boolean overLimit(String customerId) {
         return client.getItem(GetItemRequest.builder().tableName(LIMITS_TABLE)
                 .key(Map.of("customerId", AttributeValue.builder().s(customerId).build())).build()).hasItem();

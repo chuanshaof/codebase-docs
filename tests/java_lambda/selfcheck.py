@@ -93,7 +93,10 @@ checks = {
         and 'com.acme.Svc (app-v1/' in dup,
     'low-level DynamoDB client: table from a request builder, named by a constant or an environment variable':
         nodes['com.acme.orders.store.AuditLog#record(String)'].get('sql') == [{'op': 'DYNAMODB WRITE', 'tables': ['${AUDIT_TABLE}']}]
-        and nodes['com.acme.orders.store.AuditLog#overLimit(String)'].get('sql') == [{'op': 'DYNAMODB READ', 'tables': ['order_limits']}],
+        and nodes['com.acme.orders.store.AuditLog#overLimit(String)'].get('sql') == [{'op': 'DYNAMODB READ', 'tables': ['order_limits']}]
+        and nodes['com.acme.orders.store.AuditLog#forget(String)'].get('sql') == [{'op': 'DYNAMODB WRITE', 'tables': ['${AUDIT_TABLE}']}],
+    'deploy setup code that creates a table (CDK TableProps.tableName) is not data access':
+        not any(n.get('sql') for k, n in nodes.items() if 'OrdersStack' in k),
     'docs: each function with the tables and services it reaches':
         '| lambda | SQSEvent, function IngestOrdersFunction | `IngestHandler.handleRequest`' in docs['reference/api.md']
         and re.search(r'`IngestHandler\.handleRequest` \([^)]*\) \| \$\{AUDIT_TABLE\}, orders \|  \| DynamoDbClient, DynamoDbTable, S3Client \|', docs['reference/api.md'])
