@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Run both stages on mock-project and assert the facts a reader of the digest needs. Exit 1 on failure."""
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+MOCK = HERE.parent / 'mock-project'
+
+with tempfile.TemporaryDirectory() as d:
+    graph, digest = Path(d) / 'graph.json', Path(d) / 'digest.md'
+    subprocess.run([sys.executable, HERE / 'extract.py', MOCK, '-o', graph], check=True, capture_output=True)
+    subprocess.run([sys.executable, HERE / 'report.py', graph, '-o', digest], check=True, capture_output=True)
+    g = json.loads(graph.read_text('utf-8'))
+    md = digest.read_text('utf-8')
+
+entries = {n['id'].split('.')[-1]: n['entry'] for n in g['nodes'] if n.get('entry')}
+checks = {
+    'POST endpoint with class prefix': entries.get('OrderController#create(CreateOrderRequest)') == {'kind': 'http', 'verb': 'POST', 'path': '/api/orders'},
+    'RequestMapping(method=POST)': entries.get('PaymentWebhookController#onPaymentResult(PaymentResult)', {}).get('verb') == 'POST',
+    'kafka listener': entries.get('RestockListener#onRestock(String)', {}).get('kind') == 'kafka',
+    'scheduled job': entries.get('OrderExpiryJob#run()', {}).get('kind') == 'schedule',
+    'servlet entry': entries.get('PriceCheckServlet#doGet(HttpServletRequest,HttpServletResponse)', {}).get('kind') == 'framework',
+    'single impl shown through interface': '- OrderServiceImpl.placeOrder  @Transactional  (via OrderService)' in md,
+    'multi impl lists both': 'NotificationService.orderConfirmed  (interface, 2 implementations)' in md and 'SmsNotificationService.orderConfirmed' in md,
+    'nested type field via this.': 'SmsNotificationService.SmsGateway.text' in md,
+    'static import call': any(e['src'].endswith('PriceCheckServlet#doGet(HttpServletRequest,HttpServletResponse)') and e['dst'].endswith('Money#round(BigDecimal)') for e in g['edges']),
+    'state transition visible': 'Order.setStatus(OrderStatus.PAID)' in md,
+    'repository -> table': 'OrderRepository.save [DB orders]' in md,
+    'raw SQL table': 'raw SQL table `stock`' in md,
+    'external HTTP': 'EXT RestTemplate.postForObject' in md,
+    'kafka topic produced': '"orders.paid"' in md,
+    'config key, no value': 'payment.gateway.base-url' in md and 'pay.example.test' not in md,
+    'JDK calls not integrations': 'java.util' not in md.split('## Data and integrations')[1].split('##')[0],
+    'dead class found': '- type LegacyDiscountCalculator' in md,
+    'used classes not dead': not any(f'- type {n} ' in md for n in ('Money', 'CreateOrderRequest', 'OrderStatus')),
+    'enum values': 'values: CREATED, PAID, SHIPPED, EXPIRED, CANCELLED' in md,
+    'resolution >= 85%': g['meta']['call_resolution_rate'] >= 0.85,
+}
+for name, ok in checks.items():
+    print(('PASS ' if ok else 'FAIL ') + name)
+sys.exit(0 if all(checks.values()) else 1)
