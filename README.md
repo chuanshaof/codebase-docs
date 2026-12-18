@@ -85,7 +85,9 @@ Spring knowledge. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps for a new sta
   deploy config names as a handler (`Handler:` in SAM/CloudFormation, `handler:` in serverless.yml, `handler =` in
   Terraform, `.handler("...")` in CDK), with its function name. Handlers named there but missing from the code are
   reported. AWS SDK clients (`S3Client`, `AmazonSQS`...) are integrations wherever they are held: field, local or
-  parameter. DynamoDB entities, keys and reads/writes (SDK v1 mapper, v2 enhanced client) show up as data.
+  parameter. DynamoDB entities, keys and reads/writes (SDK v1 mapper, v2 enhanced client) show up as data; with the
+  low-level client, the table comes from the request's `.tableName(...)`: a literal, a constant, or
+  `System.getenv("X")`, shown as `${X}` (the value is set at deploy time and not read).
 - **History and pin:** records the analysed commit, branch, dirty state, Java/Spring Boot/Kotlin
   versions, and change hotspots (files with most commits and fix commits in 12 months). A shallow
   clone gets a warning: no hotspots without history.

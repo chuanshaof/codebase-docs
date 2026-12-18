@@ -1,0 +1,25 @@
+package com.acme.orders.store;
+
+import java.util.Map;
+import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
+
+/** Low-level DynamoDB client; table names come from a deploy-time environment variable and a constant. */
+public class AuditLog {
+    private static final String TABLE = System.getenv("AUDIT_TABLE");
+    private static final String LIMITS_TABLE = "order_limits";
+    private final DynamoDbClient client = DynamoDbClient.create();
+
+    public void record(String orderId) {
+        PutItemRequest request = PutItemRequest.builder().tableName(TABLE)
+                .item(Map.of("orderId", AttributeValue.builder().s(orderId).build())).build();
+        client.putItem(request);
+    }
+
+    public boolean overLimit(String customerId) {
+        return client.getItem(GetItemRequest.builder().tableName(LIMITS_TABLE)
+                .key(Map.of("customerId", AttributeValue.builder().s(customerId).build())).build()).hasItem();
+    }
+}

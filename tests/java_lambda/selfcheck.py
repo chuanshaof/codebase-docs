@@ -91,9 +91,12 @@ checks = {
     'JDK type from a wildcard import (java.util.*) is not an integration': not any('List' in k for k in nodes if k.startswith('ext:')),
     'same class in two folders of one repo is reported': 'defined more than once' in (dup := duplicate_case())
         and 'com.acme.Svc (app-v1/' in dup,
+    'low-level DynamoDB client: table from a request builder, named by a constant or an environment variable':
+        nodes['com.acme.orders.store.AuditLog#record(String)'].get('sql') == [{'op': 'DYNAMODB WRITE', 'tables': ['${AUDIT_TABLE}']}]
+        and nodes['com.acme.orders.store.AuditLog#overLimit(String)'].get('sql') == [{'op': 'DYNAMODB READ', 'tables': ['order_limits']}],
     'docs: each function with the tables and services it reaches':
         '| lambda | SQSEvent, function IngestOrdersFunction | `IngestHandler.handleRequest`' in docs['reference/api.md']
-        and re.search(r'`IngestHandler\.handleRequest` \([^)]*\) \| orders \|  \| DynamoDbTable, S3Client \|', docs['reference/api.md'])
+        and re.search(r'`IngestHandler\.handleRequest` \([^)]*\) \| \$\{AUDIT_TABLE\}, orders \|  \| DynamoDbClient, DynamoDbTable, S3Client \|', docs['reference/api.md'])
         and re.search(r'`DailyReport\.generate` \([^)]*\) \|  \| orders \| DynamoDbTable, SnsClient \|', docs['reference/api.md']),
     'docs: data model keys, Lambda gaps, answer merged': 'DynamoDB keys: partition `orderId`' in docs['reference/data-model.md']
         and 'Not visible: deploy-time wiring' in docs['4-risks.md'] and 'README-TEXT' in docs['0-overview.md']

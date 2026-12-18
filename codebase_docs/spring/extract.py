@@ -87,6 +87,7 @@ SQL_SHAPE = re.compile(r'\bSELECT\b.+\bFROM\b|\bUPDATE\s+[\w.]+\s+SET\b|\bINSERT
                        r'|\bFROM\s+[\w.]+(\s+(AS\s+)?\w+)?\s+(WHERE|JOIN|LEFT|INNER|ORDER\s+BY|GROUP\s+BY)\b', re.I)
 SQL_OP_RE = re.compile(r'^\s*(SELECT|INSERT|UPDATE|DELETE|MERGE|WITH|CALL)\b', re.I)
 LOG_CALLS = {'print', 'println', 'printf', 'trace', 'debug', 'info', 'warn', 'warning', 'error', 'fatal', 'log'}
+GETENV_RE = re.compile(r'^System\.getenv\(\s*"([^"]+)"\s*\)$')  # a value set at deploy time: only its name is kept
 STRING_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
 types = {}      # fqn -> type dict (keys starting with _ are not written out)
@@ -266,7 +267,8 @@ def collect(container, ctx, outer, rel, is_test):
                         t['fields'][txt(d.child_by_field_name('name'))] = {
                             'type_raw': txt(m.child_by_field_name('type')), 'static': has_mod(m, 'static'),
                             'annotations': annotations(m)} | (
-                            {'value': txt(val).strip('"')} if val is not None and val.type == 'string_literal' else {})
+                            {'value': txt(val).strip('"')} if val is not None and val.type == 'string_literal' else
+                            {'env': GETENV_RE.match(txt(val)).group(1)} if val is not None and GETENV_RE.match(txt(val)) else {})
             elif m.type in ('method_declaration', 'constructor_declaration', 'compact_constructor_declaration'):
                 params = []
                 pnode = m.child_by_field_name('parameters')
@@ -621,6 +623,19 @@ class Body:
         self.memo[key] = res
         return res
 
+    def table_name(self, a):
+        """A table name argument: a literal, a String constant, or System.getenv("X") (shown as ${X}); else None."""
+        s = txt(a)
+        if a.type == 'string_literal':
+            return s.strip('"')
+        env = GETENV_RE.match(s)
+        if env:
+            return '${%s}' % env.group(1)
+        cls, _, name = s.replace('this.', '').rpartition('.')
+        f = (None if cls else self.t['fields'].get(name)) or next(
+            (t['fields'][name] for t in types.values() if name in t['fields'] and (not cls or t['name'] == cls.split('.')[-1])), None)
+        return f and (f.get('value') or f.get('env') and '${%s}' % f['env'])
+
     def dynamo_call(self, n, r):
         """Record a DynamoDB read/write: entity from DynamoDbTable<X> fields, X.class or a mapped object argument."""
         obj = n.child_by_field_name('object')
@@ -682,14 +697,14 @@ class Body:
                         methods[dst] = {'id': dst, 'kind': r['kind'], 'name': r['name'], 'type': r['recv']}
                     edges.append({'src': self.m['id'], 'dst': dst, 'kind': 'calls', 'line': line, 'detail': detail})
                 nm = txt(n.child_by_field_name('name'))
-                if nm in ('table', 'tableName') and args is not None and args.named_children \
-                        and args.named_children[0].type == 'string_literal':
-                    tname = txt(args.named_children[0]).strip('"')
+                tname = self.table_name(args.named_children[0]) if nm in ('table', 'tableName') and args is not None \
+                    and args.named_children else None
+                if tname:
                     bean = re.search(r'TableSchema\.from\w*\(\s*([\w.]+)\.class', txt(args))
                     if bean:
                         dynamo_tables[resolve(bean.group(1), self.ctx, self.scope)] = tname
-                    elif nm == 'tableName':
-                        self.m.setdefault('_dynamo', []).append(('?', None, tname))
+                    elif nm == 'tableName':  # a low-level request builder: GetItemRequest.builder().tableName(..)
+                        self.m.setdefault('_table_names', []).append(tname)
             elif k == 'object_creation_expression':
                 r = resolve(txt(n.child_by_field_name('type')), self.ctx, self.scope)
                 if is_project(r):
@@ -702,6 +717,12 @@ class Body:
         for a in self.m.get('annotations', []):  # @Query("select ...") on repository methods
             if a['name'] in ('Query', 'Select', 'Update', 'Insert', 'Delete', 'NamedQuery'):
                 sql += strings(a['args'].get('value', ''))
+        names = self.m.pop('_table_names', [])
+        if names:  # the client calls of this method use the tables its request builders name
+            # shortcut: a request built in one method and sent in another gives "DYNAMODB ?" there and table ? here
+            dyn = self.m.get('_dynamo', [])
+            ops = [op for op, ent, tn in dyn if ent is None and tn is None] or ['?']
+            self.m['_dynamo'] = [d for d in dyn if d[1] is not None or d[2] is not None] + [(op, None, tn) for op in ops for tn in names]
         if sql:  # one entry per method: string pieces of one query are often split across literals
             ops = sorted({SQL_OP_RE.match(s).group(1).upper() for s in sql if SQL_OP_RE.match(s)}) or ['?']
             aliases = {a for s in sql for a in SQL_ALIAS_RE.findall(s) if a.upper() not in SQL_WORDS}
