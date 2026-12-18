@@ -42,6 +42,8 @@ checks = {
     'catch var, enum constant, library chain resolved': not any(k.startswith(('e.', 'OrderStatus.', 'OrderStatus.CANCELLED')) or 'toLowerCase' in k
                                                                 for k, _ in g['meta']['unresolved_top']),
     'JPQL aliases are not tables': 'findWithItems' in md and 'o.items' not in md and '[SQL SELECT Order]' in md,
+    'copy-setters hidden, constant setters kept': 'setCustomerId' not in md.split('## Flows')[1].split('## Data')[0],
+    'shared subtree printed once': md.count('- EXT JavaMailSender.send(msg)') == 1 and '(see above)' in md,
 }
 for name, ok in checks.items():
     print(('PASS ' if ok else 'FAIL ') + name)

@@ -13,6 +13,8 @@ from collections import defaultdict
 from pathlib import Path
 
 ACCESSOR = re.compile(r'^(get|is|has)[A-Z]')
+# setter args worth showing: constants (state transitions like setStatus(OrderStatus.PAID)), not copies like setX(src.getX())
+CONST_ARGS = re.compile(r'^\((?:[A-Z]\w*\.[A-Z][A-Z0-9_]*|true|false|null|-?[\d.]+[LlFfDd]?|"[^"]*")\)$')
 
 
 def est_tokens(s):
@@ -63,15 +65,21 @@ def label(G, m, detail=''):
     if m['kind'] == 'inherited':
         return f"{G.tname(m['type'])}.{m['name']}{db}"
     s = f"{G.tname(m['type'])}.{m['name']}{db}"
-    if re.match(r'^set[A-Z]', m['name']) or m['name'] == '<init>':
-        s += detail  # setter arguments show state transitions, e.g. setStatus(OrderStatus.PAID)
+    if re.match(r'^set[A-Z]', m['name']):
+        s += detail
     tags = [a['name'] for a in m.get('annotations', []) if a['name'] in ('Transactional', 'Async', 'Cacheable', 'Retryable', 'PreAuthorize', 'Secured')]
     tags += [f"SQL {q['op']} {','.join(q['tables'])}" for q in m.get('sql', [])]
     return s + (f"  @{' @'.join(tags)}" if tags and not tags[0].startswith('SQL') else (f"  [{'; '.join(tags)}]" if tags else ''))
 
 
-def flow(G, root, max_depth):
-    lines, expanded = [], set()
+def noise(G, e):
+    t = G.methods[e['dst']]
+    return G.is_accessor(t) or (re.match(r'^set[A-Z]', t['name']) and not CONST_ARGS.match(e.get('detail', '')))
+
+
+def flow(G, root, max_depth, expanded):
+    """expanded is shared by all flows: each method's subtree is printed once in the whole digest."""
+    lines = []
 
     def walk(mid, depth, detail):
         m = G.methods[mid]
@@ -90,7 +98,7 @@ def flow(G, root, max_depth):
         else:
             lines.append(f"{pad}- {label(G, m, detail)}")
         if mid in expanded and G.calls(mid):
-            lines[-1] += '  (expanded above)'
+            lines[-1] += '  (see above)'
             return
         expanded.add(mid)
         if depth >= max_depth:
@@ -98,14 +106,12 @@ def flow(G, root, max_depth):
                 lines[-1] += '  (depth limit)'
             return
         for e in G.calls(mid):
-            t = G.methods[e['dst']]
-            if G.is_accessor(t):
-                continue
-            walk(e['dst'], depth + 1, e.get('detail', ''))
+            if not noise(G, e):
+                walk(e['dst'], depth + 1, e.get('detail', ''))
 
     expanded.add(root)
     for e in G.calls(root):
-        if not G.is_accessor(G.methods[e['dst']]):
+        if not noise(G, e):
             walk(e['dst'], 0, e.get('detail', ''))
     return lines
 
@@ -150,10 +156,11 @@ def main():
     rows += [f'| {t} | {w} |' for t, w in (entry_title(G, m) for m in entries)]
     sec['entries'] = '\n'.join(rows)
 
-    fl = ['## Flows (call trees from each entry point; getters hidden; EXT = external system, DB = repository)']
+    fl = ['## Flows (call trees from each entry point; getters and copy-setters hidden; each subtree shown once; EXT = external system, DB = repository)']
+    expanded = set()
     for m in entries:
         t, w = entry_title(G, m)
-        body = flow(G, m['id'], a.depth)
+        body = flow(G, m['id'], a.depth, expanded)
         fl.append(f"### {t} -> {w}\n" + ('\n'.join(body) if body else '- (no project calls)'))
     sec['flows'] = '\n'.join(fl)
 
