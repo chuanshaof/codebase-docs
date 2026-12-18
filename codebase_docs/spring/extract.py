@@ -1015,7 +1015,7 @@ def main():
             t = types.get(cls)
             ms = [m for m, _ in t['_methods'] if m['name'] == (meth or 'handleRequest')] if t else []
             if ms:
-                declared[(cls, ms[0]['name'])] = fn
+                declared[(cls, ms[0]['name'])] = fn or declared.get((cls, ms[0]['name']))  # CDK names no function: keep SAM's
             elif t or '.' in cls and cls.rsplit('.', 1)[0] in {x['package'] for x in types.values()}:
                 missing.append(f"{cls}{'::' + meth if meth else ''} ({where})")  # a class of this code's packages that is not there
             else:
