@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run both stages on mock-project and assert the facts a reader of the digest needs. Exit 1 on failure."""
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -9,9 +10,24 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 MOCK = HERE.parent / 'mock-project'
 
+def make_history(dst):
+    """Copy the mock into a throwaway git repo with two commits, so history checks never depend on this repo's own git."""
+    shutil.copytree(MOCK, dst)
+    g = lambda *a: subprocess.run(['git', '-C', dst, '-c', 'user.name=selfcheck', '-c', 'user.email=selfcheck@example.invalid', *a],
+                                  check=True, capture_output=True)
+    g('init', '-q')
+    g('add', '-A')
+    g('commit', '-q', '-m', 'initial import')
+    svc = Path(dst) / 'src/main/java/com/acme/shop/service/InventoryService.java'
+    svc.write_text(svc.read_text('utf-8') + '\n// selfcheck edit\n', 'utf-8')
+    g('commit', '-q', '-am', 'fix: stock check off by one')
+
+
 with tempfile.TemporaryDirectory() as d:
+    MOCK_GIT = str(Path(d) / 'mock')
+    make_history(MOCK_GIT)
     graph, digest, small = Path(d) / 'graph.json', Path(d) / 'digest.md', Path(d) / 'small.md'
-    subprocess.run([sys.executable, HERE / 'extract.py', MOCK, '-o', graph], check=True, capture_output=True)
+    subprocess.run([sys.executable, HERE / 'extract.py', MOCK_GIT, '-o', graph], check=True, capture_output=True)
     subprocess.run([sys.executable, HERE / 'report.py', graph, '-o', digest], check=True, capture_output=True)
     run_small = subprocess.run([sys.executable, HERE / 'report.py', graph, '-o', small, '--budget', '1500'],
                                check=True, capture_output=True, text=True)
@@ -84,6 +100,10 @@ checks = {
         == [{'op': 'DYNAMODB WRITE', 'tables': ['loyalty_accounts', 'loyalty_audit']}],
     'docs: lambda reaches DynamoDB tables; keys in data model': '| lambda | SQSEvent | `PointsAwardHandler.handleRequest`' in docs['4-api.md']
         and 'loyalty_accounts, loyalty_audit' in docs['4-api.md'] and 'DynamoDB keys: partition `customerId`, sort `program`' in docs['5-data-model.md'],
+    'source pinned: commit and versions': len(g.get('source', {}).get('commit') or '') == 40 and g['build']['modules'][0]['java'] == '17'
+        and g['build']['modules'][0]['spring_boot'] == '3.2.5' and 'Java 17, Spring Boot 3.2.5' in docs['0-overview.md'],
+    'change hotspots from git history': [(h['file'], h['commits'], h['fixes']) for h in g.get('source', {}).get('hotspots', [])][:1]
+        == [('src/main/java/com/acme/shop/service/InventoryService.java', 2, 1)] and '| file | commits | fixes | last change |' in docs['3-risks.md'],
     'ask: task lists controllers and entities': 'Controllers: OrderController, PaymentWebhookController' in prompt and 'Entities: LoyaltyAccount, LoyaltyAudit, Order, OrderItem' in prompt,
 }
 for name, ok in checks.items():

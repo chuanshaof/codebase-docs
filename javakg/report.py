@@ -143,6 +143,16 @@ def dead_code(G):
     return dead_t, dead_m, used
 
 
+def source_line(g):
+    """Which commit and platform versions the analysis describes, so readers can tell when it is stale."""
+    src, mods = g.get('source', {}), g['build']['modules']
+    names = {'java': 'Java', 'spring_boot': 'Spring Boot', 'kotlin': 'Kotlin'}
+    vers = sorted({f"{v} {m[k]}" for m in mods for k, v in names.items() if m.get(k)})
+    pin = (f"commit {src['commit'][:12]} on {src['branch']} ({src['date']}){', uncommitted changes' if src.get('dirty') else ''}"
+           if src.get('commit') else 'no git commit')
+    return f"Analysed: {pin}. Versions: {', '.join(vers) or 'not declared in build files'}." + (f" Note: {src['warning']}." if src.get('warning') else '')
+
+
 def entry_title(G, m):
     e = m['entry']
     where = f"{G.tname(m['type'])}.{m['name']}"
@@ -176,6 +186,7 @@ def main():
         f"Call resolution {meta['call_resolution_rate']:.0%} (static analysis; reflection/DI wiring not visible).",
         'Modules: ' + '; '.join(f"{m['artifact']} {m.get('version', '')} (parent {m.get('parent') or '-'})" for m in b['modules']),
         'Dependencies: ' + ', '.join(d.split(':')[1] if ':' in d else d for d in b['dependencies']),
+        source_line(g),
         'Config keys (values omitted): ' + '; '.join(f"{f}: {', '.join(ks)}" for f, ks in g['config_keys'].items()),
     ])
 
@@ -216,6 +227,11 @@ def main():
                     ext[m['type']][m['name']].add(G.tname(G.methods[e['src']]['type']) + (f' "{lit[0][:50]}"' if lit else ''))
     for typ, ms in sorted(ext.items()):
         d.append(f"- uses {typ}: " + '; '.join(f"{n} from {', '.join(sorted(v))}" for n, v in ms.items()))
+    src = g.get('source', {})
+    if src.get('hotspots'):
+        d += [f"## Change hotspots (last {src['months']} months; fixes = commits whose message says fix/bug/revert)"]
+        d += [f"- {h['file']}: {h['commits']} commits, {h['fixes']} fixes, last {h['last']}" for h in src['hotspots'][:12]]
+        d += ['## Recent commits'] + [f"- {r['date']} {r['subject']}" for r in src['recent'][:10]]
     sec['data'] = '\n'.join(d)
 
     # dead code candidates and hotspots

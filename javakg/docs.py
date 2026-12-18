@@ -17,7 +17,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # works under python -I too
-from report import Graph, dead_code  # noqa: E402
+from report import Graph, dead_code, source_line  # noqa: E402
 
 # file names carry the reading order: 0-3 read top to bottom, 4-6 are tables to look things up in
 FILES = {'README.md': '0-overview.md', 'architecture.md': '1-architecture.md', 'flows.md': '2-flows.md',
@@ -120,6 +120,7 @@ def main():
 
     # README: the LLM introduction, then facts from the build
     r = [f"# {meta['root']}", nav, '', ans.get('README.md') or NO_ANSWER, '', '## Facts from the code',
+         f"- {source_line(g)}",
          f"- {meta['files']} Java files, {meta['loc']} lines, {len(G.types)} types (tests excluded).",
          f"- {len(http)} HTTP endpoints in {len(controllers)} controllers, {len(other)} other entry points "
          f"(listeners, jobs, main): see [api](api.md).",
@@ -237,6 +238,14 @@ def main():
           'No static references found. Check reflection, Spring wiring, templates and config before deleting.', '']
     rk += [f"- type {md_link(G, t)}" for t in sorted(dead_t, key=lambda t: t['id'])]
     rk += [f"- method `{G.tname(m['type'])}.{m['name']}` ({G.types[m['type']]['file']}:{m['line']})" for m in sorted(dead_m, key=lambda m: m['id'])]
+    src = g.get('source', {})
+    rk += ['', '## Change hotspots', 'Files changed most often recently. Many fix commits on one file usually mark fragile code.', '']
+    if src.get('hotspots'):
+        rk += [f"Last {src['months']} months. \"fixes\" counts commits whose message says fix, bug, hotfix, revert or patch.", '',
+               '| file | commits | fixes | last change |', '|---|---|---|---|']
+        rk += [f"| `{h['file']}` | {h['commits']} | {h['fixes']} | {h['last']} |" for h in src['hotspots']]
+    else:
+        rk.append(f"_Not available: {src.get('warning') or 'no commits in the period'}._")
     rk += ['', '## Analysis gaps', f"- Call resolution {meta['call_resolution_rate']:.0%}. Not visible: Spring wiring, reflection, AOP, XML config.",
            f"- Most common unresolved calls: {', '.join(f'`{k}` x{v}' for k, v in meta['unresolved_top'][:8])}"]
     written['risks.md'] = rk

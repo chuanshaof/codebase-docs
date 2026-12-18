@@ -10,6 +10,7 @@ Edges: extends, implements, has_field, calls, instantiates, overrides.
 import argparse
 import json
 import re
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
@@ -633,8 +634,16 @@ def build_info(root):
         ns = {'m': x.tag.split('}')[0].strip('{')} if x.tag.startswith('{') else {'m': ''}
         q = (lambda p: p.replace('m:', '')) if not ns['m'] else (lambda p: p)
         g = lambda e, p: (e.findtext(q(p), namespaces=ns) or '').strip()
+        props = lambda k: g(x, f'm:properties/m:{k}')
+        boot = g(x, 'm:parent/m:version') if g(x, 'm:parent/m:artifactId') == 'spring-boot-starter-parent' else ''
+        for d in x.findall(q('m:dependencyManagement/m:dependencies/m:dependency'), ns):
+            if g(d, 'm:artifactId') == 'spring-boot-dependencies':
+                boot = boot or g(d, 'm:version')
         info['modules'].append({'file': pom.relative_to(root).as_posix(), 'artifact': g(x, 'm:artifactId'),
-                                'version': g(x, 'm:version'), 'parent': g(x, 'm:parent/m:artifactId')})
+                                'version': g(x, 'm:version'), 'parent': g(x, 'm:parent/m:artifactId'),
+                                'java': props('java.version') or props('maven.compiler.release') or props('maven.compiler.source'),
+                                'spring_boot': boot if not boot.startswith('${') else props(boot[2:-1]) or boot,
+                                'kotlin': props('kotlin.version')})
         for d in x.findall(q('m:dependencies/m:dependency'), ns):
             info['dependencies'].append(f"{g(d, 'm:groupId')}:{g(d, 'm:artifactId')}")
     for gr in sorted(p for p in root.rglob('build.gradle*') if not SKIP_DIRS & set(p.parts)):
@@ -642,6 +651,44 @@ def build_info(root):
         for m in re.finditer(r'(?:implementation|api|compile|runtimeOnly|compileOnly)\s*\(?\s*[\'"]([^\'"]+)[\'"]', gr.read_text('utf-8', 'replace')):
             info['dependencies'].append(':'.join(m.group(1).split(':')[:2]))
     info['dependencies'] = sorted(set(info['dependencies']))
+    return info
+
+
+FIX_RE = re.compile(r'\b(fix(es|ed)?|bug|hotfix|revert|patch)\b', re.I)
+
+
+def git(root, *args):
+    r = subprocess.run(['git', '-C', str(root), *args], capture_output=True, text=True, encoding='utf-8', errors='replace')
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def git_info(root, months=12):
+    """Commit the analysis describes, plus change hotspots from history. No author names are kept."""
+    if git(root, 'rev-parse', '--is-inside-work-tree') != 'true':
+        return {'warning': 'not a git checkout: no commit pin and no change history'}
+    info = {'commit': git(root, 'rev-parse', 'HEAD'), 'branch': git(root, 'rev-parse', '--abbrev-ref', 'HEAD'),
+            'date': git(root, 'log', '-1', '--format=%ad', '--date=short'),
+            'dirty': bool(git(root, 'status', '--porcelain', '--', '.')),
+            'commits': int(git(root, 'rev-list', '--count', 'HEAD', '--', '.') or 0)}
+    if git(root, 'rev-parse', '--is-shallow-repository') == 'true':
+        info['warning'] = f"shallow clone ({info['commits']} commits): change history is missing; fetch with --unshallow for hotspots"
+    log = git(root, 'log', '--relative', f'--since={months}.months', '--name-only', '--date=short',
+              '--format=@@%ad%x09%s', '--', '.') or ''
+    files, recent, cur = {}, [], None
+    for line in log.splitlines():
+        if line.startswith('@@'):
+            date, _, subj = line[2:].partition('\t')
+            cur = (date, subj)
+            if len(recent) < 15:
+                recent.append({'date': date, 'subject': subj[:120]})
+        elif line.strip() and cur and not SKIP_DIRS & set(Path(line).parts):
+            f = files.setdefault(line.strip(), {'file': line.strip(), 'commits': 0, 'fixes': 0, 'last': cur[0]})
+            f['commits'] += 1
+            f['fixes'] += bool(FIX_RE.search(cur[1]))
+    info['months'] = months
+    shallow = 'warning' in info  # one squashed commit touches every file: no signal
+    info['hotspots'] = [] if shallow else sorted(files.values(), key=lambda f: (-f['commits'], -f['fixes'], f['file']))[:20]
+    info['recent'] = recent
     return info
 
 
@@ -721,6 +768,7 @@ def main():
                  'calls': dict(stats), 'call_resolution_rate': round(rate, 3),
                  'unresolved_top': [x for x in unresolved_samples.most_common(25) if x[1]]},
         'build': build_info(root),
+        'source': git_info(root),
         'config_keys': config_keys(root),
         'nodes': [{k: v for k, v in t.items() if not k.startswith('_') and k != 'supers_raw'} | {'supers_raw': [s[1] for s in t['supers_raw']]}
                   for t in types.values()]
@@ -739,6 +787,12 @@ def main():
           f'external-dependency {stats["calls_external"]}, JDK/noise {stats["calls_ignored"]}, unresolved {stats["calls_unresolved"]})')
     if stats['test_calls_total']:
         print(f"[extract] (test code, not in the rate above: {stats['test_calls_total']} calls, {stats['test_calls_unresolved']} unresolved)")
+    src = graph['source']
+    if src.get('commit'):
+        print(f"[extract] source: commit {src['commit'][:12]} ({src['branch']}, {src['date']}){' + uncommitted changes' if src['dirty'] else ''}, "
+              f"{len(src['hotspots'])} change hotspots in the last {src['months']} months")
+    if src.get('warning'):
+        print(f"[extract] WARNING: {src['warning']}")
     if not entries:
         print('[extract] WARNING: no entry points found. Flows will be empty; add your framework to TRIGGERS/HTTP_VERBS/ENTRY_SUPERTYPES.')
     if rate < 0.7:
