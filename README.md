@@ -13,7 +13,9 @@ the tool, see [CONTRIBUTING.md](CONTRIBUTING.md).
 [Shopizer](https://github.com/shopizer-ecommerce/shopizer) is an open-source Spring Boot e-commerce
 platform (1,204 Java files, 315 entry points). Its docs were made by `/codebase-docs:spring` and
 committed to a public fork: **[chuanshaof/shopizer → codebase-docs/](https://github.com/chuanshaof/shopizer/tree/3.2.7/codebase-docs)**
-(start at [0-overview.md](https://github.com/chuanshaof/shopizer/blob/3.2.7/codebase-docs/0-overview.md)).
+(start at [docs/0-overview.md](https://github.com/chuanshaof/shopizer/blob/3.2.7/codebase-docs/docs/0-overview.md)).
+Normally that folder is gitignored; here it is committed whole, so the working files (`graph.json`,
+`prompt.md`, the model's `answer.md`, `citations.md`) can be inspected too.
 The model saw a cut digest (about 62k tokens, see the skill's step 2), so the explanations cover the
 main flows. The tables list all endpoints and entities. Of the 202 names the model cited, 197 were found in
 the code; the 5 not found are URL patterns from the security config.
@@ -25,7 +27,7 @@ the code; the 5 not found are URL patterns from the security config.
 ```
 
 Then `/codebase-docs:spring <path-to-repo>` (several paths for one system, `-o <folder>` for the output; default
-`~/codebase-docs/<repo>`). It sets up its own Python packages on first run (tree-sitter only, about 20 MB, needs
+`<repo>/codebase-docs/`, which git ignores: read `docs/0-overview.md` in it). It sets up its own Python packages on first run (tree-sitter only, about 20 MB, needs
 Python 3.9+ on PATH), runs stages 1-4 below, and makes the one model call through a fresh Claude Code subagent
 instead of an API key. The marketplace repo is private: teammates need read access to it.
 

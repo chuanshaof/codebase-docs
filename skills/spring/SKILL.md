@@ -13,7 +13,10 @@ explanations. Config values are never read, only key names.
 optionally `-o <folder>`. No path given: use the current folder if it has `pom.xml`, `build.gradle` or
 `build.gradle.kts`, else ask for the path.
 
-**Output folder:** `-o` if given, else `$HOME/codebase-docs/<name of the first repo>`. Never write into the analyzed repo.
+**Output folder:** `-o` if given, else `<first repo>/codebase-docs/`. Everything the run writes goes in that one folder:
+the docs in `docs/`, and the working files (`graph.json`, `prompt.md`, `answer.md`, ...) next to it. Write nothing else
+in the repo. A new folder gets its own `.gitignore` (step 2), so nothing in it is committed by accident: `prompt.md`
+holds source excerpts.
 
 Run these steps in order. Tell the user one line per step. Stop and report on any ERROR line.
 Never edit, commit or push the plugin's own files (`${CLAUDE_PLUGIN_ROOT}`): if the tool looks wrong (a crash, a real
@@ -32,6 +35,7 @@ leading `/c/` as `C:/`).
 ## 2. Analyze (free, local)
 
 ```sh
+[ -d "<out>" ] || { mkdir -p "<out>" && printf '*\n' > "<out>/.gitignore"; }   # new folder: git ignores all of it
 "$PY" -I "$J/spring/extract.py" <repo> [<repo2> ...] -o "<out>/graph.json"
 "$PY" -I "$J/core/ask.py" "<out>/graph.json" --repo <first repo>      # dry run: writes <out>/prompt.md, sends nothing
 ```
@@ -69,5 +73,7 @@ Relay the `answer parts found` and `citations` lines. Names the model cited that
 Give the user:
 - `<out>/docs/0-overview.md`: start there. Read 0-4 in order (overview, architecture, data model, flows, risks); look
   up in 5-api, 6-integrations and `docs/reference/`.
+- The folder is ignored by git. To commit the docs on purpose: `git add -f <out>/docs` (only the docs), or delete
+  `<out>/.gitignore` (everything). An existing folder is never given a new `.gitignore`, so that choice stays.
 - Diagrams are Mermaid: GitHub and GitLab draw them; VS Code needs a Mermaid preview extension.
 - What the analysis cannot see: Spring XML config, reflection, AOP, runtime wiring. Tables can miss these.
