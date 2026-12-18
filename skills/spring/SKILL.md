@@ -38,6 +38,11 @@ leading `/c/` as `C:/`).
 Relay what extract prints: files, types, entry points, call resolution rate. Warn loudly if it finds no entry points
 or the resolution rate is under 80%: the docs will be thin.
 
+If ask prints an `input` over 100,000 tokens, run it again with `--digest-tokens 40000 --source-tokens 12000`. The
+subagent in step 3 reads `prompt.md` into its own context, and a larger prompt does not fit there whole. Tell the user
+the digest was cut: the docs cover the most connected flows and types, and the tables in step 4 still list
+everything.
+
 ## 3. Write the explanations (one subagent)
 
 Tell the user first: `<out>/prompt.md` holds a digest and source excerpts of their code, and the subagent sends it to
