@@ -19,7 +19,7 @@ import tree_sitter_java
 from tree_sitter import Language, Parser
 
 PARSER = Parser(Language(tree_sitter_java.language()))
-SKIP_DIRS = {'.git', 'target', 'build', 'out', 'node_modules', '.idea', '.gradle', 'bin'}
+SKIP_DIRS = {'.git', 'target', 'build', 'out', 'node_modules', '.idea', '.gradle', 'bin', '.mvn'}  # .mvn: Maven wrapper
 TYPE_DECLS = {'class_declaration': 'class', 'interface_declaration': 'interface', 'enum_declaration': 'enum',
               'record_declaration': 'record', 'annotation_type_declaration': 'annotation'}
 PRIMS = {'void', 'boolean', 'byte', 'short', 'int', 'long', 'char', 'float', 'double', 'var'}

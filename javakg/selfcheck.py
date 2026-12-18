@@ -48,6 +48,7 @@ checks = {
     'copy-setters hidden, constant setters kept': 'setCustomerId' not in md.split('## Flows')[1].split('## Data')[0],
     'shared subtree printed once': md.count('- EXT JavaMailSender.send(msg)') == 1 and '(see above)' in md,
     'budget respected': len(small_md) // 4 <= 1500 * 1.05 and 'WARNING' in run_small.stdout,
+    'build tooling (.mvn wrapper) is not app code': not any('MavenWrapper' in n['id'] for n in g['nodes']),
 }
 for name, ok in checks.items():
     print(('PASS ' if ok else 'FAIL ') + name)
