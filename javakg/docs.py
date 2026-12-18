@@ -123,7 +123,7 @@ def main():
          f"- {meta['files']} Java files, {meta['loc']} lines, {len(G.types)} types (tests excluded).",
          f"- {len(http)} HTTP endpoints in {len(controllers)} controllers, {len(other)} other entry points "
          f"(listeners, jobs, main): see [api](api.md).",
-         f"- {len(entities)} JPA entities: see [data-model](data-model.md).",
+         f"- {len(entities)} entities (JPA and DynamoDB): see [data-model](data-model.md).",
          '- Modules: ' + '; '.join(f"`{m['artifact']}` {m.get('version') or ''} ({m['file']})" for m in b['modules']),
          '- Main dependencies: ' + ', '.join(sorted({d.split(':')[1] if ':' in d else d for d in b['dependencies']})),
          '- Config files: ' + ', '.join(f'`{f}`' for f in g['config_keys']) + ' (keys in [integrations](integrations.md))']
@@ -170,7 +170,7 @@ def main():
     for t in G.types.values():
         if t.get('repo_entity'):
             repos[t['repo_entity']].append(t)
-    dm = ['# Data model', nav, '', f"{len(entities)} JPA entities. Relations are fields whose type names another entity.", '',
+    dm = ['# Data model', nav, '', f"{len(entities)} entities (JPA and DynamoDB). Relations are fields whose type names another entity.", '',
           '| entity | table | repository | meaning |', '|---|---|---|---|']
     for t in entities:
         tbl = f"`{t['table']}`" if t.get('table') else '- (no @Table)'
@@ -184,6 +184,8 @@ def main():
         if ent_notes.get(t['name']):
             dm.append(ent_notes[t['name']])
         dm.append('- fields: ' + ', '.join(f"{n}: {f['type_raw']}" for n, f in fields.items()))
+        if t.get('keys'):
+            dm.append('- DynamoDB keys: ' + ', '.join(f"{k} `{v}`" for k, v in t['keys'].items()))
         if rel:
             dm.append('- relations: ' + ', '.join(rel))
         for n, e in enums:
@@ -198,7 +200,7 @@ def main():
             for tb in q['tables']:
                 sqlt[tb].add(f"{q['op']} in `{G.tname(m['type'])}.{m['name']}`")
     if sqlt:
-        dm += ['', '## Tables used from SQL and JPQL strings', '| table | used by |', '|---|---|']
+        dm += ['', '## Tables used from SQL, JPQL and DynamoDB calls', '| table | used by |', '|---|---|']
         dm += [f"| `{tb}` | {'; '.join(sorted(v))} |" for tb, v in sorted(sqlt.items())]
     written['data-model.md'] = dm
 

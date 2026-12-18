@@ -12,7 +12,7 @@ import json
 import re
 import sys
 import xml.etree.ElementTree as ET
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import tree_sitter_java
@@ -36,7 +36,14 @@ ROLE_ANNOTATIONS = {'RestController': 'controller', 'Controller': 'controller', 
                     'ControllerAdvice': 'controller', 'RestControllerAdvice': 'controller',
                     'Service': 'service', 'Repository': 'repository', 'Mapper': 'repository',
                     'Component': 'component', 'Configuration': 'config', 'FeignClient': 'client',
-                    'Entity': 'entity', 'Embeddable': 'entity', 'Document': 'entity', 'Table': 'entity'}
+                    'Entity': 'entity', 'Embeddable': 'entity', 'Document': 'entity', 'Table': 'entity',
+                    'DynamoDBTable': 'entity', 'DynamoDbBean': 'entity', 'DynamoDbImmutable': 'entity'}
+# DynamoDB key annotations (SDK v1 mapper and v2 enhanced client), on fields or getters
+DYNAMO_KEYS = {'DynamoDBHashKey': 'partition', 'DynamoDbPartitionKey': 'partition',
+               'DynamoDBRangeKey': 'sort', 'DynamoDbSortKey': 'sort'}
+DYNAMO_HANDLES = ('DynamoDbTable', 'DynamoDbAsyncTable', 'DynamoDBMapper', 'DynamoDbClient', 'DynamoDbAsyncClient', 'AmazonDynamoDB')
+DYNAMO_WRITE = re.compile(r'^(put|save|update|delete|batchWrite|transactWrite|batchSave|batchDelete)', re.I)
+LAMBDA_SUPERS = {'RequestHandler', 'RequestStreamHandler'}
 HTTP_VERBS = {'GetMapping': 'GET', 'PostMapping': 'POST', 'PutMapping': 'PUT', 'DeleteMapping': 'DELETE',
               'PatchMapping': 'PATCH', 'RequestMapping': 'ANY',
               'GET': 'GET', 'POST': 'POST', 'PUT': 'PUT', 'DELETE': 'DELETE', 'PATCH': 'PATCH'}
@@ -63,6 +70,7 @@ methods = {}    # method id -> method dict
 edges = []
 stats = Counter()
 unresolved_samples = Counter()
+dynamo_tables = {}  # entity fqn -> table name, from client.table("name", TableSchema.fromBean(X.class))
 
 
 def looks_like_sql(s, piece=False):
@@ -307,6 +315,11 @@ def link_types():
         if role is None and any(e.endswith('Repository') for e in ext):
             role = 'repository'
         t['role'] = role
+        keys = {DYNAMO_KEYS[a['name']]: n for n, f in t['fields'].items() for a in f['annotations'] if a['name'] in DYNAMO_KEYS}
+        keys |= {DYNAMO_KEYS[a['name']]: re.sub(r'^(get|is)([A-Z])', lambda x: x.group(2).lower(), m['name'])
+                 for m, _ in t['_methods'] for a in m.get('annotations', []) if a['name'] in DYNAMO_KEYS}
+        if keys:
+            t['keys'] = keys
         # repository -> entity it manages, from JpaRepository<Order, Long> style generics
         for s in t['external_supers']:
             g = re.search(r'<\s*([\w.]+)', s)
@@ -314,8 +327,11 @@ def link_types():
                 e = resolve(g.group(1), t['_ctx'], fqn)
                 if is_project(e):
                     t['repo_entity'] = e
+        dt = ann(t, 'DynamoDBTable')
         tb = ann(t, 'Table')
-        if tb:
+        if dt:
+            t['table'] = (strings(dt['args'].get('tableName', '')) or [t['name']])[0]
+        elif tb:
             t['table'] = (strings(tb['args'].get('name', '')) or strings(tb['args'].get('value', '')) or [t['name']])[0]
         elif ann(t, 'Entity'):
             t['table'] = t['name']
@@ -397,6 +413,10 @@ def classify_entry(t, m):
     for n, a in names.items():
         if n in TRIGGERS:
             return {'kind': TRIGGERS[n], 'detail': ', '.join(f'{k}={v}' for k, v in a['args'].items())[:160]}
+    for s in t['external_supers']:
+        if base_type(s).split('.')[-1] in LAMBDA_SUPERS and m['name'] == 'handleRequest':
+            ev = re.search(r'<\s*([\w.]+)', s)
+            return {'kind': 'lambda', 'detail': ev.group(1) if ev else base_type(s)}  # event type, e.g. SQSEvent
     if m['name'] == 'main' and m.get('static') and len(m['params']) == 1:
         return {'kind': 'main'}
     for s in t['external_supers']:
@@ -514,6 +534,23 @@ class Body:
         self.memo[key] = res
         return res
 
+    def dynamo_call(self, n, r):
+        """Record a DynamoDB read/write: entity from DynamoDbTable<X> fields, X.class or a mapped object argument."""
+        obj = n.child_by_field_name('object')
+        args = n.child_by_field_name('arguments')
+        ent = None
+        f = self.t['fields'].get(txt(obj).replace('this.', '')) if obj is not None else None
+        g = re.search(r'<\s*([\w.]+)', f['type_raw']) if f else None
+        if g:
+            ent = resolve(g.group(1), self.ctx, self.scope)
+        for a in (args.named_children if args else []):
+            if ent and is_project(ent):
+                break
+            lit = re.match(r'^([\w.]+)\.class$', txt(a))
+            ent = resolve(lit.group(1), self.ctx, self.scope) if lit else self.expr_type(a)
+        op = 'WRITE' if DYNAMO_WRITE.match(r['name']) else 'READ'
+        self.m.setdefault('_dynamo', []).append((op, ent if ent and is_project(ent) else None, None))
+
     def run(self, node):
         body = node.child_by_field_name('body') if node is not None else None
         sql = []
@@ -548,10 +585,21 @@ class Body:
                 if r['kind'] == 'project':
                     edges.append({'src': self.m['id'], 'dst': r['target'], 'kind': 'calls', 'line': line, 'detail': detail})
                 elif r['kind'] in ('inherited', 'external'):
+                    if r['kind'] == 'external' and r['recv'].split('.')[-1] in DYNAMO_HANDLES:
+                        self.dynamo_call(n, r)
                     dst = f"{r['recv']}#{r['name']}" if r['kind'] == 'inherited' else f"ext:{r['recv']}#{r['name']}"
                     if dst not in methods:
                         methods[dst] = {'id': dst, 'kind': r['kind'], 'name': r['name'], 'type': r['recv']}
                     edges.append({'src': self.m['id'], 'dst': dst, 'kind': 'calls', 'line': line, 'detail': detail})
+                nm = txt(n.child_by_field_name('name'))
+                if nm in ('table', 'tableName') and args is not None and args.named_children \
+                        and args.named_children[0].type == 'string_literal':
+                    tname = txt(args.named_children[0]).strip('"')
+                    bean = re.search(r'TableSchema\.from\w*\(\s*([\w.]+)\.class', txt(args))
+                    if bean:
+                        dynamo_tables[resolve(bean.group(1), self.ctx, self.scope)] = tname
+                    elif nm == 'tableName':
+                        self.m.setdefault('_dynamo', []).append(('?', None, tname))
             elif k == 'object_creation_expression':
                 r = resolve(txt(n.child_by_field_name('type')), self.ctx, self.scope)
                 if is_project(r):
@@ -650,6 +698,15 @@ def main():
                 m['entry'] = e
             Body(t, m).run(node)
 
+    for ent, tname in dynamo_tables.items():
+        if ent in types and not types[ent].get('table'):
+            types[ent]['table'] = tname
+    for m in methods.values():  # DynamoDB calls become data access entries like SQL
+        by_op = defaultdict(set)
+        for op, ent, tname in m.get('_dynamo', []):
+            by_op[op].add(tname or (types[ent].get('table') or types[ent]['name'] if ent else '?'))
+        if by_op:
+            m['sql'] = m.get('sql', []) + [{'op': f'DYNAMODB {op}', 'tables': sorted(tb)} for op, tb in sorted(by_op.items())]
     resolved = stats['calls_project'] + stats['calls_inherited'] + stats['calls_external'] + stats['calls_ignored']
     rate = resolved / stats['calls_total'] if stats['calls_total'] else 1.0
     seen, uniq = set(), []

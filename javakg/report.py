@@ -202,7 +202,11 @@ def main():
         for q in m.get('sql', []):
             for tb in q['tables']:
                 sqlt[tb].add(f"{q['op']} by {G.tname(m['type'])}.{m['name']}")
-    d += [f"- raw SQL table `{tb}`: {'; '.join(sorted(v))}" for tb, v in sorted(sqlt.items())]
+    d += [f"- {'DynamoDB' if all(x.startswith('DYNAMODB') for x in v) else 'raw SQL'} table `{tb}`: {'; '.join(sorted(v))}"
+          for tb, v in sorted(sqlt.items())]
+    for t in sorted(G.types.values(), key=lambda t: t['id']):
+        if t.get('keys'):
+            d.append(f"- {G.tname(t['id'])} DynamoDB keys: " + ', '.join(f'{k} `{v}`' for k, v in t['keys'].items()))
     ext = defaultdict(lambda: defaultdict(set))
     for m in G.methods.values():
         if m['kind'] == 'external':

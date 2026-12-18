@@ -76,7 +76,15 @@ checks = {
         and '| POST | `/api/orders` | `create` (line 15) | orders, stock | JdbcTemplate, RestTemplate |' in docs['4-api.md'],
     'docs: enum values and listener in reference': 'status values: CREATED, PAID, SHIPPED, EXPIRED, CANCELLED' in docs['5-data-model.md']
         and 'warehouse.restock' in docs['6-integrations.md'] and 'LegacyDiscountCalculator' in docs['3-risks.md'],
-    'ask: task lists controllers and entities': 'Controllers: OrderController, PaymentWebhookController' in prompt and 'Entities: Order, OrderItem' in prompt,
+    'lambda handler is an entry point with its event type': entries.get('PointsAwardHandler#handleRequest(SQSEvent,Context)') == {'kind': 'lambda', 'detail': 'SQSEvent'},
+    'DynamoDB entities: tables and keys (SDK v1 and v2)': {n['name']: (n.get('table'), n.get('keys')) for n in g['nodes'] if n.get('keys')} == {
+        'LoyaltyAccount': ('loyalty_accounts', {'partition': 'customerId', 'sort': 'program'}),
+        'LoyaltyAudit': ('loyalty_audit', {'partition': 'customerId', 'sort': 'timestamp'})},
+    'DynamoDB reads and writes per method': next(n for n in g['nodes'] if n['id'].endswith('LoyaltyStore#addPoints(LoyaltyAccount,long)')).get('sql')
+        == [{'op': 'DYNAMODB WRITE', 'tables': ['loyalty_accounts', 'loyalty_audit']}],
+    'docs: lambda reaches DynamoDB tables; keys in data model': '| lambda | SQSEvent | `PointsAwardHandler.handleRequest`' in docs['4-api.md']
+        and 'loyalty_accounts, loyalty_audit' in docs['4-api.md'] and 'DynamoDB keys: partition `customerId`, sort `program`' in docs['5-data-model.md'],
+    'ask: task lists controllers and entities': 'Controllers: OrderController, PaymentWebhookController' in prompt and 'Entities: LoyaltyAccount, LoyaltyAudit, Order, OrderItem' in prompt,
 }
 for name, ok in checks.items():
     print(('PASS ' if ok else 'FAIL ') + name)
