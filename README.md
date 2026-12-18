@@ -42,16 +42,35 @@ Stages 1 and 2 run locally and cost no tokens.
 
 1. Overview: modules, dependencies, config keys.
 2. Entry point table.
-3. **Flows**: a call tree from each entry point. Getters are hidden. Setters keep their arguments,
-   so state changes such as `Order.setStatus(OrderStatus.PAID)` show. Each line carries its DB table,
-   SQL, external call with its first argument (topic, SQL, URL), and `@Transactional`. An interface
-   with one implementation is shown through that implementation. An interface with several lists
-   them all.
+3. **Flows**: a call tree from each entry point. Getters and logging are hidden. Setters show only
+   when they set a constant, so state changes such as `Order.setStatus(OrderStatus.PAID)` show and
+   mapper copies such as `setX(src.getX())` do not. Each line carries its DB table, SQL (including
+   `@Query`), external call with its first argument (topic, SQL, URL), and `@Transactional`. An
+   interface with one implementation is shown through that implementation. One with 2 or 3 lists
+   them all, and a generic base interface with more lists their names only. Each subtree is printed
+   once in the whole digest; later uses say `(see above)`.
 4. Data and integrations: entities and tables, raw SQL tables, external systems.
 5. Type catalog: signatures, first line of javadoc, enum values, `@Profile`/`@Conditional*`. Types
    are ranked by connectivity, and the least connected are cut first when `--budget` runs out.
 6. Health: possibly unused types and methods, hotspots, analysis gaps. The gaps tell the LLM where
    the graph is blind.
+
+**Budget:** flows get 80% of `--budget`, less the small sections. If they don't fit, the depth goes
+down, then the last flows are dropped; dropped flows stay in the entry-point table. When that happens,
+the report prints the `--budget` that gives full flows.
+
+## Tested on
+
+Source only, never built. The rate counts production code; test code is reported apart.
+
+| Repo | Files | Calls classified | Entry points | Full-depth flows need |
+|---|---|---|---|---|
+| mock-project | 24 | 94% | 8 | fits in 30k |
+| spring-petclinic | 50 | 97% | 18 | fits in 30k (3.7k tokens) |
+| shopizer | 1,210 | 99% | 316 | `--budget 73720` (full digest about 200k) |
+
+"Classified" includes calls the tool marks as library noise. Links between project classes were not
+hand-checked against the source.
 
 ## Run
 
@@ -59,20 +78,22 @@ Stages 1 and 2 run locally and cost no tokens.
 python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Windows path; bin/ on Linux/mac
 .venv/Scripts/python javakg/extract.py <path-to-java-repo> -o out/graph.json
 .venv/Scripts/python javakg/report.py out/graph.json --budget 30000 --depth 8
-.venv/Scripts/python javakg/selfcheck.py        # 20 checks against mock-project/
+.venv/Scripts/python javakg/selfcheck.py        # 26 checks against mock-project/
 ```
 
 `mock-project/` is a stand-in Spring Boot order service. It has REST, a webhook, Kafka in and out,
 a scheduler, JPA plus raw JDBC, a REST client, mail, an interface with 1 and with 2 implementations,
-a legacy servlet, a static import and dead code.
+a legacy servlet, a static import, a logger, a JPQL `@Query`, a `catch` and dead code.
 
 ## Known limits (static analysis)
 
 - No Spring wiring: the graph cannot see which `@Profile` bean is live, `@Bean` factory methods, or
   XML config. Calls through reflection or AOP are not visible.
 - The types of lambda parameters are not inferred (`items.forEach(i -> i.getSku())`). Calls on the
-  results of library calls (`findById(id).orElseThrow()...`) are not followed. Both show up in
-  "Analysis gaps".
+  results of inherited framework calls (`findById(id).orElseThrow()...`) are not followed. Both show
+  up in "Analysis gaps".
+- Calls on the results of library calls (`StringBuilder` chains, streams) and unqualified calls in a
+  file with a library `import static ...*` are treated as library noise without checking.
 - SQL tables come from regexes on string literals. MyBatis XML mappers and JPQL `@NamedQuery` in XML
   are not read yet.
 - Token counts are estimated as chars/4.
