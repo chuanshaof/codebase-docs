@@ -96,7 +96,6 @@ def main():
     a = ap.parse_args()
     g = json.loads(Path(a.graph).read_text('utf-8'))
     G = Graph(g, include_tests=False)
-    G.ent_table = {t['name']: t['table'] for t in G.types.values() if t.get('table')}
     out = Path(a.out or Path(a.graph).with_name('docs'))
     out.mkdir(parents=True, exist_ok=True)
 

@@ -40,6 +40,7 @@ class Graph:
         for t in self.types.values():
             names[t['name']].add(t['id'])
         self.ambiguous = {n for n, ids in names.items() if len(ids) > 1}
+        self.ent_table = {t['name']: t['table'] for t in self.types.values() if t.get('table')}  # JPQL entity name -> table
 
     def tname(self, fqn):
         t = self.nodes.get(fqn)

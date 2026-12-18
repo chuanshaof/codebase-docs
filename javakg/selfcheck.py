@@ -53,6 +53,16 @@ with tempfile.TemporaryDirectory() as d:
     subprocess.run([sys.executable, HERE / 'docs.py', multi_graph], check=True, capture_output=True)
     mg = json.loads(multi_graph.read_text('utf-8'))
     mdocs = {p.name: p.read_text('utf-8') for p in (multi_graph.parent / 'docs').glob('*.md')}
+    # desk check: questions from the graph, a docs-only answer, graded against the graph
+    run_desk = subprocess.run([sys.executable, HERE / 'deskcheck.py', multi_graph], capture_output=True, text=True)
+    desk_prompt = (multi_graph.parent / 'deskcheck-prompt.md').read_text('utf-8') if run_desk.returncode == 0 else ''
+    (multi_graph.parent / 'answer-desk.md').write_text(
+        '## Q1\n`PaymentWebhookController` calls `PaymentService`, which saves to `OrderRepository` (table `orders`).\n'
+        'GAP: the docs do not say what happens after the payment event is published\n'
+        '## Q4\n`OrderExpiryJob.run` calls `OrderService.expireStale`, `OrderRepository`, `orders`.\n', 'utf-8')
+    run_grade = subprocess.run([sys.executable, HERE / 'deskcheck.py', multi_graph, '--grade', multi_graph.parent / 'answer-desk.md'],
+                               capture_output=True, text=True)
+    desk = (multi_graph.parent / 'deskcheck.md').read_text('utf-8') if run_grade.returncode == 0 else ''
     citations = (Path(d) / 'citations.md').read_text('utf-8') if (Path(d) / 'citations.md').exists() else ''
 
 entries = {n['id'].split('.')[-1]: n['entry'] for n in g['nodes'] if n.get('entry')}
@@ -134,6 +144,10 @@ checks = {
         ('has_field', 'ReceiptController', 'ReceiptService')}
         and next(n for n in mg['nodes'] if n['id'].endswith('ReceiptController#show(String,Long)')).get('entry') == {'kind': 'http', 'verb': 'GET', 'path': '/api/receipts/{orderId}'},
     'kotlin docs: Kotlin endpoint reaches the table written by Java code': '| GET | `/api/receipts/{orderId}` | `show` (line 14) | notifications | JdbcTemplate |' in mdocs.get('4-api.md', ''),
+    'deskcheck: questions follow a write endpoint across repos': '`POST /webhooks/payment`' in desk_prompt and '<doc name="4-api.md">' in desk_prompt,
+    'deskcheck: grading counts named classes, tables, gaps, and lists what was missed':
+        '| 3/8 | 1/2 | 1 | `EmailNotificationService`' in desk and '`SmsGateway`' in desk and '| 3/4 | 1/1 | 0 |' in desk
+        and '- Q1: the docs do not say what happens after the payment event is published' in desk,
     'ask: task lists controllers and entities': 'Controllers: OrderController, PaymentWebhookController, SupportController' in prompt and 'Entities: LoyaltyAccount, LoyaltyAudit, Order, OrderItem' in prompt,
 }
 for name, ok in checks.items():
