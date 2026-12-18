@@ -130,8 +130,11 @@ def dispatch(G, dst, recv, exact):
             todo += G.impls.get(x, [])
     concretes = [t for t in [recv] + sorted(subtypes(G, recv))
                  if G.nodes[t].get('type_kind') in ('class', 'enum', 'record') and not G.nodes[t].get('abstract')]
-    if not concretes or len(concretes) > DISPATCH_CAP:
+    if len(concretes) > DISPATCH_CAP:
         return [(dst, recv)]
+    if not concretes:  # e.g. a Spring Data repository: its custom fragment Impl implements a parent interface only
+        found = [(x, t) for t, x in cands.items() if x != dst]
+        return found if 0 < len(found) <= DISPATCH_CAP else [(dst, recv)]
     out = []
     for c in concretes:
         hit = next((cands[t] for t in lineage(G, c) if t in cands), None)
@@ -163,9 +166,45 @@ def step(G, mid, concrete):
     return out
 
 
-def generic_repo_table(G, mid, concrete, ext_type):
+CASCADE_SAVE = re.compile(r'CascadeType\.(ALL|PERSIST|MERGE)')
+CASCADE_DELETE = re.compile(r'CascadeType\.(ALL|REMOVE)|orphanRemoval\s*=\s*true')
+
+
+def table_of(G, ent):
+    return G.nodes[ent].get('table') or G.tname(ent)
+
+
+def cascaded(G, ent, deleting):
+    """Entities JPA also writes when `ent` is saved (or deleted): relations marked cascade, followed transitively."""
+    if not hasattr(G, 'ent_by_name'):
+        G.ent_by_name = {n['name']: i for i, n in G.nodes.items() if n.get('role') == 'entity'}
+    rule = CASCADE_DELETE if deleting else CASCADE_SAVE
+    out, todo = set(), [ent]
+    while todo:
+        for f in G.nodes[todo.pop()].get('fields', {}).values():
+            args = ' '.join(f"{k}={v}" for a in f.get('annotations', []) if a['name'] in ('OneToMany', 'OneToOne', 'ManyToOne', 'ManyToMany')
+                            for k, v in a['args'].items())
+            if args and rule.search(args):
+                inner = re.findall(r'\w+', re.sub(r'^[\w.]*<|>$', '', f.get('type_raw', '')))
+                child = next((G.ent_by_name[w] for w in reversed(inner) if w in G.ent_by_name), None)
+                if child and child != ent and child not in out:
+                    out.add(child)
+                    todo.append(child)
+    return out
+
+
+def entity_write(G, ent, method_name, written, read):
+    """Record a repository-style call on entity `ent`: a write also covers its cascaded relations."""
+    if WRITE_CALL.match(method_name):
+        written.add(table_of(G, ent))
+        written.update(table_of(G, c) for c in cascaded(G, ent, re.match(r'(delete|remove)', method_name, re.I) is not None))
+    else:
+        read.add(table_of(G, ent))
+
+
+def generic_repo_entity(G, mid, concrete, ext_type):
     """A call on a Spring Data repository field typed with a type parameter (JpaRepository<E, K> in a generic base
-    service): the table of the entity that parameter is bound to for this concrete receiver."""
+    service): the entity that parameter is bound to for this concrete receiver."""
     if ext_type.rsplit('.', 1)[-1] not in REPO_BASES or not concrete:
         return None
     t = G.methods[mid]['type']
@@ -174,7 +213,7 @@ def generic_repo_table(G, mid, concrete, ext_type):
         if mt and mt.group(1) == ext_type.rsplit('.', 1)[-1] and mt.group(2) in G.nodes[t].get('type_params', []):
             ent = bind(G, concrete, t).get(mt.group(2))
             if ent in G.nodes:
-                return G.nodes[ent].get('table') or G.tname(ent)
+                return ent
     return None
 
 
@@ -231,20 +270,15 @@ def reach(G, start, depth=6):
         for q in m.get('sql', []):
             tabs = {G.ent_table.get(tb, tb) for tb in q['tables']}  # JPQL names the entity, SQL the table
             (written if WRITE_OP.search(q['op']) else read).update(tabs)
-        if m['kind'] == 'inherited':
-            ent = G.types.get(m['type'], {}).get('repo_entity')
-            if ent:
-                (written if WRITE_CALL.match(m['name']) else read).add(G.nodes[ent].get('table') or G.tname(ent))
-        elif m['kind'] == 'method':
-            ent = G.types.get(m['type'], {}).get('repo_entity')
-            if ent and not m.get('sql'):  # derived query method on a repository (findByName...)
-                (written if WRITE_CALL.match(m['name']) else read).add(G.nodes[ent].get('table') or G.tname(ent))
+        ent = G.types.get(m['type'], {}).get('repo_entity')
+        if ent and (m['kind'] == 'inherited' or (m['kind'] == 'method' and not m.get('sql'))):  # save(), findByName()...
+            entity_write(G, ent, m['name'], written, read)
         for e, nxt, nc in steps:
             n = G.methods.get(nxt)
             if n and n['kind'] == 'external':
-                tb = generic_repo_table(G, mid, c, n['type'])
-                if tb:
-                    (written if WRITE_CALL.match(n['name']) else read).add(tb)
+                ent = generic_repo_entity(G, mid, c, n['type'])
+                if ent:
+                    entity_write(G, ent, n['name'], written, read)
                 else:
                     ext.add(n['type'].rsplit('.', 1)[-1])
     return sorted(written), sorted(read - written), sorted(ext)

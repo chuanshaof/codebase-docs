@@ -65,6 +65,22 @@ with tempfile.TemporaryDirectory() as d:
     desk = (multi_graph.parent / 'deskcheck.md').read_text('utf-8') if run_grade.returncode == 0 else ''
     citations = (Path(d) / 'citations.md').read_text('utf-8') if (Path(d) / 'citations.md').exists() else ''
 
+def cascade_case():
+    """cascaded() on a hand-built entity graph: P has relations with each cascade kind, A cascades on to B."""
+    sys.path.insert(0, str(HERE))
+    import docs
+    if not hasattr(docs, 'cascaded'):
+        return None
+    rel = lambda t, kind, casc=None: {'type_raw': t, 'annotations': [{'name': kind, 'args': {'cascade': casc} if casc else {}}]}
+    fields = {'P': {'a': rel('Set<A>', 'OneToMany', 'CascadeType.ALL'), 'r': rel('List<R>', 'OneToMany', 'CascadeType.REMOVE'),
+                    'm': rel('Set<M>', 'ManyToMany', '{CascadeType.PERSIST}'), 'n': rel('N', 'ManyToOne'),
+                    'f': rel('F', 'ManyToOne', '{CascadeType.REFRESH}')},
+              'A': {'b': rel('Set<B>', 'OneToMany', 'CascadeType.ALL')}}
+    G = type('G', (), {})()
+    G.nodes = {x: {'name': x, 'role': 'entity', 'fields': fields.get(x, {})} for x in 'PARMNFB'}
+    return docs.cascaded(G, 'P', False), docs.cascaded(G, 'P', True)
+
+
 entries = {n['id'].split('.')[-1]: n['entry'] for n in g['nodes'] if n.get('entry')}
 checks = {
     'POST endpoint with class prefix': entries.get('OrderController#create(CreateOrderRequest)') == {'kind': 'http', 'verb': 'POST', 'path': '/api/orders'},
@@ -108,7 +124,7 @@ checks = {
     'docs: controller and entity notes placed': '| [OrderController](#ordercontroller) | `/api/orders` | 4 | CTRL-NOTE |' in docs['4-api.md']
         and 'ENT-NOTE' in docs['5-data-model.md'],
     'docs: endpoint reaches tables through interface and inherited repo calls': '| GET | `/api/orders/{id}` | `get` (line 20) |  | orders |' in docs['4-api.md']
-        and '| POST | `/api/orders` | `create` (line 15) | orders, stock |  | JdbcTemplate, RestTemplate |' in docs['4-api.md'],
+        and '| POST | `/api/orders` | `create` (line 15) | order_items, orders, stock |  | JdbcTemplate, RestTemplate |' in docs['4-api.md'],
     'docs: enum values and listener in reference': 'status values: CREATED, PAID, SHIPPED, EXPIRED, CANCELLED' in docs['5-data-model.md']
         and 'warehouse.restock' in docs['6-integrations.md'] and 'LegacyDiscountCalculator' in docs['3-risks.md'],
     'lambda handler is an entry point with its event type': entries.get('PointsAwardHandler#handleRequest(SQSEvent,Context)') == {'kind': 'lambda', 'detail': 'SQSEvent'},
@@ -146,7 +162,7 @@ checks = {
     'kotlin docs: Kotlin endpoint reaches the table written by Java code': '| GET | `/api/receipts/{orderId}` | `show` (line 14) | notifications |  | JdbcTemplate |' in mdocs.get('4-api.md', ''),
     'deskcheck: questions follow a write endpoint across repos': '`POST /webhooks/payment`' in desk_prompt and '<doc name="4-api.md">' in desk_prompt,
     'deskcheck: grading counts named classes, tables, gaps, and lists what was missed':
-        '| 3/8 | 1/2 | 1 | `EmailNotificationService`' in desk and '`SmsGateway`' in desk and '| 3/4 | 1/1 | 0 |' in desk
+        '| 3/8 | 1/3 | 1 | `EmailNotificationService`' in desk and '`SmsGateway`' in desk and '| 3/4 | 1/2 | 0 |' in desk
         and '- Q1: the docs do not say what happens after the payment event is published' in desk,
     'docs: @ModelAttribute method counts for every handler; path column lists classes nearest first':
         '| `resendReceipt` (line 26) | notifications | orders | JdbcTemplate | NotifierClient, OrderRepository, ResendController, NotificationLog |' in mdocs.get('4-api.md', ''),
@@ -154,6 +170,10 @@ checks = {
         '| `orders` | SELECT in `OrderRepository.findWithItems` |' in mdocs.get('5-data-model.md', '') and '| `Order` |' not in mdocs.get('5-data-model.md', ''),
     'docs: generic base service binds its entity (E=OrderItem -> order_items written); other overrides of the base method not followed':
         'ItemImportJob.java) | order_items |  |  | OrderItemService, EntityServiceBase |' in mdocs.get('4-api.md', ''),
+    'docs: call on a Spring Data repository reaches its custom fragment Impl (no concrete subtype of the repository)':
+        'ArchiveReportJob.java) |  | item_archive | JdbcTemplate | OrderItemRepository, OrderItemRepositoryImpl |' in mdocs.get('4-api.md', ''),
+    'docs: JPA cascade: save follows ALL/PERSIST/MERGE transitively, delete follows ALL/REMOVE; no cascade, REFRESH or REMOVE-on-save do not count':
+        cascade_case() == ({'A', 'B', 'M'}, {'A', 'B', 'R'}),
     'ask: task lists controllers and entities': 'Controllers: OrderController, PaymentWebhookController, SupportController' in prompt and 'Entities: LoyaltyAccount, LoyaltyAudit, Order, OrderItem' in prompt,
 }
 for name, ok in checks.items():
