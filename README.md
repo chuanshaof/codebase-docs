@@ -79,17 +79,18 @@ the report prints the `--budget` that gives full flows.
 
 ### Stage 4: `javakg/docs.py`: docs for people
 
-Writes `docs/` with 7 linked files, read in the order a developer explores a new project:
+Writes `docs/` with 7 linked files. The number is the reading order: read 0-3 top to bottom,
+then use 4-6 to look things up.
 
 | File | Content | Source |
 |---|---|---|
-| `README.md` | what it is, stack, how it is built, where to start | answer + build facts |
-| `architecture.md` | modules, layers, security, transactions, errors | answer |
-| `api.md` | every controller and endpoint, with the tables and outside systems each one reaches | graph (+ one line per controller) |
-| `flows.md` | the main flows step by step | answer |
-| `data-model.md` | entities, tables, fields, relations, enum values, repository queries | graph (+ one line per entity) |
-| `integrations.md` | outside calls, listeners and jobs, config keys | graph |
-| `risks.md` | ranked risks, questions for the previous team, possibly unused code | answer + graph |
+| `0-overview.md` | what it is, stack, how it is built, where to start | answer + build facts |
+| `1-architecture.md` | modules, layers, security, transactions, errors | answer |
+| `2-flows.md` | the main flows step by step | answer |
+| `3-risks.md` | ranked risks, questions for the previous team, possibly unused code | answer + graph |
+| `4-api.md` | every controller and endpoint, with the tables and outside systems each one reaches | graph (+ one line per controller) |
+| `5-data-model.md` | entities, tables, fields, relations, enum values, repository queries | graph (+ one line per entity) |
+| `6-integrations.md` | outside calls, listeners and jobs, config keys | graph |
 
 Without `--answer` it still writes every file: the tables are complete, the explanations are left out.
 

@@ -19,7 +19,10 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # works under python -I too
 from report import Graph, dead_code  # noqa: E402
 
-FILES = ['README.md', 'architecture.md', 'api.md', 'flows.md', 'data-model.md', 'integrations.md', 'risks.md']
+# file names carry the reading order: 0-3 read top to bottom, 4-6 are tables to look things up in
+FILES = {'README.md': '0-overview.md', 'architecture.md': '1-architecture.md', 'flows.md': '2-flows.md',
+         'risks.md': '3-risks.md', 'api.md': '4-api.md', 'data-model.md': '5-data-model.md', 'integrations.md': '6-integrations.md'}
+READ, LOOKUP = list(FILES)[:4], list(FILES)[4:]
 LLM_PARTS = ['README.md', 'architecture.md', 'flows.md', 'risks.md', 'controllers', 'entities']
 NO_ANSWER = '_(No LLM answer yet: run `ask.py --send`, then `docs.py --answer`. The tables below are complete without it.)_'
 
@@ -106,7 +109,8 @@ def main():
         print('[docs] no --answer: writing the graph-based parts only.')
     ctrl_notes, ent_notes = one_liners(ans.get('controllers')), one_liners(ans.get('entities'))
     meta, b = g['meta'], g['build']
-    nav = ' | '.join(f'[{f[:-3]}]({f})' for f in FILES)
+    link = lambda k: f'[{FILES[k][:-3]}]({FILES[k]})'
+    nav = 'Read in order: ' + ' > '.join(link(k) for k in READ) + ' | Look up: ' + ' · '.join(link(k) for k in LOOKUP)
     entries = [m for m in G.methods.values() if m.get('entry')]
     http = [m for m in entries if m['entry']['kind'] == 'http']
     other = [m for m in entries if m['entry']['kind'] != 'http']
@@ -235,9 +239,14 @@ def main():
            f"- Most common unresolved calls: {', '.join(f'`{k}` x{v}' for k, v in meta['unresolved_top'][:8])}"]
     written['risks.md'] = rk
 
-    for f in FILES:
-        (out / f).write_text('\n'.join(written[f]) + '\n', 'utf-8')
-    words = {f: len(' '.join(written[f]).split()) for f in FILES}
+    for old in list(FILES) + list(FILES.values()):  # files from an earlier layout or run
+        (out / old).unlink(missing_ok=True)
+    for k, f in FILES.items():
+        text = '\n'.join(written[k])
+        for k2, f2 in FILES.items():
+            text = text.replace(f']({k2})', f']({f2})')  # links written with the short names
+        (out / f).write_text(text + '\n', 'utf-8')
+    words = {f: len(' '.join(written[k]).split()) for k, f in FILES.items()}
     print(f"[docs] wrote {out}: " + ', '.join(f'{f} {n}w' for f, n in words.items()))
     if not entries:
         print('[docs] WARNING: no entry points found; api.md is empty. Is this the right repo?')

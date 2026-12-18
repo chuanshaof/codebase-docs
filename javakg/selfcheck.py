@@ -68,14 +68,14 @@ checks = {
         and any(e['dst'].endswith('Money#round(double)') and 'rounding' in e['src'] for e in g['edges']),
     'log messages are not SQL': not any(n.get('sql') for n in g['nodes'] if n['id'].endswith('RestockListener#onRestock(String)'))
         and 'raw SQL table `stock`' in md,
-    'docs: 7 files, answer parts merged': len(docs) == 7 and 'README-TEXT' in docs['README.md'] and 'ARCH-TEXT' in docs['architecture.md']
-        and 'FLOW-TEXT' in docs['flows.md'] and 'RISK-TEXT' in docs['risks.md'] and 'answer parts found: 6/6' in run_docs.stdout,
-    'docs: controller and entity notes placed': '| [OrderController](#ordercontroller) | `/api/orders` | 4 | CTRL-NOTE |' in docs['api.md']
-        and 'ENT-NOTE' in docs['data-model.md'],
-    'docs: endpoint reaches tables through interface and inherited repo calls': '| GET | `/api/orders/{id}` | `get` (line 20) | orders |' in docs['api.md']
-        and '| POST | `/api/orders` | `create` (line 15) | orders, stock | JdbcTemplate, RestTemplate |' in docs['api.md'],
-    'docs: enum values and listener in reference': 'status values: CREATED, PAID, SHIPPED, EXPIRED, CANCELLED' in docs['data-model.md']
-        and 'warehouse.restock' in docs['integrations.md'] and 'LegacyDiscountCalculator' in docs['risks.md'],
+    'docs: 7 files, answer parts merged': len(docs) == 7 and 'README-TEXT' in docs['0-overview.md'] and 'ARCH-TEXT' in docs['1-architecture.md']
+        and 'FLOW-TEXT' in docs['2-flows.md'] and 'RISK-TEXT' in docs['3-risks.md'] and 'answer parts found: 6/6' in run_docs.stdout,
+    'docs: controller and entity notes placed': '| [OrderController](#ordercontroller) | `/api/orders` | 4 | CTRL-NOTE |' in docs['4-api.md']
+        and 'ENT-NOTE' in docs['5-data-model.md'],
+    'docs: endpoint reaches tables through interface and inherited repo calls': '| GET | `/api/orders/{id}` | `get` (line 20) | orders |' in docs['4-api.md']
+        and '| POST | `/api/orders` | `create` (line 15) | orders, stock | JdbcTemplate, RestTemplate |' in docs['4-api.md'],
+    'docs: enum values and listener in reference': 'status values: CREATED, PAID, SHIPPED, EXPIRED, CANCELLED' in docs['5-data-model.md']
+        and 'warehouse.restock' in docs['6-integrations.md'] and 'LegacyDiscountCalculator' in docs['3-risks.md'],
     'ask: task lists controllers and entities': 'Controllers: OrderController, PaymentWebhookController' in prompt and 'Entities: Order, OrderItem' in prompt,
 }
 for name, ok in checks.items():
