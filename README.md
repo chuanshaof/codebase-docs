@@ -91,17 +91,18 @@ the report prints the `--budget` that gives full flows.
 
 ### Stage 4: `javakg/docs.py`: docs for people
 
-Writes `docs/` with 7 linked files. The number is the reading order: read 0-3 top to bottom,
+Writes `docs/` with 7 linked files plus `docs/reference/`. Diagrams are Mermaid: GitHub and GitLab draw them; in VS Code install a Mermaid preview extension. The number is the reading order: read 0-3 top to bottom,
 then use 4-6 to look things up.
 
 | File | Content | Source |
 |---|---|---|
 | `0-overview.md` | what it is, stack, how it is built, where to start | answer + build facts |
-| `1-architecture.md` | modules, layers, security, transactions, errors | answer |
-| `2-flows.md` | the main flows step by step | answer |
+| `1-architecture.md` | modules, layers, security, transactions, errors; diagram of modules and layers | answer + graph |
+| `2-flows.md` | the main flows step by step, each with a call diagram and the tables it writes | answer + graph |
 | `3-risks.md` | ranked risks, questions for the previous team, possibly unused code | answer + graph |
-| `4-api.md` | every controller and endpoint: tables it writes, tables it only reads, outside systems, and the classes it goes through | graph (+ one line per controller) |
-| `5-data-model.md` | entities, tables, fields, relations, enum values, repository queries | graph (+ one line per entity) |
+| `4-api.md` | endpoints grouped by business area, one row each: endpoint, tables it changes, handler | graph (+ one line per controller) |
+| `5-data-model.md` | ER diagram of the core entities, list of tables | graph (+ one line per entity) |
+| `reference/api.md`, `reference/data-model.md` | the dictionary: per endpoint tables written and read, outside systems, classes it goes through; per entity fields, relations, enum values, queries | graph |
 | `6-integrations.md` | outside calls, listeners and jobs, config keys | graph |
 
 Without `--answer` it still writes every file: the tables are complete, the explanations are left out.
