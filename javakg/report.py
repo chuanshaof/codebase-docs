@@ -145,7 +145,19 @@ def dead_code(G):
 
 def source_line(g):
     """Which commit and platform versions the analysis describes, so readers can tell when it is stale."""
-    src, mods = g.get('source', {}), g['build']['modules']
+    repos = g.get('repos') or []
+    if len(repos) > 1:
+        return '\n- '.join(f"{r['name']}: " + _source_line(r['source'], [m for m in g['build']['modules'] if m['file'].startswith(r['prefix'])])
+                        for r in repos)
+    return _source_line(g.get('source', {}), g['build']['modules'])
+
+
+def hotspots(g):
+    src = [r['source'] for r in g.get('repos') or []] or [g.get('source', {})]
+    return sorted((h for s in src for h in s.get('hotspots', [])), key=lambda h: (-h['commits'], -h['fixes'], h['file']))
+
+
+def _source_line(src, mods):
     names = {'java': 'Java', 'spring_boot': 'Spring Boot', 'kotlin': 'Kotlin'}
     vers = sorted({f"{v} {m[k]}" for m in mods for k, v in names.items() if m.get(k)})
     pin = (f"commit {src['commit'][:12]} on {src['branch']} ({src['date']}){', uncommitted changes' if src.get('dirty') else ''}"
@@ -227,11 +239,15 @@ def main():
                     ext[m['type']][m['name']].add(G.tname(G.methods[e['src']]['type']) + (f' "{lit[0][:50]}"' if lit else ''))
     for typ, ms in sorted(ext.items()):
         d.append(f"- uses {typ}: " + '; '.join(f"{n} from {', '.join(sorted(v))}" for n, v in ms.items()))
-    src = g.get('source', {})
-    if src.get('hotspots'):
-        d += [f"## Change hotspots (last {src['months']} months; fixes = commits whose message says fix/bug/revert)"]
-        d += [f"- {h['file']}: {h['commits']} commits, {h['fixes']} fixes, last {h['last']}" for h in src['hotspots'][:12]]
-        d += ['## Recent commits'] + [f"- {r['date']} {r['subject']}" for r in src['recent'][:10]]
+    for x in g.get('links', []):
+        d.append(f"- link {x['kind']} `{x['via']}`: {G.tname(G.nodes[x['from']]['type'])}.{G.nodes[x['from']]['name']} -> "
+                 f"{G.tname(G.nodes[x['to']]['type'])}.{G.nodes[x['to']]['name']}" + (' (between repos)' if x['cross_repo'] else ''))
+    hs = hotspots(g)
+    if hs:
+        d += ['## Change hotspots (last 12 months; fixes = commits whose message says fix/bug/revert)']
+        d += [f"- {h['file']}: {h['commits']} commits, {h['fixes']} fixes, last {h['last']}" for h in hs[:12]]
+        recent = [r for s in ([x['source'] for x in g.get('repos') or []] or [g.get('source', {})]) for r in s.get('recent', [])]
+        d += ['## Recent commits'] + [f"- {r['date']} {r['subject']}" for r in sorted(recent, key=lambda r: r['date'], reverse=True)[:10]]
     sec['data'] = '\n'.join(d)
 
     # dead code candidates and hotspots

@@ -213,9 +213,11 @@ def collect(container, ctx, outer, rel, is_test):
             if m.type in ('field_declaration', 'constant_declaration'):
                 for d in m.named_children:
                     if d.type == 'variable_declarator':
+                        val = d.child_by_field_name('value')
                         t['fields'][txt(d.child_by_field_name('name'))] = {
                             'type_raw': txt(m.child_by_field_name('type')), 'static': has_mod(m, 'static'),
-                            'annotations': annotations(m)}
+                            'annotations': annotations(m)} | (
+                            {'value': txt(val).strip('"')} if val is not None and val.type == 'string_literal' else {})
             elif m.type in ('method_declaration', 'constructor_declaration', 'compact_constructor_declaration'):
                 params = []
                 pnode = m.child_by_field_name('parameters')
@@ -236,10 +238,10 @@ def collect(container, ctx, outer, rel, is_test):
         collect(body, ctx, fqn, rel, is_test)
 
 
-def parse_file(path, root):
+def parse_file(path, root, prefix=''):
     src = path.read_bytes()
     tree = PARSER.parse(src)
-    rel = path.relative_to(root).as_posix()
+    rel = prefix + path.relative_to(root).as_posix()
     ctx = {'package': '', 'imports': {}, 'wildcards': [], 'static_imports': {}, 'static_wildcards': [], 'file': rel}
     for n in tree.root_node.named_children:
         if n.type == 'package_declaration':
@@ -621,9 +623,95 @@ class Body:
                 self.m['sql'] = [{'op': ','.join(ops), 'tables': tables}]
 
 
+# ---------------------------------------------------------------- pass 4: links over HTTP and messaging
+
+SENDERS = {'KafkaTemplate': {'send', 'sendDefault'}, 'RabbitTemplate': {'convertAndSend', 'send'},
+           'JmsTemplate': {'convertAndSend', 'send'}, 'SqsTemplate': {'send', 'convertAndSend'},
+           'QueueMessagingTemplate': {'convertAndSend', 'send'}, 'StreamBridge': {'send'}}
+HTTP_CLIENTS = {'RestTemplate', 'WebClient', 'RestClient', 'TestRestTemplate'}
+LISTEN_ARGS = ('topics', 'queues', 'destination', 'value', 'queueNames')
+remote_unmatched = []
+
+
+def constant(name, ctx=None):
+    """Value of a String constant: ORDERS_PAID or Topics.ORDERS_PAID."""
+    cls, _, field = name.rpartition('.')
+    for t in types.values():
+        f = t['fields'].get(field)
+        if f and 'value' in f and (not cls or t['name'] == cls.split('.')[-1]):
+            return f['value']
+    return None
+
+
+def destinations(text):
+    """String literals and resolvable constants in an argument text."""
+    out = strings(text)
+    for ident in re.findall(r'(?<!["\w.])([A-Z][\w]*\.[A-Z][A-Z0-9_]+|[A-Z][A-Z0-9_]{2,})(?![\w"])', text):
+        v = constant(ident)
+        if v:
+            out.append(v)
+    return out
+
+
+def norm_path(p):
+    p = re.sub(r'%[sd]', '{}', p.split('?')[0])  # String.format placeholders are path params
+    return re.sub(r'\{[^}]*\}', '{}', '/' + p.strip('/'))
+
+
+def link_remote(repos):
+    """Outgoing HTTP calls -> endpoints, and sent messages -> listeners, inside one repo or across repos."""
+    repo_of = lambda mid: next((r['name'] for r in repos if methods[mid].get('type') in types
+                                and types[methods[mid]['type']]['file'].startswith(r['prefix'])), repos[0]['name'])
+    endpoints = [m for m in methods.values() if m.get('entry', {}).get('kind') == 'http']
+    listeners = defaultdict(list)
+    for m in methods.values():
+        e = m.get('entry')
+        if e and e['kind'] in ('kafka', 'rabbit', 'jms', 'sqs'):
+            for a in m.get('annotations', []):
+                for k in LISTEN_ARGS:
+                    for d in destinations(a['args'].get(k, '')):
+                        listeners[d].append(m['id'])
+    links = []
+
+    def add(kind, via, src, dst):
+        links.append({'kind': kind, 'via': via, 'from': src, 'to': dst, 'cross_repo': repo_of(src) != repo_of(dst)})
+        edges.append({'src': src, 'dst': dst, 'kind': 'remote', 'detail': f'{kind} {via}'})
+
+    def match_http(verb, path, src, suffix=False):
+        want = norm_path(path)
+        hits = [e for e in endpoints if (norm_path(e['entry']['path']).endswith(want) if suffix else norm_path(e['entry']['path']) == want)
+                and (verb in ('ANY', None) or verb in e['entry']['verb'] or e['entry']['verb'] == 'ANY')]
+        for e in hits:
+            add('http', f"{verb or ''} {path}".strip(), src, e['id'])
+        if not hits:
+            remote_unmatched.append(f'{verb or "HTTP"} {path}')
+
+    for m in list(methods.values()):
+        if m.get('remote'):
+            match_http(m['remote']['verb'], m['remote']['path'], m['id'])
+    for e in list(edges):
+        if e['kind'] != 'calls' or not e['dst'].startswith('ext:') or types[methods[e['src']]['type']]['test']:
+            continue  # tests call their own app's endpoints: not a production link
+        cls, _, name = e['dst'][4:].rpartition('#')
+        cls = cls.split('.')[-1]
+        if cls in HTTP_CLIENTS:
+            for lit in re.findall(r'"(/[^"\s]*)"', e.get('detail', '')):  # "/charges" in baseUrl + "/charges"
+                verb = next((v for v in ('GET', 'POST', 'PUT', 'DELETE', 'PATCH') if name.lower().startswith(v.lower())), None)
+                match_http(verb, lit, e['src'], suffix=True)
+        elif name in SENDERS.get(cls, ()):
+            first = re.split(r',(?![^(]*\))', e.get('detail', '').strip('()'))[0]
+            for d in destinations(first):
+                if listeners.get(d):
+                    for l in listeners[d]:
+                        add('message', d, e['src'], l)
+                else:
+                    remote_unmatched.append(f'message {d}')
+    return links
+
+
 # ---------------------------------------------------------------- build files and config (keys only, never values)
 
-def build_info(root):
+def build_info(root, prefix=''):
     info = {'modules': [], 'dependencies': []}
     for pom in sorted(p for p in root.rglob('pom.xml') if not SKIP_DIRS & set(p.parts)):
         try:
@@ -639,7 +727,7 @@ def build_info(root):
         for d in x.findall(q('m:dependencyManagement/m:dependencies/m:dependency'), ns):
             if g(d, 'm:artifactId') == 'spring-boot-dependencies':
                 boot = boot or g(d, 'm:version')
-        info['modules'].append({'file': pom.relative_to(root).as_posix(), 'artifact': g(x, 'm:artifactId'),
+        info['modules'].append({'file': prefix + pom.relative_to(root).as_posix(), 'artifact': g(x, 'm:artifactId'),
                                 'version': g(x, 'm:version'), 'parent': g(x, 'm:parent/m:artifactId'),
                                 'java': props('java.version') or props('maven.compiler.release') or props('maven.compiler.source'),
                                 'spring_boot': boot if not boot.startswith('${') else props(boot[2:-1]) or boot,
@@ -647,7 +735,7 @@ def build_info(root):
         for d in x.findall(q('m:dependencies/m:dependency'), ns):
             info['dependencies'].append(f"{g(d, 'm:groupId')}:{g(d, 'm:artifactId')}")
     for gr in sorted(p for p in root.rglob('build.gradle*') if not SKIP_DIRS & set(p.parts)):
-        info['modules'].append({'file': gr.relative_to(root).as_posix(), 'artifact': gr.parent.name})
+        info['modules'].append({'file': prefix + gr.relative_to(root).as_posix(), 'artifact': gr.parent.name})
         for m in re.finditer(r'(?:implementation|api|compile|runtimeOnly|compileOnly)\s*\(?\s*[\'"]([^\'"]+)[\'"]', gr.read_text('utf-8', 'replace')):
             info['dependencies'].append(':'.join(m.group(1).split(':')[:2]))
     info['dependencies'] = sorted(set(info['dependencies']))
@@ -692,7 +780,7 @@ def git_info(root, months=12):
     return info
 
 
-def config_keys(root):
+def config_keys(root, prefix=''):
     out = {}
     for f in root.rglob('*'):
         if SKIP_DIRS & set(f.parts) or not f.is_file() or not re.match(r'(application|bootstrap).*\.(ya?ml|properties)$', f.name):
@@ -713,7 +801,7 @@ def config_keys(root):
             stack.append((ind, m.group(2)))
             if m.group(3).strip() and not m.group(3).strip().startswith('#'):
                 keys.append('.'.join(s[1] for s in stack))
-        out[f.relative_to(root).as_posix()] = keys
+        out[prefix + f.relative_to(root).as_posix()] = keys
     return out
 
 
@@ -721,29 +809,51 @@ def config_keys(root):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument('root')
+    ap.add_argument('roots', nargs='+', metavar='root', help='one repo, or every repo of one system (linked by HTTP and messaging)')
     ap.add_argument('-o', '--out', default='out/graph.json')
     a = ap.parse_args()
-    root = Path(a.root).resolve()
-    files = sorted(p for p in root.rglob('*.java') if not SKIP_DIRS & set(p.relative_to(root).parts))
-    print(f'[extract] {root}: {len(files)} .java files found')
-    if not files:
-        sys.exit('[extract] ERROR: no .java files found. Wrong root?')
-    parse_errors, loc = [], 0
-    for f in files:
-        rel, err, n = parse_file(f, root)
-        loc += n
-        if err:
-            parse_errors.append(rel)
+    roots = [Path(r).resolve() for r in a.roots]
+    multi = len(roots) > 1
+    if multi and len({r.name for r in roots}) < len(roots):
+        sys.exit('[extract] ERROR: two repos share a folder name; paths would collide.')
+    parse_errors, loc, repos, nfiles = [], 0, [], 0
+    for root in roots:
+        files = sorted(p for p in root.rglob('*.java') if not SKIP_DIRS & set(p.relative_to(root).parts))
+        kotlin = [p for p in root.rglob('*.kt') if not SKIP_DIRS & set(p.relative_to(root).parts)]
+        print(f'[extract] {root}: {len(files)} .java files found')
+        if not files:
+            sys.exit(f'[extract] ERROR: no .java files found in {root}. Wrong root?')
+        before, rloc = set(types), 0
+        prefix = root.name + '/' if multi else ''
+        for f in files:
+            rel, err, n = parse_file(f, root, prefix)
+            rloc += n
+            if err:
+                parse_errors.append(rel)
+        dup = len(before) + sum(1 for t in types.values() if t['file'].startswith(prefix)) - len(types) if multi else 0
+        if dup > 0:
+            print(f'[extract] WARNING: {dup} classes in {root.name} have the same name as classes in an earlier repo; the later one wins.')
+        loc += rloc
+        nfiles += len(files)
+        repos.append({'name': root.name, 'prefix': prefix, 'files': len(files), 'loc': rloc, 'kotlin_files': len(kotlin),
+                      'source': git_info(root), 'build': build_info(root, prefix), 'config_keys': config_keys(root, prefix)})
     print(f'[extract] parsed {loc} lines, {len(types)} types; files with syntax errors: {len(parse_errors)}')
     link_types()
     link_overrides()
     for fqn, t in list(types.items()):
+        feign = ann(t, 'FeignClient')
         for m, node in t['_methods']:
             e = classify_entry(t, m)
-            if e:
+            if e and feign and e['kind'] == 'http':  # a Feign interface method is an outgoing call, not an endpoint
+                base = (strings(feign['args'].get('path', '')) or [''])[0]
+                m['remote'] = {'verb': e['verb'], 'path': '/' + '/'.join(x.strip('/') for x in (base, e['path']) if x.strip('/'))}
+            elif e:
                 m['entry'] = e
             Body(t, m).run(node)
+    for r in repos:  # hotspot paths in the same form as type files
+        for h in r['source'].get('hotspots', []):
+            h['file'] = r['prefix'] + h['file']
+    links = link_remote(repos)
 
     for ent, tname in dynamo_tables.items():
         if ent in types and not types[ent].get('table'):
@@ -764,12 +874,15 @@ def main():
             uniq.append(e)
     entries = [m for m in methods.values() if m.get('entry')]
     graph = {
-        'meta': {'root': root.name, 'files': len(files), 'loc': loc, 'parse_errors': parse_errors,
+        'meta': {'root': ' + '.join(r['name'] for r in repos), 'files': nfiles, 'loc': loc, 'parse_errors': parse_errors,
                  'calls': dict(stats), 'call_resolution_rate': round(rate, 3),
                  'unresolved_top': [x for x in unresolved_samples.most_common(25) if x[1]]},
-        'build': build_info(root),
-        'source': git_info(root),
-        'config_keys': config_keys(root),
+        'build': {'modules': [m for r in repos for m in r['build']['modules']],
+                  'dependencies': sorted({d for r in repos for d in r['build']['dependencies']})},
+        'source': repos[0]['source'],
+        'repos': [{k: v for k, v in r.items() if k not in ('build', 'config_keys')} for r in repos],
+        'config_keys': {k: v for r in repos for k, v in r['config_keys'].items()},
+        'links': links,
         'nodes': [{k: v for k, v in t.items() if not k.startswith('_') and k != 'supers_raw'} | {'supers_raw': [s[1] for s in t['supers_raw']]}
                   for t in types.values()]
                  + [{k: (v if k != 'params' else [p[:2] for p in v]) for k, v in m.items() if not k.startswith('_')}
@@ -787,12 +900,21 @@ def main():
           f'external-dependency {stats["calls_external"]}, JDK/noise {stats["calls_ignored"]}, unresolved {stats["calls_unresolved"]})')
     if stats['test_calls_total']:
         print(f"[extract] (test code, not in the rate above: {stats['test_calls_total']} calls, {stats['test_calls_unresolved']} unresolved)")
-    src = graph['source']
-    if src.get('commit'):
-        print(f"[extract] source: commit {src['commit'][:12]} ({src['branch']}, {src['date']}){' + uncommitted changes' if src['dirty'] else ''}, "
-              f"{len(src['hotspots'])} change hotspots in the last {src['months']} months")
-    if src.get('warning'):
-        print(f"[extract] WARNING: {src['warning']}")
+    for r in repos:
+        src, tag = r['source'], f" {r['name']}" if multi else ''
+        if src.get('commit'):
+            print(f"[extract] source{tag}: commit {src['commit'][:12]} ({src['branch']}, {src['date']}){' + uncommitted changes' if src['dirty'] else ''}, "
+                  f"{len(src['hotspots'])} change hotspots in the last {src['months']} months")
+        if src.get('warning'):
+            print(f"[extract] WARNING{tag}: {src['warning']}")
+        if r['kotlin_files']:
+            print(f"[extract] WARNING{tag}: {r['kotlin_files']} Kotlin (.kt) files are NOT analysed; their classes, calls and endpoints are missing.")
+    if links or multi:
+        cross = sum(1 for x in links if x['cross_repo'])
+        print(f"[extract] links: {len(links)} HTTP/messaging links ({cross} between repos)")
+        unmatched = [x for x in remote_unmatched]
+        if unmatched:
+            print(f"[extract] NOTE: {len(unmatched)} outgoing calls/messages had no matching endpoint or listener in the analysed repos: {unmatched[:5]}")
     if not entries:
         print('[extract] WARNING: no entry points found. Flows will be empty; add your framework to TRIGGERS/HTTP_VERBS/ENTRY_SUPERTYPES.')
     if rate < 0.7:

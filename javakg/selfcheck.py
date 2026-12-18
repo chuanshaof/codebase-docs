@@ -45,6 +45,14 @@ with tempfile.TemporaryDirectory() as d:
     run_docs = subprocess.run([sys.executable, HERE / 'docs.py', graph, '--answer', answer, '-o', Path(d) / 'docs'],
                               check=True, capture_output=True, text=True)
     docs = {p.name: p.read_text('utf-8') for p in (Path(d) / 'docs').glob('*.md')}
+    # two repos of one system, linked by a Feign call and a Kafka topic
+    shutil.copytree(HERE.parent / 'mock-notifier', Path(d) / 'mock-notifier')
+    multi_graph = Path(d) / 'multi' / 'graph.json'
+    run_multi = subprocess.run([sys.executable, HERE / 'extract.py', MOCK_GIT, Path(d) / 'mock-notifier', '-o', multi_graph],
+                               check=True, capture_output=True, text=True)
+    subprocess.run([sys.executable, HERE / 'docs.py', multi_graph], check=True, capture_output=True)
+    mg = json.loads(multi_graph.read_text('utf-8'))
+    mdocs = {p.name: p.read_text('utf-8') for p in (multi_graph.parent / 'docs').glob('*.md')}
     citations = (Path(d) / 'citations.md').read_text('utf-8') if (Path(d) / 'citations.md').exists() else ''
 
 entries = {n['id'].split('.')[-1]: n['entry'] for n in g['nodes'] if n.get('entry')}
@@ -108,7 +116,17 @@ checks = {
     'citations: invented name flagged, real one not': '`OrderServiceImpl.refundEverything` (not found in code)' in docs['0-overview.md']
         and '`OrderServiceImpl.placeOrder` (not found' not in docs['0-overview.md'] and '| README.md | `OrderServiceImpl.refundEverything` | member | **NO** |' in citations
         and 'citations.md' not in docs,
-    'ask: task lists controllers and entities': 'Controllers: OrderController, PaymentWebhookController' in prompt and 'Entities: LoyaltyAccount, LoyaltyAudit, Order, OrderItem' in prompt,
+    'multi-repo: Feign call and Kafka topic (via a constant) linked across repos': sorted(
+        (x['kind'], x['via'], x['from'].split('.')[-1], x['to'].split('.')[-1], x['cross_repo']) for x in mg.get('links', [])) == [
+        ('http', 'POST /api/notifications/{id}/resend', 'NotifierClient#resend(Long)', 'ResendController#resend(String)', True),
+        ('message', 'orders.paid', 'OrderEventPublisher#publishOrderPaid(Order)', 'OrderPaidListener#onOrderPaid(String)', True)],
+    'multi-repo: Feign method is not an entry point; external URL reported unmatched': not any(
+        n.get('entry') for n in mg['nodes'] if 'NotifierClient#' in n['id']) and "['POST /charges']" in run_multi.stdout,
+    'multi-repo docs: endpoint reaches the other repo table; links table; files prefixed by repo': 
+        '| POST | `/api/support/orders/{id}/resend-receipt` | `resendReceipt` (line 16) | notifications |' in mdocs.get('4-api.md', '')
+        and '| http | `POST /api/notifications/{id}/resend` | `NotifierClient.resend` | `ResendController.resend` | yes |' in mdocs.get('6-integrations.md', '')
+        and '`mock-notifier/src/main/java/com/acme/notifier/web/ResendController.java`' in mdocs.get('4-api.md', ''),
+    'ask: task lists controllers and entities': 'Controllers: OrderController, PaymentWebhookController, SupportController' in prompt and 'Entities: LoyaltyAccount, LoyaltyAudit, Order, OrderItem' in prompt,
 }
 for name, ok in checks.items():
     print(('PASS ' if ok else 'FAIL ') + name)

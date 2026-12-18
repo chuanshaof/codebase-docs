@@ -17,7 +17,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # works under python -I too
-from report import Graph, dead_code, source_line  # noqa: E402
+from report import Graph, dead_code, hotspots, source_line  # noqa: E402
 import cite  # noqa: E402
 
 # file names carry the reading order: 0-3 read top to bottom, 4-6 are tables to look things up in
@@ -67,7 +67,7 @@ def reach(G, start, depth=6):
             if ent:
                 data.add(G.nodes[ent].get('table') or G.tname(ent))
         for e in G.out[mid]:
-            if e['kind'] != 'calls':
+            if e['kind'] not in ('calls', 'remote'):  # remote: HTTP or message link, possibly into another repo
                 continue
             n = G.methods.get(e['dst'])
             if n and n['kind'] == 'external':
@@ -235,6 +235,12 @@ def main():
     if other:
         it += ['', '## Messaging, schedules, startup', '| kind | detail | handler |', '|---|---|---|']
         it += [f"| {m['entry']['kind']} | {m['entry'].get('detail', '')} | `{G.tname(m['type'])}.{m['name']}` |" for m in other]
+    links = g.get('links', [])
+    if links:
+        name = lambda mid: f"`{G.tname(G.nodes[mid]['type'])}.{G.nodes[mid]['name']}`"
+        it += ['', '## Links between services and components', 'Outgoing HTTP calls matched to endpoints, and sent messages '
+               'matched to listeners, by path or topic/queue name.', '', '| kind | via | from | to | between repos |', '|---|---|---|---|---|']
+        it += [f"| {x['kind']} | `{x['via']}` | {name(x['from'])} | {name(x['to'])} | {'yes' if x['cross_repo'] else ''} |" for x in links]
     keyed = [t for t in G.types.values() if t.get('config_keys') or any(x['name'] in ('Profile',) or x['name'].startswith('Conditional') for x in t['annotations'])]
     it += ['', '## Configuration keys by file']
     for f, ks in g['config_keys'].items():
@@ -254,14 +260,15 @@ def main():
           'No static references found. Check reflection, Spring wiring, templates and config before deleting.', '']
     rk += [f"- type {md_link(G, t)}" for t in sorted(dead_t, key=lambda t: t['id'])]
     rk += [f"- method `{G.tname(m['type'])}.{m['name']}` ({G.types[m['type']]['file']}:{m['line']})" for m in sorted(dead_m, key=lambda m: m['id'])]
-    src = g.get('source', {})
+    hs = hotspots(g)
     rk += ['', '## Change hotspots', 'Files changed most often recently. Many fix commits on one file usually mark fragile code.', '']
-    if src.get('hotspots'):
-        rk += [f"Last {src['months']} months. \"fixes\" counts commits whose message says fix, bug, hotfix, revert or patch.", '',
+    if hs:
+        rk += ['Last 12 months. "fixes" counts commits whose message says fix, bug, hotfix, revert or patch.', '',
                '| file | commits | fixes | last change |', '|---|---|---|---|']
-        rk += [f"| `{h['file']}` | {h['commits']} | {h['fixes']} | {h['last']} |" for h in src['hotspots']]
+        rk += [f"| `{h['file']}` | {h['commits']} | {h['fixes']} | {h['last']} |" for h in hs[:20]]
     else:
-        rk.append(f"_Not available: {src.get('warning') or 'no commits in the period'}._")
+        warns = [s.get('warning') for s in [r['source'] for r in g.get('repos') or []] or [g.get('source', {})] if s.get('warning')]
+        rk.append(f"_Not available: {'; '.join(warns) or 'no commits in the period'}._")
     rk += ['', '## Analysis gaps', f"- Call resolution {meta['call_resolution_rate']:.0%}. Not visible: Spring wiring, reflection, AOP, XML config.",
            f"- Most common unresolved calls: {', '.join(f'`{k}` x{v}' for k, v in meta['unresolved_top'][:8])}"]
     written['risks.md'] = rk
