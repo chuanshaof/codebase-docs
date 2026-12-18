@@ -94,6 +94,41 @@ then use 4-6 to look things up.
 
 Without `--answer` it still writes every file: the tables are complete, the explanations are left out.
 
+## How the docs are made, step by step
+
+Nothing in `docs/` is edited by hand. Every file comes from the scripts and one model answer.
+
+1. **`extract.py`** parses the Java repo into `graph.json` (types, methods, calls, tables). Local, no LLM.
+2. **`report.py`** condenses the graph into `digest.md`: entry points, call trees, data, type catalog. Local.
+3. **`ask.py`** builds `prompt.md`: the digest, the most important source methods, and the task.
+   The task asks for six parts marked `=== name ===`: README, architecture, flows, risks,
+   one line per controller and one line per entity. Without `--send` nothing is sent.
+4. **The one model call** reads `prompt.md` and writes `answer.md`.
+   - With an API key: `ask.py --send` makes the call and saves `answer.md`.
+   - Without one (how the samples were made): a fresh Claude Code subagent with no other context
+     is told to read only `prompt.md` and write its answer to `answer.md`. It reads the file in pages,
+     so it stands in for the API call but is not identical to it.
+     Its context is smaller, so shopizer used `--digest-tokens 40000 --source-tokens 12000`.
+5. **`docs.py`** writes `docs/` from `graph.json` plus `answer.md`.
+   - Tables (endpoints, entities, fields, config keys, unused code) come from the graph.
+   - The model's text is pasted unchanged. Only its leading `# title` line is dropped and links are renamed.
+   - File numbers, page titles and the "Read in order / Look up" links come from `docs.py`.
+
+To change the docs, change the scripts or the task text in `ask.py`, then rerun. Do not edit `docs/`:
+the next run overwrites it.
+
+Stand-in prompt for step 4 when there is no API key (paste into Claude Code):
+
+```text
+You are standing in for a single LLM API call. Your only input is <path>/prompt.md.
+The text after <!-- system --> is your system instructions; the text after <!-- user --> is the request.
+Read the whole file with the Read tool, in pages of 1,000 lines. Read nothing else: no other files,
+searches, commands or browsing. Follow the instructions and the task exactly, including the
+=== name === marker lines. Write only your answer to <path>/answer.md.
+```
+
+Then run `python javakg/docs.py <path>/graph.json --answer <path>/answer.md`.
+
 ## Tested on
 
 Source only, never built. The rate counts production code; test code is reported apart.
