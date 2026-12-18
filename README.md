@@ -7,12 +7,12 @@ loop re-sends its context on every turn, and that is expensive without prompt ca
 ## Pipeline
 
 ```
-Java repo ──(1) extract.py──> graph.json ──(2) report.py──> digest.md ──(3) one LLM call──> overview / flow docs
-             tree-sitter, local      queryable graph     flows + catalog,       (part 2, not built yet)
-                                                         token-budgeted
+Java repo ──(1) extract.py──> graph.json ──(2) report.py──> digest.md ──(3) ask.py──> overview.md
+             tree-sitter, local      queryable graph     flows + catalog,    one API call,
+                                                         token-budgeted      cost-capped
 ```
 
-Stages 1 and 2 run locally and cost no tokens.
+Stages 1 and 2 run locally and cost no tokens. Stage 3 is the only paid step.
 
 ### Stage 1: `javakg/extract.py`: parse and resolve
 
@@ -59,6 +59,21 @@ Stages 1 and 2 run locally and cost no tokens.
 down, then the last flows are dropped; dropped flows stay in the entry-point table. When that happens,
 the report prints the `--budget` that gives full flows.
 
+### Stage 3: `javakg/ask.py`: one LLM call
+
+- Sends the full digest plus source excerpts in one request, and asks for one answer with 7 sections:
+  what the system does, architecture, key flows by business capability, domain model and glossary,
+  risks, open questions for the previous team, and where to start reading.
+- **Excerpts:** 30% of `--source-tokens` goes to entry-point handlers, 70% to the most-called and
+  data-access methods, where the logic lives.
+- **Dry run by default:** writes `out/prompt.md`, which is exactly what would be sent, source code
+  included. It counts input tokens and prints the worst-case cost. The count is exact with an API key
+  (`count_tokens`, free) and an estimate without one.
+- **`--send`** makes the call only if the worst case is under `--max-cost` (default $3). It streams,
+  uses server-side refusal fallbacks (`fallbacks: "default"`), and warns if the answer was cut off.
+- Default model `claude-sonnet-5-5`, effort `high`, `--max-output 48000`. Prices are in `PRICES`
+  (as of 2026-11); check them.
+
 ## Tested on
 
 Source only, never built. The rate counts production code; test code is reported apart.
@@ -78,7 +93,9 @@ hand-checked against the source.
 python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Windows path; bin/ on Linux/mac
 .venv/Scripts/python javakg/extract.py <path-to-java-repo> -o out/graph.json
 .venv/Scripts/python javakg/report.py out/graph.json --budget 30000 --depth 8
-.venv/Scripts/python javakg/selfcheck.py        # 26 checks against mock-project/
+.venv/Scripts/python javakg/ask.py out/graph.json --repo <path-to-java-repo>          # dry run: cost, out/prompt.md
+.venv/Scripts/python javakg/ask.py out/graph.json --repo <path-to-java-repo> --send   # the paid call -> out/overview.md
+.venv/Scripts/python javakg/selfcheck.py        # 28 checks against mock-project/ (no API call)
 ```
 
 `mock-project/` is a stand-in Spring Boot order service. It has REST, a webhook, Kafka in and out,
@@ -113,9 +130,8 @@ The existing tools solve "let an agent query the code". This tool solves "pre-di
 so one call can explain it". The graph is plain JSON, so it can still be loaded into Neo4j or
 SQLite later.
 
-## Part 2 (next)
+`--send` needs `ANTHROPIC_API_KEY`. The key Claude Code uses works. It sends your source code to the
+Anthropic API, so check `out/prompt.md` and your company's rules first.
 
-Build one prompt from `digest.md`, plus the source bodies of the highest-value methods (entry
-handlers and hubs, ranked) up to the budget, plus a fixed instruction. That instruction asks for
-every deliverable in a single structured response: system overview, a narrative for each flow, a
-domain glossary, risks, and open questions.
+Dry-run sizes: mock about 6k tokens, petclinic about 11k, shopizer about 287k input tokens (about $1.05
+worst case on Sonnet 5.5). These are chars/4 estimates; no paid call has been tested yet.
