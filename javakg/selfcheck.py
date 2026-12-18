@@ -83,8 +83,9 @@ def cite_cases(graph):
     sys.path.insert(0, str(HERE))
     import cite
     idx = cite.Index(graph)
-    real = ['SpringApplication.run', '.../shop/domain/Order.java', 'GET', 'ORDERS_PAID', 'POST /api/orders']
-    fake = ['NO_SUCH_CONSTANT', '.../shop/domain/Invoice.java', 'OrderServiceImpl.refundEverything']
+    real = ['SpringApplication.run', '.../shop/domain/Order.java', 'GET', 'ORDERS_PAID', 'POST /api/orders',
+            'ReceiptService.kt', 'Order.java', 'notifier/receipt/Receipt']
+    fake = ['NO_SUCH_CONSTANT', '.../shop/domain/Invoice.java', 'NoSuchReceipt.kt', 'OrderServiceImpl.refundEverything']
     flagged = lambda tok: (idx.check(tok) or (None, True))[1] is False
     return [t for t in real if flagged(t)], [t for t in fake if not flagged(t)]
 

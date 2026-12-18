@@ -84,11 +84,11 @@ class Index:
             pieces = [self.norm_path(x) for x in t.split('...') if x.strip('/')]
             paths = [self.norm_path(x) for x in self.paths]
             return 'path', any(all(pc in x for pc in pieces) for x in paths) if pieces else None
-        if '/' in t or re.search(r'\.(java|ya?ml|properties|xml)$', t):
+        if '/' in t or re.search(r'\.(java|kts?|ya?ml|properties|xml)$', t):
             pieces = [x.strip('/') for x in t.replace('*', '...').split('...') if x.strip('/')]
             has_ext = re.search(r'\.\w+$', t) is not None
             hit = any(all(pc in f for pc in pieces) for f in self.files | self.dirs) or \
-                  (not has_ext and any(f.endswith('/' + t + '.java') for f in self.files))
+                  (not has_ext and any(f.endswith(('/' + t + '.java', '/' + t + '.kt')) for f in self.files))
             return ('file', hit) if hit or has_ext else None  # extensionless misses are often views or templates
         if t in self.tables:
             return 'table', True
