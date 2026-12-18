@@ -917,7 +917,9 @@ def main():
     graph = {
         'meta': {'root': ' + '.join(r['name'] for r in repos), 'files': nfiles, 'loc': loc, 'parse_errors': parse_errors,
                  'calls': dict(stats), 'call_resolution_rate': round(rate, 3),
-                 'unresolved_top': [x for x in unresolved_samples.most_common(25) if x[1]]},
+                 'unresolved_top': [x for x in unresolved_samples.most_common(25) if x[1]],
+                 # simple names of imported library classes (SpringApplication, StringUtils): cite.py treats them as known
+                 'imported_names': sorted({k for t in types.values() for k, full in t['_ctx']['imports'].items() if full not in types})},
         'build': {'modules': [m for r in repos for m in r['build']['modules']],
                   'dependencies': sorted({d for r in repos for d in r['build']['dependencies']})},
         'source': repos[0]['source'],

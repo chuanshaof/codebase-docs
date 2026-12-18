@@ -55,7 +55,8 @@ class Index:
                          + [m['type'] for m in G.methods.values() if m['kind'] == 'external']
                          + [k for k, _ in g['meta'].get('unresolved_top', [])]
                          + [a['name'] for n in g['nodes'] for a in n.get('annotations', [])])
-        self.library = set(re.findall(r'[A-Z][\w$]*', words)) - set(self.types)
+        self.library = (set(re.findall(r'[A-Z][\w$]*', words)) | set(g['meta'].get('imported_names', []))) - set(self.types)
+        self.fields = {f for t in G.types.values() for f in t['fields']} | {c for t in G.types.values() for c in t.get('constants', [])}
 
     @staticmethod
     def norm_path(p):
@@ -74,8 +75,11 @@ class Index:
         t = token.strip()
         if t.startswith('@') or ' ' in VERB.sub('', t):
             return None  # annotations are framework names; prose with spaces is not a name
+        if re.fullmatch(r'(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)', t, re.I):
+            return None  # a bare HTTP verb is not a name
         t = VERB.sub('', t)
-        if t.startswith(('/', '.../')) or (VERB.match(token.strip()) and '/' in t):
+        is_file = re.search(r'\.(java|kt|ya?ml|properties|xml|sql|md)$', t) is not None
+        if not is_file and t.startswith(('/', '.../')) or (VERB.match(token.strip()) and '/' in t):
             # endpoint: path params compared by position only; "..." stands for any prefix or rest
             pieces = [self.norm_path(x) for x in t.split('...') if x.strip('/')]
             paths = [self.norm_path(x) for x in self.paths]
@@ -93,6 +97,8 @@ class Index:
         if not IDENT.match(t):
             return None
         t = t[:-2] if t.endswith('()') else t
+        if re.fullmatch(r'[A-Z][A-Z0-9]*(_[A-Z0-9]+)+', t):
+            return 'constant', t in self.fields  # PAYMENT_MODULES: a static field somewhere in the project
         parts = t.split('.')
         if parts[0][:1].islower():
             if t in self.keys or any(k.startswith(t + '.') for k in self.keys):

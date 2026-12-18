@@ -65,6 +65,17 @@ with tempfile.TemporaryDirectory() as d:
     desk = (multi_graph.parent / 'deskcheck.md').read_text('utf-8') if run_grade.returncode == 0 else ''
     citations = (Path(d) / 'citations.md').read_text('utf-8') if (Path(d) / 'citations.md').exists() else ''
 
+def cite_cases(graph):
+    """cite.Index on the multi-repo mock graph: names that exist must not be flagged, invented ones must."""
+    sys.path.insert(0, str(HERE))
+    import cite
+    idx = cite.Index(graph)
+    real = ['SpringApplication.run', '.../shop/domain/Order.java', 'GET', 'ORDERS_PAID', 'POST /api/orders']
+    fake = ['NO_SUCH_CONSTANT', '.../shop/domain/Invoice.java', 'OrderServiceImpl.refundEverything']
+    flagged = lambda tok: (idx.check(tok) or (None, True))[1] is False
+    return [t for t in real if flagged(t)], [t for t in fake if not flagged(t)]
+
+
 def cascade_case():
     """cascaded() on a hand-built entity graph: P has relations with each cascade kind, A cascades on to B."""
     sys.path.insert(0, str(HERE))
@@ -177,6 +188,8 @@ checks = {
     'ask: prompt gives the model writes / only reads per entry point':
         '- POST /api/orders `OrderController.create`: writes order_items, orders, stock; only reads -' in prompt
         and '- GET /api/orders/{id} `OrderController.get`: writes -; only reads orders' in prompt,
+    'cite: library calls, abbreviated file paths, bare verbs and constants are not flagged; invented ones are':
+        cite_cases(mg) == ([], []),
     'ask: task lists controllers and entities': 'Controllers: OrderController, PaymentWebhookController, SupportController' in prompt and 'Entities: LoyaltyAccount, LoyaltyAudit, Order, OrderItem' in prompt,
 }
 for name, ok in checks.items():
