@@ -1,0 +1,9 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "java-docs",
+  "version": "0.1.0",
+  "description": "Onboarding docs for an inherited Java or Kotlin (Maven, Spring) codebase: static analysis builds the tables and diagrams, one model call writes the explanations.",
+  "author": { "name": "chuanshaof" },
+  "repository": "https://github.com/chuanshaof/analyze-java-projects",
+  "keywords": ["java", "spring", "kotlin", "onboarding", "docs", "knowledge-graph"]
+}

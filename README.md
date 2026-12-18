@@ -4,6 +4,18 @@ Build a knowledge graph of an inherited Java codebase **locally**, then hand an 
 digest in **one call**. The LLM never reads the raw repo and never runs an agent loop. An agent
 loop re-sends its context on every turn, and that is expensive without prompt caching.
 
+
+## Use it from Claude Code (plugin)
+
+```
+/plugin install java-docs --marketplace chuanshaof/analyze-java-projects
+```
+
+Then `/java-docs <path-to-repo>` (several paths for one system, `-o <folder>` for the output; default
+`~/java-docs/<repo>`). It sets up its own Python packages on first run (tree-sitter only, about 20 MB, needs
+Python 3.9+ on PATH), runs stages 1-4 below, and makes the one model call through a fresh Claude Code subagent
+instead of an API key. The marketplace repo is private: teammates need read access to it.
+
 ## Pipeline
 
 ```

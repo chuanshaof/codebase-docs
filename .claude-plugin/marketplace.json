@@ -1,0 +1,9 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "java-docs",
+  "description": "Onboarding docs for inherited Java and Kotlin codebases.",
+  "owner": { "name": "chuanshaof" },
+  "plugins": [
+    { "name": "java-docs", "description": "Docs for an inherited Java/Kotlin Spring codebase: tables and diagrams from static analysis, explanations from one model call.", "source": "./", "category": "development" }
+  ]
+}

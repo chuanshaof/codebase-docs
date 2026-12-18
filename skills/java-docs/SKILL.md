@@ -1,0 +1,68 @@
+---
+name: java-docs
+description: Generate onboarding docs for an inherited Java or Kotlin codebase (Maven or Gradle, Spring, JPA, AWS Lambda): overview, architecture, data model, key flows, risks, API and integrations, with diagrams. Use when the user wants to understand, document or take over a Java/Kotlin project, or asks for /java-docs.
+---
+
+# Java docs
+
+Turns a Java or Kotlin repo into numbered, linked markdown docs. Scripts do the analysis: they parse the code
+(nothing is built or run) and write every table and diagram. One model call, made by a fresh subagent, writes the
+explanations. Config values are never read, only key names.
+
+**Input:** `$ARGUMENTS` = one or more repo paths (several repos = one system, linked by HTTP calls and message topics),
+optionally `-o <folder>`. No path given: use the current folder if it has `pom.xml`, `build.gradle` or
+`build.gradle.kts`, else ask for the path.
+
+**Output folder:** `-o` if given, else `$HOME/java-docs/<name of the first repo>`. Never write into the analyzed repo.
+
+Run these steps in order. Tell the user one line per step. Stop and report on any ERROR line.
+Never edit, commit or push the plugin's own files (`${CLAUDE_PLUGIN_ROOT}`): if the tool looks wrong (a crash, a real
+name flagged as not found), say what and where, and leave the fix to its maintainers.
+
+## 1. Python
+
+```sh
+PY=$(sh "${CLAUDE_SKILL_DIR}/setup.sh" "${CLAUDE_PLUGIN_ROOT}")
+```
+The first run creates a virtualenv and installs tree-sitter (about a minute). On failure, show its ERROR line; do not
+install anything globally. Shell variables do not survive between commands: in the steps below, write out the python
+path `setup.sh` printed in place of `$PY`, and `${CLAUDE_PLUGIN_ROOT}/javakg` in place of `$J` (on Git Bash, write a
+leading `/c/` as `C:/`).
+
+## 2. Analyze (free, local)
+
+```sh
+"$PY" -I "$J/extract.py" <repo> [<repo2> ...] -o "<out>/graph.json"
+"$PY" -I "$J/ask.py" "<out>/graph.json" --repo <first repo>      # dry run: writes <out>/prompt.md, sends nothing
+```
+Relay what extract prints: files, types, entry points, call resolution rate. Warn loudly if it finds no entry points
+or the resolution rate is under 80%: the docs will be thin.
+
+## 3. Write the explanations (one subagent)
+
+Tell the user first: `<out>/prompt.md` holds a digest and source excerpts of their code, and the subagent sends it to
+the model, as any Claude Code session reading that code would.
+
+Start one subagent (Agent tool, `general-purpose`, model `sonnet`), with only this prompt:
+
+> Read `<out>/prompt.md` in full. It has a system part and a user part. Follow them exactly and write your whole reply,
+> in the requested format starting with the first `===` marker line, to `<out>/answer.md`. Read no other file. Reply
+> with one line: done, or what went wrong.
+
+Do not add your own summary of the code to that prompt: the subagent must work from `prompt.md` alone.
+
+## 4. Build the docs (free, local)
+
+```sh
+"$PY" -I "$J/docs.py" "<out>/graph.json" --answer "<out>/answer.md"
+```
+Relay the `answer parts found` and `citations` lines. Names the model cited that are not in the code are marked
+"(not found in code)" in the docs and listed in `<out>/citations.md`: name them to the user.
+
+## 5. Report
+
+Give the user:
+- `<out>/docs/0-overview.md`: start there. Read 0-4 in order (overview, architecture, data model, flows, risks); look
+  up in 5-api, 6-integrations and `docs/reference/`.
+- Diagrams are Mermaid: GitHub and GitLab draw them; VS Code needs a Mermaid preview extension.
+- What the analysis cannot see: Spring XML config, reflection, AOP, runtime wiring. Tables can miss these.
