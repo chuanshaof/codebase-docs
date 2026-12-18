@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""Stage 2: turn graph.json into flows and a compact digest (digest.md). Local only, no LLM.
+
+Usage: python report.py out/graph.json [-o out/digest.md] [--budget 30000] [--depth 8] [--include-tests]
+
+The digest is written for two readers: you, and later one single LLM call. Sections are ordered by
+value; when the token budget runs out, the type catalog is cut first (lowest-ranked types first).
+"""
+import argparse
+import json
+import re
+from collections import defaultdict
+from pathlib import Path
+
+ACCESSOR = re.compile(r'^(get|is|has)[A-Z]')
+
+
+def est_tokens(s):
+    return len(s) // 4  # shortcut: chars/4 estimate, swap in a real tokenizer if the budget gets tight
+
+
+class Graph:
+    def __init__(self, g, include_tests):
+        self.g = g
+        self.nodes = {n['id']: n for n in g['nodes']}
+        self.types = {k: n for k, n in self.nodes.items() if n['kind'] == 'type' and (include_tests or not n['test'])}
+        self.methods = {k: n for k, n in self.nodes.items() if n['kind'] != 'type'
+                        and (n['kind'] != 'method' or n['type'] in self.types)}
+        self.out = defaultdict(list)
+        self.inc = defaultdict(list)
+        self.impls = defaultdict(list)
+        for e in g['edges']:
+            self.out[e['src']].append(e)
+            self.inc[e['dst']].append(e)
+            if e['kind'] == 'overrides':
+                self.impls[e['dst']].append(e['src'])
+        names = defaultdict(set)
+        for t in self.types.values():
+            names[t['name']].add(t['id'])
+        self.ambiguous = {n for n, ids in names.items() if len(ids) > 1}
+
+    def tname(self, fqn):
+        t = self.nodes.get(fqn)
+        if t is None:
+            return fqn.rsplit('.', 1)[-1]
+        if t['outer']:
+            return self.tname(t['outer']) + '.' + t['name']
+        return f"{t['package'].rsplit('.', 1)[-1]}.{t['name']}" if t['name'] in self.ambiguous else t['name']
+
+    def is_accessor(self, m):
+        return m['kind'] == 'method' and not m['params'] and (m.get('synthetic') or ACCESSOR.match(m['name']))
+
+    def calls(self, mid):
+        return sorted((e for e in self.out[mid] if e['kind'] == 'calls' and e['dst'] in self.methods), key=lambda e: e.get('line', 0))
+
+
+def label(G, m, detail=''):
+    """One flow line: Type.method plus the facts that matter for understanding (state change, SQL, I/O)."""
+    if m['kind'] == 'external':
+        return f"EXT {m['type'].rsplit('.', 1)[-1]}.{m['name']}({detail[1:-1][:70]})"
+    ent = G.nodes.get(G.nodes.get(m['type'], {}).get('repo_entity'), {})
+    db = f" [DB {ent['table']}]" if ent.get('table') else ''
+    if m['kind'] == 'inherited':
+        return f"{G.tname(m['type'])}.{m['name']}{db}"
+    s = f"{G.tname(m['type'])}.{m['name']}{db}"
+    if re.match(r'^set[A-Z]', m['name']) or m['name'] == '<init>':
+        s += detail  # setter arguments show state transitions, e.g. setStatus(OrderStatus.PAID)
+    tags = [a['name'] for a in m.get('annotations', []) if a['name'] in ('Transactional', 'Async', 'Cacheable', 'Retryable', 'PreAuthorize', 'Secured')]
+    tags += [f"SQL {q['op']} {','.join(q['tables'])}" for q in m.get('sql', [])]
+    return s + (f"  @{' @'.join(tags)}" if tags and not tags[0].startswith('SQL') else (f"  [{'; '.join(tags)}]" if tags else ''))
+
+
+def flow(G, root, max_depth):
+    lines, expanded = [], set()
+
+    def walk(mid, depth, detail):
+        m = G.methods[mid]
+        pad = '  ' * depth
+        impls = [i for i in G.impls.get(mid, []) if i in G.methods]
+        if m['kind'] == 'method' and m.get('abstract') and len(impls) == 1:
+            iface = G.tname(m['type'])
+            mid, m = impls[0], G.methods[impls[0]]  # interface with one implementation: show the implementation
+            lines.append(f"{pad}- {label(G, m, detail)}  (via {iface})")
+        elif m['kind'] == 'method' and m.get('abstract') and impls:
+            lines.append(f"{pad}- {label(G, m, detail)}  (interface, {len(impls)} implementations)")
+            if depth < max_depth:
+                for i in impls:
+                    walk(i, depth + 1, detail)
+            return
+        else:
+            lines.append(f"{pad}- {label(G, m, detail)}")
+        if mid in expanded and G.calls(mid):
+            lines[-1] += '  (expanded above)'
+            return
+        expanded.add(mid)
+        if depth >= max_depth:
+            if G.calls(mid):
+                lines[-1] += '  (depth limit)'
+            return
+        for e in G.calls(mid):
+            t = G.methods[e['dst']]
+            if G.is_accessor(t):
+                continue
+            walk(e['dst'], depth + 1, e.get('detail', ''))
+
+    expanded.add(root)
+    for e in G.calls(root):
+        if not G.is_accessor(G.methods[e['dst']]):
+            walk(e['dst'], 0, e.get('detail', ''))
+    return lines
+
+
+def entry_title(G, m):
+    e = m['entry']
+    where = f"{G.tname(m['type'])}.{m['name']}"
+    if e['kind'] == 'http':
+        return f"{e['verb']} {e['path']}", where
+    return f"{e['kind']}{' ' + e['detail'] if e.get('detail') else ''}", where
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument('graph')
+    ap.add_argument('-o', '--out', default=None)
+    ap.add_argument('--budget', type=int, default=30000, help='approx token budget for the digest')
+    ap.add_argument('--depth', type=int, default=8)
+    ap.add_argument('--include-tests', action='store_true')
+    a = ap.parse_args()
+    g = json.loads(Path(a.graph).read_text('utf-8'))
+    G = Graph(g, a.include_tests)
+    meta = g['meta']
+    out = Path(a.out or Path(a.graph).with_name('digest.md'))
+
+    entries = sorted((m for m in G.methods.values() if m.get('entry')),
+                     key=lambda m: (m['entry']['kind'] != 'http', m['entry'].get('path', ''), m['id']))
+    print(f'[report] {len(G.types)} types, {len(entries)} entry points')
+
+    sec = {}
+    b = g['build']
+    sec['overview'] = '\n'.join([
+        f"# Code digest: {meta['root']}",
+        f"{meta['files']} Java files, {meta['loc']} lines, {len(G.types)} types. "
+        f"Call resolution {meta['call_resolution_rate']:.0%} (static analysis; reflection/DI wiring not visible).",
+        'Modules: ' + '; '.join(f"{m['artifact']} {m.get('version', '')} (parent {m.get('parent') or '-'})" for m in b['modules']),
+        'Dependencies: ' + ', '.join(d.split(':')[1] if ':' in d else d for d in b['dependencies']),
+        'Config keys (values omitted): ' + '; '.join(f"{f}: {', '.join(ks)}" for f, ks in g['config_keys'].items()),
+    ])
+
+    rows = ['## Entry points', '| trigger | handler |', '|---|---|']
+    rows += [f'| {t} | {w} |' for t, w in (entry_title(G, m) for m in entries)]
+    sec['entries'] = '\n'.join(rows)
+
+    fl = ['## Flows (call trees from each entry point; getters hidden; EXT = external system, DB = repository)']
+    for m in entries:
+        t, w = entry_title(G, m)
+        body = flow(G, m['id'], a.depth)
+        fl.append(f"### {t} -> {w}\n" + ('\n'.join(body) if body else '- (no project calls)'))
+    sec['flows'] = '\n'.join(fl)
+
+    # data and integrations
+    d = ['## Data and integrations']
+    for t in sorted(G.types.values(), key=lambda t: t['id']):
+        if t.get('table'):
+            repos = [G.tname(r['id']) for r in G.types.values() if r.get('repo_entity') == t['id']]
+            d.append(f"- entity {G.tname(t['id'])} -> table `{t['table']}`" + (f" (repository: {', '.join(repos)})" if repos else ''))
+    sqlt = defaultdict(set)
+    for m in G.methods.values():
+        for q in m.get('sql', []):
+            for tb in q['tables']:
+                sqlt[tb].add(f"{q['op']} by {G.tname(m['type'])}.{m['name']}")
+    d += [f"- raw SQL table `{tb}`: {'; '.join(sorted(v))}" for tb, v in sorted(sqlt.items())]
+    ext = defaultdict(lambda: defaultdict(set))
+    for m in G.methods.values():
+        if m['kind'] == 'external':
+            for e in G.inc[m['id']]:
+                if e['src'] in G.methods:
+                    lit = re.findall(r'"([^"]*)"', e.get('detail', ''))
+                    ext[m['type']][m['name']].add(G.tname(G.methods[e['src']]['type']) + (f' "{lit[0][:50]}"' if lit else ''))
+    for typ, ms in sorted(ext.items()):
+        d.append(f"- uses {typ}: " + '; '.join(f"{n} from {', '.join(sorted(v))}" for n, v in ms.items()))
+    sec['data'] = '\n'.join(d)
+
+    # dead code candidates and hotspots
+    used = {e['dst'] for e in g['edges'] if e['src'] != e['dst']}
+    used_types = used | {G.nodes[x]['type'] for x in used if x in G.nodes and G.nodes[x]['kind'] != 'type'}
+    for m in G.methods.values():  # a type named in another type's signatures or fields is in use
+        if m['kind'] == 'method':
+            words = set(re.findall(r'[A-Z]\w*', ' '.join([m.get('returns') or ''] + [p[1] for p in m['params']])))
+            used_types |= {t['id'] for t in G.types.values() if t['name'] in words and t['id'] != m['type']}
+    for t in G.types.values():
+        words = set(re.findall(r'[A-Z]\w*', ' '.join(f['type_raw'] for f in t['fields'].values())))
+        used_types |= {u['id'] for u in G.types.values() if u['name'] in words and u['id'] != t['id']}
+    dead_t = [t for t in G.types.values() if t['id'] not in used_types and t['role'] in ('other', 'component', 'service')
+              and not any(m.get('entry') or m.get('annotations') for m in G.methods.values() if m.get('type') == t['id'])
+              and not any(e['kind'] == 'has_field' for e in G.inc[t['id']])]
+    dead_ids = {t['id'] for t in dead_t}
+    dead_m = [m for m in G.methods.values() if m['kind'] == 'method' and m['type'] not in dead_ids
+              and m['id'] not in used and not m.get('entry') and not m.get('overrides') and not m.get('annotations')
+              and m['name'] != '<init>' and not G.is_accessor(m) and not re.match(r'^set[A-Z]', m['name'])]
+    fan_in = sorted(((len([e for e in G.inc[m['id']] if e['kind'] == 'calls']), m) for m in G.methods.values()
+                     if m['kind'] == 'method' and not G.is_accessor(m)), key=lambda x: -x[0])
+    sec['health'] = '\n'.join(
+        ['## Possibly unused (no static references; check reflection, DI, config before deleting)']
+        + [f"- type {G.tname(t['id'])} ({t['file']})" for t in dead_t]
+        + [f"- method {G.tname(m['type'])}.{m['name']} ({G.types[m['type']]['file']}:{m['line']})" for m in dead_m]
+        + ['## Most-called methods'] + [f"- {G.tname(m['type'])}.{m['name']}: {n} callers" for n, m in fan_in[:10] if n > 1]
+        + ['## Analysis gaps', f"- unresolved call receivers (top): {', '.join(f'{k} x{v}' for k, v in meta['unresolved_top'][:10])}"]
+        + ([f"- files with syntax errors: {', '.join(meta['parse_errors'][:20])}"] if meta['parse_errors'] else []))
+
+    # type catalog, ranked by connectivity so budget cuts drop the least connected types
+    def degree(t):
+        mids = [m['id'] for m in G.methods.values() if m.get('type') == t['id']]
+        return len(G.inc[t['id']]) + len(G.out[t['id']]) + sum(len(G.inc[x]) + len(G.out[x]) for x in mids)
+
+    def card(t):
+        ms = [m for m in G.methods.values() if m.get('type') == t['id'] and m['kind'] == 'method']
+        sup = [G.tname(e['dst']) for e in G.out[t['id']] if e['kind'] in ('extends', 'implements')] + \
+              [s for s in t['supers_raw'] if s.split('<')[0].rsplit('.', 1)[-1] not in {G.nodes.get(x, {}).get('name') for x in [e['dst'] for e in G.out[t['id']]]}]
+        head = f"- **{G.tname(t['id'])}** ({t['role']} {t['type_kind']}, {t['file']})"
+        head += f" : {', '.join(sup)}" if sup else ''
+        cond = [f"@{x['name']}({', '.join(x['args'].values())})" for x in t['annotations']
+                if x['name'] in ('Profile', 'Primary', 'Qualifier') or x['name'].startswith('Conditional')]
+        head += f" {' '.join(cond)}" if cond else ''  # which bean is live depends on these
+        head += f" — {t['doc']}" if t.get('doc') else ''
+        lines = [head]
+        if t.get('constants'):
+            lines.append('  values: ' + ', '.join(t['constants']))
+        if t['role'] == 'entity' or t['type_kind'] == 'record':
+            lines.append('  fields: ' + ', '.join(f"{n}:{f['type_raw']}" for n, f in t['fields'].items() if not f['static']))
+        if t.get('config_keys'):
+            lines.append('  config: ' + ', '.join(t['config_keys']))
+        sig = [f"{m['name']}({', '.join(p[1] for p in m['params'])})" + (f": {m['returns']}" if m.get('returns') and m['returns'] != 'void' else '')
+               + (f" — {m['doc']}" if m.get('doc') else '')
+               for m in ms if m.get('public') and not m.get('synthetic') and not (t['role'] == 'entity' and (G.is_accessor(m) or m['name'].startswith('set')))
+               and m['name'] != '<init>']
+        if sig:
+            lines.append('  methods: ' + '; '.join(sig))
+        return '\n'.join(lines)
+
+    fixed = '\n\n'.join(sec[k] for k in ('overview', 'entries', 'flows', 'data', 'health'))
+    remaining = a.budget - est_tokens(fixed)
+    if remaining < 0:
+        print(f'[report] WARNING: flows+overview alone are ~{est_tokens(fixed)} tokens, over the {a.budget} budget. '
+              f'Lower --depth or raise --budget.')
+    ranked = sorted(G.types.values(), key=lambda t: -degree(t))
+    cards, dropped = [], []
+    for t in ranked:
+        c = card(t)
+        if est_tokens(c) <= remaining:
+            cards.append((t['id'], c))
+            remaining -= est_tokens(c)
+        else:
+            dropped.append(G.tname(t['id']))
+    cat = ['## Type catalog (signatures only)'] + [c for _, c in sorted(cards)]
+    if dropped:
+        cat.append(f"- (budget) {len(dropped)} more types omitted: {', '.join(dropped)}"[:2000])
+    text = fixed.replace(sec['health'], '\n'.join(cat) + '\n\n' + sec['health'])
+    out.write_text(text + '\n', 'utf-8')
+    print(f'[report] flows: {len(entries)}, catalog: {len(cards)}/{len(G.types)} types, dead-code candidates: '
+          f'{len(dead_t)} types + {len(dead_m)} methods')
+    print(f'[report] wrote {out} (~{est_tokens(text)} tokens, budget {a.budget})')
+    if dropped:
+        print(f'[report] NOTE: {len(dropped)} types cut by budget')
+
+
+if __name__ == '__main__':
+    main()
