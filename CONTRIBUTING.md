@@ -90,7 +90,9 @@ The core reads only this file. Field names below are what the core uses today; l
 with `codebase_docs/spring/extract.py tests/spring/mock-project -o out/graph.json`.
 
 - **`meta`**: `stack` (the folder under `codebase_docs/` that holds `rules.py`), `root`, `files`,
-  `loc`, `parse_errors`, `calls`, `call_resolution_rate`, `unresolved_top`, `imported_names`.
+  `loc`, `parse_errors`, `calls`, `call_resolution_rate`, `unresolved_top`, `imported_names`, `mentions` (names the
+  code holds only as text, such as short string literals and library constants: for the citation check, never sent
+  to the model).
 - **`repos`**: one entry per analysed repo: `name`, `prefix` (path prefix of its files), `files`,
   `loc`, `source` (commit, branch, date, dirty, hotspots).
 - **`build`**: `modules`, `dependencies`. **`source`**: the analysed commit.

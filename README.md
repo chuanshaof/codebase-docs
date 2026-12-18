@@ -162,7 +162,8 @@ then use 5-6 and `reference/` to look things up. The data model comes before the
 Without `--answer` it still writes every file: the tables are complete, the explanations are left out.
 
 With `--answer`, every name the model writes in backticks (class, method, path, table, config key,
-file) is checked against the graph (`codebase_docs/core/cite.py`). Names not in the code are marked
+file) is checked against the graph (`codebase_docs/core/cite.py`), including names the code holds only as text:
+short string literals without spaces (deploy ids, environment variable names, routes) and library constants. Names not in the code are marked
 "(not found in code)" in the docs and listed in `citations.md` next to `docs/` (not inside it).
 
 ### Check: `codebase_docs/core/deskcheck.py`: can someone learn the system from the docs?

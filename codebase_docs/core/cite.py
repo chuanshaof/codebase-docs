@@ -59,6 +59,11 @@ class Index:
                          + [k for k, _ in g['meta'].get('unresolved_top', [])]
                          + [a['name'] for n in g['nodes'] for a in n.get('annotations', [])])
         self.library = (set(re.findall(r'[A-Z][\w$]*', words)) | set(g['meta'].get('imported_names', []))) - set(self.types)
+        # names the code mentions only as text (graph meta.mentions) and the attributes of items it writes
+        mentions = set(g['meta'].get('mentions', [])) | {a for sh in g.get('item_shapes', {}).values()
+                                                         for a in list(sh['attributes']) + sh['keys']}
+        self.mentions = mentions | {m.split('.')[-1] for m in mentions if re.fullmatch(r'[A-Z]\w*\.[A-Z][A-Z0-9_]+', m)}
+        self.paths |= {m for m in mentions if m.startswith('/')}  # routes declared in deploy code
         self.fields = {f for t in G.types.values() for f in t['fields']} | {c for t in G.types.values() for c in t.get('constants', [])}
 
     @staticmethod
@@ -86,15 +91,19 @@ class Index:
             # endpoint: path params compared by position only; "..." stands for any prefix or rest
             pieces = [self.norm_path(x) for x in t.split('...') if x.strip('/')]
             paths = [self.norm_path(x) for x in self.paths]
+            if t == '/':
+                return 'path', '/' in paths  # the root route
             return 'path', any(all(pc in x for pc in pieces) for x in paths) if pieces else None
         if '/' in t or is_file and not t.endswith(('.sql', '.md')):
             pieces = [x.strip('/') for x in t.replace('*', '...').split('...') if x.strip('/')]
             has_ext = re.search(r'\.\w+$', t) is not None
-            hit = any(all(pc in f for pc in pieces) for f in self.files | self.dirs) or \
+            hit = any(m.endswith(t) for m in self.mentions if '/' in m) or any(all(pc in f for pc in pieces) for f in self.files | self.dirs) or \
                   (not has_ext and any(f.endswith(tuple(f'/{t}.{x}' for x in self.source_exts)) for f in self.files))
             return ('file', hit) if hit or has_ext else None  # extensionless misses are often views or templates
         if t in self.tables:
             return 'table', True
+        if t in self.mentions:
+            return 'mention', True
         if re.match(r'^[a-z][\w]*(\.[\w\[\]]+)*\.[\w\[\]]*-[\w\-\[\].]*$', t):  # hyphenated dotted key: config
             return 'config', t in self.keys or any(k.startswith(t + '.') for k in self.keys)
         if not IDENT.match(t):

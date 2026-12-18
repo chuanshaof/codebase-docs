@@ -13,8 +13,9 @@ public class OrdersStack extends Stack {
     public OrdersStack() {
         Table audit = new Table(this, "Audit", TableProps.builder().tableName("order_audit")
                 .partitionKey(Attribute.builder().name("orderId").type(AttributeType.STRING).build()).build());
-        Function ingest = Function.Builder.create(this, "IngestOrdersFunction").runtime(Runtime.JAVA_21)
+        Function ingest = Function.Builder.create(this, "IngestOrdersFunction").runtime(Runtime.JAVA_21).code(Code.fromAsset("../functions/target/function.zip"))
                 .handler("com.acme.orders.handler.IngestHandler::handleRequest").build();
         new CfnOutput(this, "ApiUrl", CfnOutputProps.builder().value("/orders/{id}").build());
+        new CfnOutput(this, "RootRoute", CfnOutputProps.builder().value("/").build());
     }
 }

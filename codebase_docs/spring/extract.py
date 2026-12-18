@@ -92,6 +92,10 @@ SQL_SHAPE = re.compile(r'\bSELECT\b.+\bFROM\b|\bUPDATE\s+[\w.]+\s+SET\b|\bINSERT
 SQL_OP_RE = re.compile(r'^\s*(SELECT|INSERT|UPDATE|DELETE|MERGE|WITH|CALL)\b', re.I)
 LOG_CALLS = {'print', 'println', 'printf', 'trace', 'debug', 'info', 'warn', 'warning', 'error', 'fatal', 'log'}
 GETENV_RE = re.compile(r'^System\.getenv\(\s*"([^"]+)"\s*\)$')  # a value set at deploy time: only its name is kept
+# names the code mentions only as text, for the citation check: short identifier- or path-like string literals
+# (deploy ids "ApiUrl", env names "TABLE_NAME", routes "/{id}"; no spaces, so no messages or SQL) and library
+# constants (Runtime.JAVA_21). Kept in graph.json only, never in the prompt.
+MENTION_RE = re.compile(r'"([A-Za-z_/$.][\w./{}$-]{0,59})"|\b([A-Z]\w*\.[A-Z][A-Z0-9_]+)\b')
 STRING_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
 types = {}      # fqn -> type dict (keys starting with _ are not written out)
@@ -980,7 +984,7 @@ def main():
     multi = len(roots) > 1
     if multi and len({r.name for r in roots}) < len(roots):
         sys.exit('[extract] ERROR: two repos share a folder name; paths would collide.')
-    parse_errors, loc, repos, nfiles = [], 0, [], 0
+    parse_errors, loc, repos, nfiles, mentions = [], 0, [], 0, set()
     for root in roots:
         files = sorted(p for p in root.rglob('*.java') if not SKIP_DIRS & set(p.relative_to(root).parts))
         kotlin = sorted(p for p in root.rglob('*.kt') if not SKIP_DIRS & set(p.relative_to(root).parts))
@@ -994,6 +998,8 @@ def main():
         prefix = root.name + '/' if multi else ''
         for f in files + kotlin:
             rel, err, n = (kt.parse_file if f.suffix == '.kt' else parse_file)(f, root, prefix)
+            if '/test/' not in '/' + rel:
+                mentions.update(x for pair in MENTION_RE.findall(f.read_text('utf-8', 'replace')) for x in pair if x)
             rloc += n
             if err:
                 parse_errors.append(rel)
@@ -1083,6 +1089,7 @@ def main():
                  'calls': dict(stats), 'call_resolution_rate': round(rate, 3),
                  'unresolved_top': [x for x in unresolved_samples.most_common(25) if x[1]],
                  # simple names of imported library classes (SpringApplication, StringUtils): cite.py treats them as known
+                 'mentions': sorted(mentions),
                  'imported_names': sorted({k for t in types.values() for k, full in t['_ctx']['imports'].items() if full not in types})},
         'build': {'modules': [m for r in repos for m in r['build']['modules']],
                   'dependencies': sorted({d for r in repos for d in r['build']['dependencies']})},

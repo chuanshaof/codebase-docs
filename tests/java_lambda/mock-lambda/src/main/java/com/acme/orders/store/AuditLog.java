@@ -23,6 +23,7 @@ public class AuditLog {
         Map<String, AttributeValue> item = new HashMap<>();
         item.put(ORDER_ID, AttributeValue.builder().s(orderId).build());
         item.put("at", AttributeValue.fromN(String.valueOf(System.currentTimeMillis())));
+        item.put("TTL", AttributeValue.fromN(String.valueOf(System.currentTimeMillis() / 1000 + 86400)));
         return item;
     }
 

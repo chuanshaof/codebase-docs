@@ -35,6 +35,18 @@ def deploy_cases():
         return sorted(h[:3] for h in x.deploy_handlers(Path(d)))
 
 
+def cite_cases(graph):
+    """Names the code mentions only as text (deploy setup ids, env var names, routes, library constants, item attributes)
+    are real; invented ones are flagged."""
+    sys.path.insert(0, str(CORE))
+    import cite
+    idx = cite.Index(graph)
+    real = ['ApiUrl', 'IngestOrdersFunction', 'AUDIT_TABLE', 'GET /orders/{id}', 'Runtime.JAVA_21', 'JAVA_21', 'TTL', 'target/function.zip', 'GET /']
+    fake = ['NoSuchStack', 'NO_SUCH_CONSTANT', 'GET /nowhere/{id}']
+    flagged = lambda tok: (idx.check(tok) or (None, True))[1] is False
+    return [t for t in real if flagged(t)], [t for t in fake if not flagged(t)]
+
+
 def duplicate_case():
     """Two copies of one app in one repo: the same class twice must be reported, not silently dropped."""
     with tempfile.TemporaryDirectory() as d:
@@ -99,12 +111,13 @@ checks = {
         not any(n.get('sql') for k, n in nodes.items() if 'OrdersStack' in k),
     'low-level DynamoDB items: keys and attributes the code writes, also through a helper that builds the item':
         g.get('item_shapes') == {
-            '${AUDIT_TABLE}': {'keys': ['orderId'], 'attributes': {'at': 'number', 'orderId': 'string'}},
+            '${AUDIT_TABLE}': {'keys': ['orderId'], 'attributes': {'TTL': 'number', 'at': 'number', 'orderId': 'string'}},
             'order_limits': {'keys': ['customerId'], 'attributes': {'customerId': 'string'}}},
-    'ask: the model is told the item shape': '- table `${AUDIT_TABLE}` items (inferred from writes): key orderId; at number, orderId string' in prompt,
+    'ask: the model is told the item shape': '- table `${AUDIT_TABLE}` items (inferred from writes): key orderId; TTL number, at number, orderId string' in prompt,
     'docs: every table on the readable data-model page, with the item shape when there is no entity class':
-        '| `${AUDIT_TABLE}` | - | key `orderId`; attributes this code writes: `at` number, `orderId` string |' in docs['2-data-model.md']
+        '| `${AUDIT_TABLE}` | - | key `orderId`; attributes this code writes: `TTL` number, `at` number, `orderId` string |' in docs['2-data-model.md']
         and '| `orders` | [OrderRecord]' in docs['2-data-model.md'],
+    'cite: names the code mentions only as text are real, invented ones are not': cite_cases(g) == ([], []),
     'docs: each function with the tables and services it reaches':
         '| lambda | SQSEvent, function IngestOrdersFunction | `IngestHandler.handleRequest`' in docs['reference/api.md']
         and re.search(r'`IngestHandler\.handleRequest` \([^)]*\) \| \$\{AUDIT_TABLE\}, orders \|  \| DynamoDbClient, DynamoDbTable, S3Client \|', docs['reference/api.md'])
