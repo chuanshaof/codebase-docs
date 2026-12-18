@@ -10,11 +10,14 @@ HERE = Path(__file__).resolve().parent
 MOCK = HERE.parent / 'mock-project'
 
 with tempfile.TemporaryDirectory() as d:
-    graph, digest = Path(d) / 'graph.json', Path(d) / 'digest.md'
+    graph, digest, small = Path(d) / 'graph.json', Path(d) / 'digest.md', Path(d) / 'small.md'
     subprocess.run([sys.executable, HERE / 'extract.py', MOCK, '-o', graph], check=True, capture_output=True)
     subprocess.run([sys.executable, HERE / 'report.py', graph, '-o', digest], check=True, capture_output=True)
+    run_small = subprocess.run([sys.executable, HERE / 'report.py', graph, '-o', small, '--budget', '1500'],
+                               check=True, capture_output=True, text=True)
     g = json.loads(graph.read_text('utf-8'))
     md = digest.read_text('utf-8')
+    small_md = small.read_text('utf-8')
 
 entries = {n['id'].split('.')[-1]: n['entry'] for n in g['nodes'] if n.get('entry')}
 checks = {
@@ -44,6 +47,7 @@ checks = {
     'JPQL aliases are not tables': 'findWithItems' in md and 'o.items' not in md and '[SQL SELECT Order]' in md,
     'copy-setters hidden, constant setters kept': 'setCustomerId' not in md.split('## Flows')[1].split('## Data')[0],
     'shared subtree printed once': md.count('- EXT JavaMailSender.send(msg)') == 1 and '(see above)' in md,
+    'budget respected': len(small_md) // 4 <= 1500 * 1.05 and 'WARNING' in run_small.stdout,
 }
 for name, ok in checks.items():
     print(('PASS ' if ok else 'FAIL ') + name)

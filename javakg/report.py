@@ -161,13 +161,13 @@ def main():
     rows += [f'| {t} | {w} |' for t, w in (entry_title(G, m) for m in entries)]
     sec['entries'] = '\n'.join(rows)
 
-    fl = ['## Flows (call trees from each entry point; getters and copy-setters hidden; each subtree shown once; EXT = external system, DB = repository)']
-    expanded = set()
-    for m in entries:
-        t, w = entry_title(G, m)
-        body = flow(G, m['id'], a.depth, expanded)
-        fl.append(f"### {t} -> {w}\n" + ('\n'.join(body) if body else '- (no project calls)'))
-    sec['flows'] = '\n'.join(fl)
+    def flows_at(depth):
+        expanded, parts = set(), []
+        for m in entries:
+            t, w = entry_title(G, m)
+            body = flow(G, m['id'], depth, expanded)
+            parts.append(f"### {t} -> {w}\n" + ('\n'.join(body) if body else '- (no project calls)'))
+        return parts
 
     # data and integrations
     d = ['## Data and integrations']
@@ -213,8 +213,10 @@ def main():
                      if m['kind'] == 'method' and not G.is_accessor(m)), key=lambda x: -x[0])
     sec['health'] = '\n'.join(
         ['## Possibly unused (no static references; check reflection, DI, config before deleting)']
-        + [f"- type {G.tname(t['id'])} ({t['file']})" for t in dead_t]
-        + [f"- method {G.tname(m['type'])}.{m['name']} ({G.types[m['type']]['file']}:{m['line']})" for m in dead_m]
+        + [f"- type {G.tname(t['id'])} ({t['file']})" for t in dead_t[:30]]
+        + ([f'- ... {len(dead_t) - 30} more types (graph.json)'] if len(dead_t) > 30 else [])
+        + [f"- method {G.tname(m['type'])}.{m['name']} ({G.types[m['type']]['file']}:{m['line']})" for m in dead_m[:30]]
+        + ([f'- ... {len(dead_m) - 30} more methods (graph.json)'] if len(dead_m) > 30 else [])
         + ['## Most-called methods'] + [f"- {G.tname(m['type'])}.{m['name']}: {n} callers" for n, m in fan_in[:10] if n > 1]
         + ['## Analysis gaps', f"- unresolved call receivers (top): {', '.join(f'{k} x{v}' for k, v in meta['unresolved_top'][:10])}"]
         + ([f"- files with syntax errors: {', '.join(meta['parse_errors'][:20])}"] if meta['parse_errors'] else []))
@@ -249,11 +251,29 @@ def main():
             lines.append('  methods: ' + '; '.join(sig))
         return '\n'.join(lines)
 
+    # flows get what is left after the small sections, minus 20% kept for the type catalog;
+    # too big -> lower the depth, then drop the last flows (they stay listed in the entry table)
+    fl_budget = int(a.budget * 0.8) - est_tokens('\n\n'.join(sec[k] for k in ('overview', 'entries', 'data', 'health')))
+    head = '## Flows (call trees from each entry point; getters and copy-setters hidden; each subtree shown once; EXT = external system, DB = repository)'
+    full = est_tokens('\n'.join(flows_at(a.depth)))
+    for depth in range(a.depth, 0, -1):
+        parts = flows_at(depth)
+        if est_tokens('\n'.join(parts)) <= fl_budget:
+            break
+    kept = []
+    for p in parts:
+        if est_tokens('\n'.join(kept + [p])) > fl_budget:
+            break
+        kept.append(p)
+    if len(kept) < len(parts):
+        kept.append(f'### ({len(parts) - len(kept)} more flows cut by budget; see the entry-point table)')
+    print(f'[report] flows: depth {depth}, {len(kept) if len(kept) == len(parts) else len(kept) - 1}/{len(parts)} shown')
+    if len(kept) < len(parts) or depth < a.depth:
+        print(f'[report] WARNING: budget {a.budget} too small for full flows: depth {a.depth} needs --budget {int((full + int(a.budget * 0.8) - fl_budget) / 0.8)}.')
+    sec['flows'] = head + '\n' + '\n'.join(kept)
+
     fixed = '\n\n'.join(sec[k] for k in ('overview', 'entries', 'flows', 'data', 'health'))
-    remaining = a.budget - est_tokens(fixed)
-    if remaining < 0:
-        print(f'[report] WARNING: flows+overview alone are ~{est_tokens(fixed)} tokens, over the {a.budget} budget. '
-              f'Lower --depth or raise --budget.')
+    remaining = a.budget - est_tokens(fixed) - 100  # 100: catalog heading + "types omitted" line
     ranked = sorted(G.types.values(), key=lambda t: -degree(t))
     cards, dropped = [], []
     for t in ranked:
@@ -265,10 +285,10 @@ def main():
             dropped.append(G.tname(t['id']))
     cat = ['## Type catalog (signatures only)'] + [c for _, c in sorted(cards)]
     if dropped:
-        cat.append(f"- (budget) {len(dropped)} more types omitted: {', '.join(dropped)}"[:2000])
+        cat.append(f"- (budget) {len(dropped)} more types omitted: {', '.join(dropped)}"[:300])
     text = fixed.replace(sec['health'], '\n'.join(cat) + '\n\n' + sec['health'])
     out.write_text(text + '\n', 'utf-8')
-    print(f'[report] flows: {len(entries)}, catalog: {len(cards)}/{len(G.types)} types, dead-code candidates: '
+    print(f'[report] catalog: {len(cards)}/{len(G.types)} types, dead-code candidates: '
           f'{len(dead_t)} types + {len(dead_m)} methods')
     print(f'[report] wrote {out} (~{est_tokens(text)} tokens, budget {a.budget})')
     if dropped:
