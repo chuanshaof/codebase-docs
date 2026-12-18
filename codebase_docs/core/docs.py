@@ -10,7 +10,7 @@ answer written by ask.py. Without --answer the docs still get written, with the 
 import argparse
 import json
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from itertools import takewhile
 from pathlib import Path
 
@@ -371,12 +371,17 @@ def main():
     r = [f"# {meta['root']}", nav, '', ans.get('README.md') or NO_ANSWER, '', '## Facts from the code',
          f"- {source_line(g)}",
          f"- {meta['files']} source files ({G.rules.LANGUAGES}), {meta['loc']} lines, {len(G.types)} types (tests excluded).",
-         f"- {len(http)} HTTP endpoints in {len(controllers)} controllers, {len(other)} other entry points "
-         f"(listeners, jobs, main): see [api](api.md).",
-         f"- {len(entities)} entities ({G.rules.ENTITY_KINDS}): see [data-model](data-model.md).",
+         (f"- {len(http)} HTTP endpoints in {len(controllers)} controllers, {len(other)} other entry points "
+          f"(listeners, jobs, main): see [api](api.md)." if http else
+          f"- {len(other)} entry points ({', '.join(f'{n} {k}' for k, n in sorted(Counter(m['entry']['kind'] for m in other).items()))}); "
+          f"no HTTP endpoints declared in the code: see [api](api.md)."),
+         f"- {len(entities)} entities ({G.rules.ENTITY_KINDS})"
+         + (f", {len(g.get('item_shapes', {}))} tables with no entity class (item structure inferred from writes)"
+            if g.get('item_shapes') else '') + ": see [data-model](data-model.md).",
          '- Modules: ' + '; '.join(f"`{m['artifact']}` {m.get('version') or ''} ({m['file']})" for m in b['modules']),
          '- Main dependencies: ' + ', '.join(sorted({d.split(':')[1] if ':' in d else d for d in b['dependencies']})),
-         '- Config files: ' + ', '.join(f'`{f}`' for f in g['config_keys']) + ' (keys in [integrations](integrations.md))']
+         '- Config files: ' + (', '.join(f'`{f}`' for f in g['config_keys']) + ' (keys in [integrations](integrations.md))'
+                               if g['config_keys'] else 'none found')]
     written['README.md'] = r
 
     lay = diagrams.layers(G)
@@ -419,8 +424,9 @@ def main():
     written['api.md'] = ['# API', nav, '',
         f"{len(http)} HTTP endpoints, grouped by business area. **changes** = tables the endpoint may write "
         '(\"reads only\" when it writes none). Every detail per endpoint (tables read, outside systems, classes it goes '
-        'through): [reference/api](reference/api.md).' if http else 'No HTTP endpoints. Every detail per entry point '
-        '(tables read, outside systems, classes it goes through): [reference/api](reference/api.md).'] + (
+        'through): [reference/api](reference/api.md).' if http else 'No HTTP endpoints declared in the code. Every detail per entry point '
+        '(tables read, outside systems, classes it goes through): [reference/api](reference/api.md). Routes set outside '
+        'the code, such as in deploy config, are not read: a function behind an HTTP route shows as its trigger here.'] + (
         diagrams.endpoint_index(G, http, reach, ctrl_notes) if http else []) + (
         ['', '## Other entry points', '| trigger | handler | changes |', '|---|---|---|'] +
         [f"| {m['entry']['kind']} {m['entry'].get('detail', '')} | `{G.tname(m['type'])}.{m['name']}` | "

@@ -125,7 +125,11 @@ checks = {
     'docs: data model keys, Lambda gaps, answer merged': 'DynamoDB keys: partition `orderId`' in docs['reference/data-model.md']
         and 'Not visible: deploy-time wiring' in docs['4-risks.md'] and 'README-TEXT' in docs['0-overview.md']
         and 'ENT-NOTE' in docs['reference/data-model.md'] and 'WARNING' not in run_docs.stdout and 'answer parts found: 5/5' in run_docs.stdout,
-    'docs: no empty endpoint or controller sections when there is no HTTP': 'No HTTP endpoints.' in docs['5-api.md']
+    'docs: overview counts functions and inferred tables, no empty config line':
+        '- 2 entry points (2 lambda); no HTTP endpoints declared in the code' in docs['0-overview.md']
+        and '1 entities (JPA and DynamoDB), 2 tables with no entity class (item structure inferred from writes)' in docs['0-overview.md']
+        and '- Config files: none found' in docs['0-overview.md'],
+    'docs: no empty endpoint or controller sections when there is no HTTP': 'No HTTP endpoints declared in the code.' in docs['5-api.md']
         and 'Areas:' not in docs['5-api.md'] and '## Controllers' not in docs['reference/api.md'],
 }
 for name, ok in checks.items():
