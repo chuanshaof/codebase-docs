@@ -12,12 +12,16 @@ Java repo ──(1) extract.py──> graph.json ──(2) report.py──> dige
                                                          token-budgeted      cost-capped         for people
 ```
 
-Stages 1, 2 and 4 run locally and cost no tokens. Stage 3 is the only paid step.
+Stages 1, 2 and 4 run locally and cost no tokens. Stage 3 is the only paid step. Two local checks
+follow: `docs.py` checks every name the model cites against the graph (`citations.md`), and
+`deskcheck.py` tests whether a fresh reader can answer real questions from `docs/` alone.
 **What you read is `docs/`.** `graph.json`, `digest.md` and `prompt.md` are inputs for the model.
 
 ### Stage 1: `javakg/extract.py`: parse and resolve
 
-- Parses every `.java` file with tree-sitter. No compile is needed, no dependency jars, and a broken
+- Parses every `.java` and `.kt` file with tree-sitter (Kotlin through `javakg/kotlin.py`: classes,
+  objects, companions, constructor injection, top-level functions; Kotlin and Java calls resolve
+  across each other). No compile is needed, no dependency jars, and a broken
   build still works. Files with syntax errors are reported and give a partial graph.
 - **Nodes:** types (class, interface, enum, record, nested), methods, inherited framework methods
   (for example `OrderRepository.save` from `JpaRepository`), and external collaborators called through
@@ -30,6 +34,14 @@ Stages 1, 2 and 4 run locally and cost no tokens. Stage 3 is the only paid step.
   path and verb, `@Scheduled`, Kafka/Rabbit/JMS/SQS listeners, `@EventListener`, `main`, servlets,
   `MessageListener`, Quartz `Job`, `CommandLineRunner`), repository-to-entity-to-table mapping, raw SQL
   tables, `@Value`/`@ConfigurationProperties` keys, Maven/Gradle modules and dependencies.
+- **Several repos as one system:** `extract.py repoA repoB ...` prefixes files with the repo name and
+  links the repos: Feign clients and literal URLs in RestTemplate/WebClient calls to the endpoint they
+  hit, Kafka/Rabbit/JMS/SQS sends to the listener on that topic. Unmatched outside calls are listed.
+- **AWS:** Lambda handlers (`RequestHandler`, `RequestStreamHandler`) are entry points; DynamoDB
+  entities, keys and reads/writes (SDK v1 mapper, v2 enhanced client) show up as data.
+- **History and pin:** records the analysed commit, branch, dirty state, Java/Spring Boot/Kotlin
+  versions, and change hotspots (files with most commits and fix commits in 12 months). A shallow
+  clone gets a warning: no hotspots without history.
 - **Config files:** only the keys of `application*.yml/.properties` are read. Values are never read,
   so secrets cannot reach the digest.
 - **Report:** prints the call resolution rate, the top unresolved receivers and parse errors. It
@@ -94,6 +106,20 @@ then use 4-6 to look things up.
 
 Without `--answer` it still writes every file: the tables are complete, the explanations are left out.
 
+With `--answer`, every name the model writes in backticks (class, method, path, table, config key,
+file) is checked against the graph (`javakg/cite.py`). Names not in the code are marked
+"(not found in code)" in the docs and listed in `citations.md` next to `docs/` (not inside it).
+
+### Check: `javakg/deskcheck.py`: can someone learn the system from the docs?
+
+1. `deskcheck.py out/graph.json` makes questions from the graph whose answers are known, and writes
+   `deskcheck-prompt.md` (the docs plus the questions).
+2. A fresh reader (the API, or a subagent with no other context) answers from that file only and
+   writes `GAP: ...` lines where the docs were silent.
+3. `deskcheck.py out/graph.json --grade answer.md` counts the classes and tables named against the
+   graph and writes `deskcheck.md`: hits, misses and the gaps. The gaps say what the docs or the task
+   in `ask.py` should cover better.
+
 ## How the docs are made, step by step
 
 Nothing in `docs/` is edited by hand. Every file comes from the scripts and one model answer.
@@ -138,6 +164,10 @@ Source only, never built. The rate counts production code; test code is reported
 | mock-project | 24 | 94% | 8 | fits in 30k |
 | spring-petclinic | 50 | 97% | 18 | fits in 30k (3.7k tokens) |
 | shopizer | 1,210 | 99% | 316 | `--budget 73720` (full digest about 200k) |
+| spring-petclinic-kotlin | 38 `.kt` | 90% | 19 | fits in 30k |
+
+Desk check of the generated docs: petclinic 7/7 classes and 3/3 tables named, 12 gaps; shopizer
+10/24 classes and 5/14 tables, 13 gaps (flows outside the documented few, truncated table lists).
 
 "Classified" includes calls the tool marks as library noise. Links between project classes were not
 hand-checked against the source.
@@ -151,12 +181,16 @@ python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Window
 .venv/Scripts/python javakg/ask.py out/graph.json --repo <path-to-java-repo>          # dry run: cost, out/prompt.md
 .venv/Scripts/python javakg/ask.py out/graph.json --repo <path-to-java-repo> --send   # the paid call -> out/answer.md, out/docs/
 .venv/Scripts/python javakg/docs.py out/graph.json [--answer out/answer.md]   # docs/ only, free
-.venv/Scripts/python javakg/selfcheck.py        # 35 checks against mock-project/ (no API call)
+.venv/Scripts/python javakg/selfcheck.py        # 49 checks against mock-project/ + mock-notifier/ (no API call)
+.venv/Scripts/python javakg/extract.py <repoA> <repoB> -o out/system/graph.json   # several repos as one system
+.venv/Scripts/python javakg/deskcheck.py out/graph.json [--grade out/deskcheck-answer.md]
 ```
 
 `mock-project/` is a stand-in Spring Boot order service. It has REST, a webhook, Kafka in and out,
 a scheduler, JPA plus raw JDBC, a REST client, mail, an interface with 1 and with 2 implementations,
-a legacy servlet, a static import, a logger, a JPQL `@Query`, a `catch` and dead code.
+a legacy servlet, a static import, a logger, a JPQL `@Query`, a `catch` and dead code, a Lambda
+handler, DynamoDB entities and a Feign client. `mock-notifier/` is a second service (Java and Kotlin)
+that the first calls over HTTP and Kafka, for the multi-repo checks.
 
 ## Known limits (static analysis)
 
