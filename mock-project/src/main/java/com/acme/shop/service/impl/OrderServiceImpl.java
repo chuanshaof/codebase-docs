@@ -51,7 +51,7 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public void cancel(Long id) {
-        Order order = findOrder(id);
+        Order order = orderRepository.findWithItems(id);
         try {
             order.getItems().forEach(i -> inventoryService.release(i.getSku(), i.getQuantity()));
         } catch (IllegalStateException e) {

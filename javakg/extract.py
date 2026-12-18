@@ -44,7 +44,10 @@ TRIGGERS = {'Scheduled': 'schedule', 'KafkaListener': 'kafka', 'RabbitListener':
 ENTRY_SUPERTYPES = {'HttpServlet': {'doGet', 'doPost', 'doPut', 'doDelete', 'service'},
                     'MessageListener': {'onMessage'}, 'Job': {'execute'},
                     'CommandLineRunner': {'run'}, 'ApplicationRunner': {'run'}}
-SQL_TABLE_RE = re.compile(r'\b(?:FROM|JOIN|UPDATE|INTO|TABLE)\s+([A-Za-z_][\w.]*)', re.I)
+SQL_TABLE_RE = re.compile(r'\b(?:FROM|JOIN(?:\s+FETCH)?|UPDATE|INTO|TABLE)\s+([A-Za-z_][\w.]*)', re.I)
+# aliases a query defines ("from Product p", "join p.categories c"), so "c.descriptions" is known as a path, not a table
+SQL_ALIAS_RE = re.compile(r'\b(?:FROM|JOIN(?:\s+FETCH)?)\s+[\w.]+\s+(?:AS\s+)?([A-Za-z_]\w*)', re.I)
+SQL_WORDS = {'WHERE', 'LEFT', 'RIGHT', 'INNER', 'OUTER', 'JOIN', 'ON', 'ORDER', 'GROUP', 'SET', 'VALUES', 'FETCH', 'SELECT', 'AND', 'OR'}
 SQL_OP_RE = re.compile(r'^\s*(SELECT|INSERT|UPDATE|DELETE|MERGE|WITH|CALL)\b', re.I)
 STRING_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
@@ -473,10 +476,8 @@ class Body:
 
     def run(self, node):
         body = node.child_by_field_name('body') if node is not None else None
-        if body is None:
-            return
         sql = []
-        for n in preorder(body):
+        for n in (preorder(body) if body is not None else ()):  # no body: still read @Query below
             k = n.type
             if k == 'local_variable_declaration' or k == 'resource':
                 raw = txt(n.child_by_field_name('type'))
@@ -522,9 +523,13 @@ class Body:
         for a in self.m.get('annotations', []):  # @Query("select ...") on repository methods
             if a['name'] in ('Query', 'Select', 'Update', 'Insert', 'Delete', 'NamedQuery'):
                 sql += strings(a['args'].get('value', ''))
-        if sql:
-            self.m['sql'] = [{'op': (SQL_OP_RE.match(s).group(1).upper() if SQL_OP_RE.match(s) else '?'),
-                              'tables': sorted(set(SQL_TABLE_RE.findall(s)))} for s in sql]
+        if sql:  # one entry per method: string pieces of one query are often split across literals
+            ops = sorted({SQL_OP_RE.match(s).group(1).upper() for s in sql if SQL_OP_RE.match(s)}) or ['?']
+            aliases = {a for s in sql for a in SQL_ALIAS_RE.findall(s) if a.upper() not in SQL_WORDS}
+            tables = sorted({t for s in sql for t in SQL_TABLE_RE.findall(s)
+                             if t.split('.')[0] not in aliases and t.upper() not in ('SELECT', 'FETCH', 'WHERE', 'SET')})  # "Order" can be a table
+            if tables:
+                self.m['sql'] = [{'op': ','.join(ops), 'tables': tables}]
 
 
 # ---------------------------------------------------------------- build files and config (keys only, never values)

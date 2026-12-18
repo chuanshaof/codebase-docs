@@ -41,6 +41,7 @@ checks = {
     'logger is not an integration': 'Logger' not in md and 'EXT Logger' not in md,
     'catch var, enum constant, library chain resolved': not any(k.startswith(('e.', 'OrderStatus.', 'OrderStatus.CANCELLED')) or 'toLowerCase' in k
                                                                 for k, _ in g['meta']['unresolved_top']),
+    'JPQL aliases are not tables': 'findWithItems' in md and 'o.items' not in md and '[SQL SELECT Order]' in md,
 }
 for name, ok in checks.items():
     print(('PASS ' if ok else 'FAIL ') + name)
