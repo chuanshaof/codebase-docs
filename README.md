@@ -29,9 +29,28 @@ follow: `docs.py` checks every name the model cites against the graph (`citation
 `deskcheck.py` tests whether a fresh reader can answer real questions from `docs/` alone.
 **What you read is `docs/`.** `graph.json`, `digest.md` and `prompt.md` are inputs for the model.
 
-### Stage 1: `codebase_docs/extract.py`: parse and resolve
+## Layout
 
-- Parses every `.java` and `.kt` file with tree-sitter (Kotlin through `codebase_docs/kotlin.py`: classes,
+```
+codebase_docs/core/     stages 2-4 and the checks: graph.json -> digest, prompt, docs. Shared by every stack.
+codebase_docs/spring/   stage 1 for Spring: Java and Kotlin repo -> graph.json
+skills/spring/          the /codebase-docs:spring skill (SKILL.md, setup.sh)
+tests/spring/           selfcheck.py and the mock repos it runs on
+```
+
+`graph.json` is the contract between a stack and the core: a stack only has to write it (nodes and
+edges as in Stage 1 below). To add a stack, say `fastapi`, add `codebase_docs/fastapi/extract.py`,
+`skills/fastapi/` and `tests/fastapi/`, and its parser to `requirements.txt`.
+
+The core still has some Spring knowledge in it. A second stack will need these moved behind the stack:
+the system prompt in `core/ask.py` ("a Java (Maven, Spring) codebase"), the annotation names in
+`core/report.py` (`Transactional`, `Async`, ...) and its stack names, and in `core/docs.py` the
+`@ModelAttribute` pre-handlers, JPA relation annotations, the Spring Data repository special cases,
+`@Profile`/`@Conditional*` config, and the "Spring wiring" wording in the gaps section.
+
+### Stage 1: `codebase_docs/spring/extract.py`: parse and resolve
+
+- Parses every `.java` and `.kt` file with tree-sitter (Kotlin through `codebase_docs/spring/kotlin.py`: classes,
   objects, companions, constructor injection, top-level functions; Kotlin and Java calls resolve
   across each other). No compile is needed, no dependency jars, and a broken
   build still works. Files with syntax errors are reported and give a partial graph.
@@ -61,7 +80,7 @@ follow: `docs.py` checks every name the model cites against the graph (`citation
 - **Other frameworks:** all framework knowledge sits in the tables at the top of the file
   (`ROLE_ANNOTATIONS`, `HTTP_VERBS`, `TRIGGERS`, `ENTRY_SUPERTYPES`). Add your stack there.
 
-### Stage 2: `codebase_docs/report.py`: flows and digest
+### Stage 2: `codebase_docs/core/report.py`: flows and digest
 
 `digest.md` has these sections, in order of value:
 
@@ -84,7 +103,7 @@ follow: `docs.py` checks every name the model cites against the graph (`citation
 down, then the last flows are dropped; dropped flows stay in the entry-point table. When that happens,
 the report prints the `--budget` that gives full flows.
 
-### Stage 3: `codebase_docs/ask.py`: one LLM call
+### Stage 3: `codebase_docs/core/ask.py`: one LLM call
 
 - Sends the full digest plus source excerpts in one request. The answer comes in parts marked
   `=== name ===`: README, architecture, flows, risks, plus one line per controller and per entity.
@@ -101,7 +120,7 @@ the report prints the `--budget` that gives full flows.
   (as of 2026-11); check them.
 - With `--send`, saves `out/answer.md` and runs stage 4.
 
-### Stage 4: `codebase_docs/docs.py`: docs for people
+### Stage 4: `codebase_docs/core/docs.py`: docs for people
 
 Writes `docs/` with 7 linked files plus `docs/reference/`. Diagrams are Mermaid: GitHub and GitLab draw them; in VS Code install a Mermaid preview extension. The number is the reading order: read 0-4 top to bottom,
 then use 5-6 and `reference/` to look things up. The data model comes before the flows because the flows name its tables, and because people new to a codebase first ask which class stands for a business concept (Sillito et al., FSE 2006).
@@ -120,10 +139,10 @@ then use 5-6 and `reference/` to look things up. The data model comes before the
 Without `--answer` it still writes every file: the tables are complete, the explanations are left out.
 
 With `--answer`, every name the model writes in backticks (class, method, path, table, config key,
-file) is checked against the graph (`codebase_docs/cite.py`). Names not in the code are marked
+file) is checked against the graph (`codebase_docs/core/cite.py`). Names not in the code are marked
 "(not found in code)" in the docs and listed in `citations.md` next to `docs/` (not inside it).
 
-### Check: `codebase_docs/deskcheck.py`: can someone learn the system from the docs?
+### Check: `codebase_docs/core/deskcheck.py`: can someone learn the system from the docs?
 
 1. `deskcheck.py out/graph.json` makes questions from the graph whose answers are known, and writes
    `deskcheck-prompt.md` (the docs plus the questions).
@@ -166,7 +185,7 @@ searches, commands or browsing. Follow the instructions and the task exactly, in
 === name === marker lines. Write only your answer to <path>/answer.md.
 ```
 
-Then run `python codebase_docs/docs.py <path>/graph.json --answer <path>/answer.md`.
+Then run `python codebase_docs/core/docs.py <path>/graph.json --answer <path>/answer.md`.
 
 ## Tested on
 
@@ -189,20 +208,20 @@ hand-checked against the source.
 
 ```sh
 python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Windows path; bin/ on Linux/mac
-.venv/Scripts/python codebase_docs/extract.py <path-to-java-repo> -o out/graph.json
-.venv/Scripts/python codebase_docs/report.py out/graph.json --budget 30000 --depth 8
-.venv/Scripts/python codebase_docs/ask.py out/graph.json --repo <path-to-java-repo>          # dry run: cost, out/prompt.md
-.venv/Scripts/python codebase_docs/ask.py out/graph.json --repo <path-to-java-repo> --send   # the paid call -> out/answer.md, out/docs/
-.venv/Scripts/python codebase_docs/docs.py out/graph.json [--answer out/answer.md]   # docs/ only, free
-.venv/Scripts/python codebase_docs/selfcheck.py        # checks against mock-project/ + mock-notifier/ (no API call)
-.venv/Scripts/python codebase_docs/extract.py <repoA> <repoB> -o out/system/graph.json   # several repos as one system
-.venv/Scripts/python codebase_docs/deskcheck.py out/graph.json [--grade out/deskcheck-answer.md]
+.venv/Scripts/python codebase_docs/spring/extract.py <path-to-java-repo> -o out/graph.json
+.venv/Scripts/python codebase_docs/core/report.py out/graph.json --budget 30000 --depth 8
+.venv/Scripts/python codebase_docs/core/ask.py out/graph.json --repo <path-to-java-repo>          # dry run: cost, out/prompt.md
+.venv/Scripts/python codebase_docs/core/ask.py out/graph.json --repo <path-to-java-repo> --send   # the paid call -> out/answer.md, out/docs/
+.venv/Scripts/python codebase_docs/core/docs.py out/graph.json [--answer out/answer.md]   # docs/ only, free
+.venv/Scripts/python tests/spring/selfcheck.py      # checks against tests/spring/mock-project/ + mock-notifier/ (no API call)
+.venv/Scripts/python codebase_docs/spring/extract.py <repoA> <repoB> -o out/system/graph.json   # several repos as one system
+.venv/Scripts/python codebase_docs/core/deskcheck.py out/graph.json [--grade out/deskcheck-answer.md]
 ```
 
-`mock-project/` is a stand-in Spring Boot order service. It has REST, a webhook, Kafka in and out,
+`tests/spring/mock-project/` is a stand-in Spring Boot order service. It has REST, a webhook, Kafka in and out,
 a scheduler, JPA plus raw JDBC, a REST client, mail, an interface with 1 and with 2 implementations,
 a legacy servlet, a static import, a logger, a JPQL `@Query`, a `catch` and dead code, a Lambda
-handler, DynamoDB entities and a Feign client. `mock-notifier/` is a second service (Java and Kotlin)
+handler, DynamoDB entities and a Feign client. `tests/spring/mock-notifier/` is a second service (Java and Kotlin)
 that the first calls over HTTP and Kafka, for the multi-repo checks.
 
 ## Known limits (static analysis)

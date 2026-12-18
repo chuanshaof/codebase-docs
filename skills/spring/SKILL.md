@@ -32,8 +32,8 @@ leading `/c/` as `C:/`).
 ## 2. Analyze (free, local)
 
 ```sh
-"$PY" -I "$J/extract.py" <repo> [<repo2> ...] -o "<out>/graph.json"
-"$PY" -I "$J/ask.py" "<out>/graph.json" --repo <first repo>      # dry run: writes <out>/prompt.md, sends nothing
+"$PY" -I "$J/spring/extract.py" <repo> [<repo2> ...] -o "<out>/graph.json"
+"$PY" -I "$J/core/ask.py" "<out>/graph.json" --repo <first repo>      # dry run: writes <out>/prompt.md, sends nothing
 ```
 Relay what extract prints: files, types, entry points, call resolution rate. Warn loudly if it finds no entry points
 or the resolution rate is under 80%: the docs will be thin.
@@ -54,7 +54,7 @@ Do not add your own summary of the code to that prompt: the subagent must work f
 ## 4. Build the docs (free, local)
 
 ```sh
-"$PY" -I "$J/docs.py" "<out>/graph.json" --answer "<out>/answer.md"
+"$PY" -I "$J/core/docs.py" "<out>/graph.json" --answer "<out>/answer.md"
 ```
 Relay the `answer parts found` and `citations` lines. Names the model cited that are not in the code are marked
 "(not found in code)" in the docs and listed in `<out>/citations.md`: name them to the user.

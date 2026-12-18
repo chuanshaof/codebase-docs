@@ -8,7 +8,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent  # tests/spring: this file and its mock repos
+ROOT = HERE.parents[1]
+CORE = ROOT / 'codebase_docs' / 'core'  # graph -> digest, prompt, docs: same for every stack
+STACK = ROOT / 'codebase_docs' / 'spring'  # repo -> graph for Spring (Java, Kotlin)
 REF = {'api.md': 'reference/api.md', 'data-model.md': 'reference/data-model.md'}
 
 
@@ -19,7 +22,7 @@ def read_docs(folder):
         if (Path(folder) / ref).exists():
             pages[page] = pages.get(page, '') + '\n' + (Path(folder) / ref).read_text('utf-8')
     return pages
-MOCK = HERE.parent / 'mock-project'
+MOCK = HERE / 'mock-project'
 
 def make_history(dst):
     """Copy the mock into a throwaway git repo with two commits, so history checks never depend on this repo's own git."""
@@ -38,49 +41,49 @@ with tempfile.TemporaryDirectory() as d:
     MOCK_GIT = str(Path(d) / 'mock')
     make_history(MOCK_GIT)
     graph, digest, small = Path(d) / 'graph.json', Path(d) / 'digest.md', Path(d) / 'small.md'
-    subprocess.run([sys.executable, HERE / 'extract.py', MOCK_GIT, '-o', graph], check=True, capture_output=True)
-    subprocess.run([sys.executable, HERE / 'report.py', graph, '-o', digest], check=True, capture_output=True)
-    run_small = subprocess.run([sys.executable, HERE / 'report.py', graph, '-o', small, '--budget', '1500'],
+    subprocess.run([sys.executable, STACK / 'extract.py', MOCK_GIT, '-o', graph], check=True, capture_output=True)
+    subprocess.run([sys.executable, CORE / 'report.py', graph, '-o', digest], check=True, capture_output=True)
+    run_small = subprocess.run([sys.executable, CORE / 'report.py', graph, '-o', small, '--budget', '1500'],
                                check=True, capture_output=True, text=True)
     g = json.loads(graph.read_text('utf-8'))
     md = digest.read_text('utf-8')
     small_md = small.read_text('utf-8')
     env = {k: v for k, v in __import__('os').environ.items() if k not in ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN')}
-    run_ask = subprocess.run([sys.executable, HERE / 'ask.py', graph, '--repo', MOCK], env=env,
+    run_ask = subprocess.run([sys.executable, CORE / 'ask.py', graph, '--repo', MOCK], env=env,
                              check=True, capture_output=True, text=True)
     prompt = (Path(d) / 'prompt.md').read_text('utf-8')
     answer = Path(d) / 'answer.md'  # a hand-written answer in the format the task asks for
     answer.write_text('=== README.md ===\nREADME-TEXT, see `OrderServiceImpl.placeOrder` and `OrderServiceImpl.refundEverything`\n=== architecture.md ===\nARCH-TEXT\n=== flows.md ===\nFLOW-TEXT\n'
                       '=== risks.md ===\nRISK-TEXT\n=== controllers ===\n- OrderController: CTRL-NOTE\n'
                       '=== entities ===\n- Order: ENT-NOTE\n', 'utf-8')
-    run_docs = subprocess.run([sys.executable, HERE / 'docs.py', graph, '--answer', answer, '-o', Path(d) / 'docs'],
+    run_docs = subprocess.run([sys.executable, CORE / 'docs.py', graph, '--answer', answer, '-o', Path(d) / 'docs'],
                               check=True, capture_output=True, text=True)
     docs = read_docs(Path(d) / 'docs')
     # two repos of one system, linked by a Feign call and a Kafka topic
-    shutil.copytree(HERE.parent / 'mock-notifier', Path(d) / 'mock-notifier')
+    shutil.copytree(HERE / 'mock-notifier', Path(d) / 'mock-notifier')
     multi_graph = Path(d) / 'multi' / 'graph.json'
-    run_multi = subprocess.run([sys.executable, HERE / 'extract.py', MOCK_GIT, Path(d) / 'mock-notifier', '-o', multi_graph],
+    run_multi = subprocess.run([sys.executable, STACK / 'extract.py', MOCK_GIT, Path(d) / 'mock-notifier', '-o', multi_graph],
                                check=True, capture_output=True, text=True)
-    subprocess.run([sys.executable, HERE / 'docs.py', multi_graph], check=True, capture_output=True)
+    subprocess.run([sys.executable, CORE / 'docs.py', multi_graph], check=True, capture_output=True)
     mg = json.loads(multi_graph.read_text('utf-8'))
     mdocs = read_docs(multi_graph.parent / 'docs')
     mpages = {re.sub(r'^\d+-', '', p.name): p.read_text('utf-8') for p in (multi_graph.parent / 'docs').glob('*.md')}  # readable pages alone
     mnames = sorted(p.name for p in (multi_graph.parent / 'docs').glob('*.md'))  # the stripped keys above hide numbering
     # desk check: questions from the graph, a docs-only answer, graded against the graph
-    run_desk = subprocess.run([sys.executable, HERE / 'deskcheck.py', multi_graph], capture_output=True, text=True)
+    run_desk = subprocess.run([sys.executable, CORE / 'deskcheck.py', multi_graph], capture_output=True, text=True)
     desk_prompt = (multi_graph.parent / 'deskcheck-prompt.md').read_text('utf-8') if run_desk.returncode == 0 else ''
     (multi_graph.parent / 'answer-desk.md').write_text(
         '## Q1\n`PaymentWebhookController` calls `PaymentService`, which saves to `OrderRepository` (table `orders`).\n'
         'GAP: the docs do not say what happens after the payment event is published\n'
         '## Q4\n`OrderExpiryJob.run` calls `OrderService.expireStale`, `OrderRepository`, `orders`.\n', 'utf-8')
-    run_grade = subprocess.run([sys.executable, HERE / 'deskcheck.py', multi_graph, '--grade', multi_graph.parent / 'answer-desk.md'],
+    run_grade = subprocess.run([sys.executable, CORE / 'deskcheck.py', multi_graph, '--grade', multi_graph.parent / 'answer-desk.md'],
                                capture_output=True, text=True)
     desk = (multi_graph.parent / 'deskcheck.md').read_text('utf-8') if run_grade.returncode == 0 else ''
     citations = (Path(d) / 'citations.md').read_text('utf-8') if (Path(d) / 'citations.md').exists() else ''
 
 def cite_cases(graph):
     """cite.Index on the multi-repo mock graph: names that exist must not be flagged, invented ones must."""
-    sys.path.insert(0, str(HERE))
+    sys.path.insert(0, str(CORE))
     import cite
     idx = cite.Index(graph)
     real = ['SpringApplication.run', '.../shop/domain/Order.java', 'GET', 'ORDERS_PAID', 'POST /api/orders',
@@ -92,7 +95,7 @@ def cite_cases(graph):
 
 def flow_diagram_case(graph):
     """docs.flows_with_diagrams on a flow whose trigger is an endpoint: a mermaid block with the classes and writes."""
-    sys.path.insert(0, str(HERE))
+    sys.path.insert(0, str(CORE))
     import docs
     from report import Graph
     if not hasattr(docs, 'flows_with_diagrams'):
@@ -106,14 +109,14 @@ def stale_left():
         (Path(tmp) / 'docs').mkdir()
         (Path(tmp) / 'docs' / '9-old-page.md').write_text('old', 'utf-8')
         (Path(tmp) / 'graph.json').write_text(json.dumps(mg), 'utf-8')  # the checks run after the main temp folder is gone
-        subprocess.run([sys.executable, '-I', str(HERE / 'docs.py'), 'graph.json', '-o', 'docs'],  # relative, as people type it
+        subprocess.run([sys.executable, '-I', str(CORE / 'docs.py'), 'graph.json', '-o', 'docs'],  # relative, as people type it
                        check=True, capture_output=True, text=True, cwd=tmp)
         return (Path(tmp) / 'docs' / '9-old-page.md').exists()
 
 
 def cascade_case():
     """cascaded() on a hand-built entity graph: P has relations with each cascade kind, A cascades on to B."""
-    sys.path.insert(0, str(HERE))
+    sys.path.insert(0, str(CORE))
     import docs
     if not hasattr(docs, 'cascaded'):
         return None

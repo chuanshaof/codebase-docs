@@ -862,7 +862,7 @@ def main():
         if not files and not kotlin:
             sys.exit(f'[extract] ERROR: no .java or .kt files found in {root}. Wrong root?')
         if kotlin:
-            import kotlin as kt  # noqa: E402  (codebase_docs/kotlin.py; needs tree-sitter-kotlin)
+            import kotlin as kt  # noqa: E402  (codebase_docs/spring/kotlin.py; needs tree-sitter-kotlin)
             kt.init(sys.modules[__name__])
         before, rloc = set(types), 0
         prefix = root.name + '/' if multi else ''
