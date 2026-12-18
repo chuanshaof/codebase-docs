@@ -152,13 +152,13 @@ def main():
     if not repo.is_dir():
         sys.exit(f'[ask] ERROR: --repo {repo} is not a directory')
     g = json.loads(graph_path.read_text('utf-8'))
+    rules = load_rules(g)  # before report.py runs: its error for an unknown stack would be swallowed in its captured output
 
     # uncut by default: the model has room and the cost check below is the limit; --digest-tokens for small contexts
     digest_path = outdir / ('digest-full.md' if not a.digest_tokens else f'digest-{a.digest_tokens}.md')
     subprocess.run([sys.executable, Path(__file__).with_name('report.py'), graph_path, '-o', digest_path,
                     '--budget', str(a.digest_tokens or 100000000)], check=True, capture_output=True)
     digest = digest_path.read_text('utf-8')
-    rules = load_rules(g)
     system = SYSTEM.format(stack=rules.PROMPT_STACK, data_access_how=rules.DATA_ACCESS_HOW)
     src, ranked, missing = excerpts(g, repo, a.source_tokens, rules)
     data, ndata = data_access(graph_path, a.data_tokens)
