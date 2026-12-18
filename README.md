@@ -8,6 +8,16 @@ One skill per stack. Today: **Spring** (Java and Kotlin, Maven or Gradle). To ad
 the tool, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 
+## Example: Shopizer
+
+[Shopizer](https://github.com/shopizer-ecommerce/shopizer) is an open-source Spring Boot e-commerce
+platform (1,204 Java files, 315 entry points). Its docs were made by `/codebase-docs:spring` and
+committed to a public fork: **[chuanshaof/shopizer → codebase-docs/](https://github.com/chuanshaof/shopizer/tree/3.2.7/codebase-docs)**
+(start at [0-overview.md](https://github.com/chuanshaof/shopizer/blob/3.2.7/codebase-docs/0-overview.md)).
+The model saw a cut digest (about 62k tokens, see the skill's step 2), so the explanations cover the
+main flows. The tables list all endpoints and entities. Of the 202 names the model cited, 197 were found in
+the code; the 5 not found are URL patterns from the security config.
+
 ## Use it from Claude Code (plugin)
 
 ```
@@ -191,9 +201,8 @@ Source only, never built. The rate counts production code; test code is reported
 
 | Repo | Files | Calls classified | Entry points | Full-depth flows need |
 |---|---|---|---|---|
-| mock-project | 24 | 94% | 8 | fits in 30k |
 | spring-petclinic | 50 | 97% | 18 | fits in 30k (3.7k tokens) |
-| shopizer | 1,210 | 99% | 316 | `--budget 73720` (full digest about 200k) |
+| shopizer (commit 6a4a0a6) | 1,204 | 99% | 315 | `--budget 73720` (full digest about 200k) |
 | spring-petclinic-kotlin | 38 `.kt` | 90% | 19 | fits in 30k |
 
 Desk check of the generated docs: petclinic 7/7 classes and 3/3 tables named, 12 gaps; shopizer
@@ -216,7 +225,8 @@ python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Window
 .venv/Scripts/python codebase_docs/core/deskcheck.py out/graph.json [--grade out/deskcheck-answer.md]
 ```
 
-`tests/spring/mock-project/` is a stand-in Spring Boot order service. It has REST, a webhook, Kafka in and out,
+`tests/spring/mock-project/` is a test fixture for `selfcheck.py`, not an example (for that, see
+Shopizer above). It is a stand-in Spring Boot order service. It has REST, a webhook, Kafka in and out,
 a scheduler, JPA plus raw JDBC, a REST client, mail, an interface with 1 and with 2 implementations,
 a legacy servlet, a static import, a logger, a JPQL `@Query`, a `catch` and dead code, a Lambda
 handler, DynamoDB entities and a Feign client. `tests/spring/mock-notifier/` is a second service (Java and Kotlin)
