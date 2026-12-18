@@ -1,9 +1,9 @@
 ---
-name: java-docs
-description: Generate onboarding docs for an inherited Java or Kotlin codebase (Maven or Gradle, Spring, JPA, AWS Lambda): overview, architecture, data model, key flows, risks, API and integrations, with diagrams. Use when the user wants to understand, document or take over a Java/Kotlin project, or asks for /java-docs.
+name: spring
+description: Generate onboarding docs for an inherited Spring codebase in Java or Kotlin (Maven or Gradle, JPA, messaging, Java AWS Lambda handlers): overview, architecture, data model, key flows, risks, API and integrations, with diagrams. Use when the user wants to understand, document or take over a Spring or other Java/Kotlin project, or asks for /codebase-docs:spring.
 ---
 
-# Java docs
+# Spring codebase docs
 
 Turns a Java or Kotlin repo into numbered, linked markdown docs. Scripts do the analysis: they parse the code
 (nothing is built or run) and write every table and diagram. One model call, made by a fresh subagent, writes the
@@ -13,7 +13,7 @@ explanations. Config values are never read, only key names.
 optionally `-o <folder>`. No path given: use the current folder if it has `pom.xml`, `build.gradle` or
 `build.gradle.kts`, else ask for the path.
 
-**Output folder:** `-o` if given, else `$HOME/java-docs/<name of the first repo>`. Never write into the analyzed repo.
+**Output folder:** `-o` if given, else `$HOME/codebase-docs/<name of the first repo>`. Never write into the analyzed repo.
 
 Run these steps in order. Tell the user one line per step. Stop and report on any ERROR line.
 Never edit, commit or push the plugin's own files (`${CLAUDE_PLUGIN_ROOT}`): if the tool looks wrong (a crash, a real
@@ -26,7 +26,7 @@ PY=$(sh "${CLAUDE_SKILL_DIR}/setup.sh" "${CLAUDE_PLUGIN_ROOT}")
 ```
 The first run creates a virtualenv and installs tree-sitter (about a minute). On failure, show its ERROR line; do not
 install anything globally. Shell variables do not survive between commands: in the steps below, write out the python
-path `setup.sh` printed in place of `$PY`, and `${CLAUDE_PLUGIN_ROOT}/javakg` in place of `$J` (on Git Bash, write a
+path `setup.sh` printed in place of `$PY`, and `${CLAUDE_PLUGIN_ROOT}/codebase_docs` in place of `$J` (on Git Bash, write a
 leading `/c/` as `C:/`).
 
 ## 2. Analyze (free, local)

@@ -1,8 +1,8 @@
 #!/usr/bin/env sh
-# Prints the python to use for javakg, creating its virtualenv on first run. Usage: setup.sh <plugin-root>
+# Prints the python to use for codebase_docs, creating its virtualenv on first run. Usage: setup.sh <plugin-root>
 set -e
 root=$(printf %s "$1" | sed 's|^/\([a-zA-Z]\)/|\1:/|')   # Git Bash /c/... -> C:/...
-venv="${CLAUDE_PLUGIN_DATA:-$HOME/.cache/java-docs}/venv"
+venv="${CLAUDE_PLUGIN_DATA:-$HOME/.cache/codebase-docs}/venv"
 py="$venv/bin/python"; [ -x "$venv/Scripts/python.exe" ] && py="$venv/Scripts/python.exe"
 stamp="$venv/.requirements"
 if [ ! -x "$py" ] || ! cmp -s "$root/requirements.txt" "$stamp"; then
@@ -11,7 +11,7 @@ if [ ! -x "$py" ] || ! cmp -s "$root/requirements.txt" "$stamp"; then
     command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1 && { base=$c; break; }
   done
   [ -n "$base" ] || { echo "ERROR: no working Python 3.9+ on PATH (python3, python, py). Install Python, then retry." >&2; exit 1; }
-  echo "[java-docs] setting up Python packages in $venv (first run, about a minute)" >&2
+  echo "[codebase-docs] setting up Python packages in $venv (first run, about a minute)" >&2
   "$base" -m venv "$venv" >&2
   py="$venv/bin/python"; [ -x "$venv/Scripts/python.exe" ] && py="$venv/Scripts/python.exe"
   # only the parsers: the plugin never calls the API, so the anthropic SDK is not needed

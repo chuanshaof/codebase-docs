@@ -1,4 +1,4 @@
-# analyze-java-projects
+# codebase-docs
 
 Build a knowledge graph of an inherited Java codebase **locally**, then hand an LLM one compact
 digest in **one call**. The LLM never reads the raw repo and never runs an agent loop. An agent
@@ -8,11 +8,11 @@ loop re-sends its context on every turn, and that is expensive without prompt ca
 ## Use it from Claude Code (plugin)
 
 ```
-/plugin install java-docs --marketplace chuanshaof/analyze-java-projects
+/plugin install codebase-docs --marketplace chuanshaof/codebase-docs
 ```
 
-Then `/java-docs <path-to-repo>` (several paths for one system, `-o <folder>` for the output; default
-`~/java-docs/<repo>`). It sets up its own Python packages on first run (tree-sitter only, about 20 MB, needs
+Then `/codebase-docs:spring <path-to-repo>` (several paths for one system, `-o <folder>` for the output; default
+`~/codebase-docs/<repo>`). It sets up its own Python packages on first run (tree-sitter only, about 20 MB, needs
 Python 3.9+ on PATH), runs stages 1-4 below, and makes the one model call through a fresh Claude Code subagent
 instead of an API key. The marketplace repo is private: teammates need read access to it.
 
@@ -29,9 +29,9 @@ follow: `docs.py` checks every name the model cites against the graph (`citation
 `deskcheck.py` tests whether a fresh reader can answer real questions from `docs/` alone.
 **What you read is `docs/`.** `graph.json`, `digest.md` and `prompt.md` are inputs for the model.
 
-### Stage 1: `javakg/extract.py`: parse and resolve
+### Stage 1: `codebase_docs/extract.py`: parse and resolve
 
-- Parses every `.java` and `.kt` file with tree-sitter (Kotlin through `javakg/kotlin.py`: classes,
+- Parses every `.java` and `.kt` file with tree-sitter (Kotlin through `codebase_docs/kotlin.py`: classes,
   objects, companions, constructor injection, top-level functions; Kotlin and Java calls resolve
   across each other). No compile is needed, no dependency jars, and a broken
   build still works. Files with syntax errors are reported and give a partial graph.
@@ -61,7 +61,7 @@ follow: `docs.py` checks every name the model cites against the graph (`citation
 - **Other frameworks:** all framework knowledge sits in the tables at the top of the file
   (`ROLE_ANNOTATIONS`, `HTTP_VERBS`, `TRIGGERS`, `ENTRY_SUPERTYPES`). Add your stack there.
 
-### Stage 2: `javakg/report.py`: flows and digest
+### Stage 2: `codebase_docs/report.py`: flows and digest
 
 `digest.md` has these sections, in order of value:
 
@@ -84,7 +84,7 @@ follow: `docs.py` checks every name the model cites against the graph (`citation
 down, then the last flows are dropped; dropped flows stay in the entry-point table. When that happens,
 the report prints the `--budget` that gives full flows.
 
-### Stage 3: `javakg/ask.py`: one LLM call
+### Stage 3: `codebase_docs/ask.py`: one LLM call
 
 - Sends the full digest plus source excerpts in one request. The answer comes in parts marked
   `=== name ===`: README, architecture, flows, risks, plus one line per controller and per entity.
@@ -101,7 +101,7 @@ the report prints the `--budget` that gives full flows.
   (as of 2026-11); check them.
 - With `--send`, saves `out/answer.md` and runs stage 4.
 
-### Stage 4: `javakg/docs.py`: docs for people
+### Stage 4: `codebase_docs/docs.py`: docs for people
 
 Writes `docs/` with 7 linked files plus `docs/reference/`. Diagrams are Mermaid: GitHub and GitLab draw them; in VS Code install a Mermaid preview extension. The number is the reading order: read 0-4 top to bottom,
 then use 5-6 and `reference/` to look things up. The data model comes before the flows because the flows name its tables, and because people new to a codebase first ask which class stands for a business concept (Sillito et al., FSE 2006).
@@ -120,10 +120,10 @@ then use 5-6 and `reference/` to look things up. The data model comes before the
 Without `--answer` it still writes every file: the tables are complete, the explanations are left out.
 
 With `--answer`, every name the model writes in backticks (class, method, path, table, config key,
-file) is checked against the graph (`javakg/cite.py`). Names not in the code are marked
+file) is checked against the graph (`codebase_docs/cite.py`). Names not in the code are marked
 "(not found in code)" in the docs and listed in `citations.md` next to `docs/` (not inside it).
 
-### Check: `javakg/deskcheck.py`: can someone learn the system from the docs?
+### Check: `codebase_docs/deskcheck.py`: can someone learn the system from the docs?
 
 1. `deskcheck.py out/graph.json` makes questions from the graph whose answers are known, and writes
    `deskcheck-prompt.md` (the docs plus the questions).
@@ -166,7 +166,7 @@ searches, commands or browsing. Follow the instructions and the task exactly, in
 === name === marker lines. Write only your answer to <path>/answer.md.
 ```
 
-Then run `python javakg/docs.py <path>/graph.json --answer <path>/answer.md`.
+Then run `python codebase_docs/docs.py <path>/graph.json --answer <path>/answer.md`.
 
 ## Tested on
 
@@ -189,14 +189,14 @@ hand-checked against the source.
 
 ```sh
 python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Windows path; bin/ on Linux/mac
-.venv/Scripts/python javakg/extract.py <path-to-java-repo> -o out/graph.json
-.venv/Scripts/python javakg/report.py out/graph.json --budget 30000 --depth 8
-.venv/Scripts/python javakg/ask.py out/graph.json --repo <path-to-java-repo>          # dry run: cost, out/prompt.md
-.venv/Scripts/python javakg/ask.py out/graph.json --repo <path-to-java-repo> --send   # the paid call -> out/answer.md, out/docs/
-.venv/Scripts/python javakg/docs.py out/graph.json [--answer out/answer.md]   # docs/ only, free
-.venv/Scripts/python javakg/selfcheck.py        # checks against mock-project/ + mock-notifier/ (no API call)
-.venv/Scripts/python javakg/extract.py <repoA> <repoB> -o out/system/graph.json   # several repos as one system
-.venv/Scripts/python javakg/deskcheck.py out/graph.json [--grade out/deskcheck-answer.md]
+.venv/Scripts/python codebase_docs/extract.py <path-to-java-repo> -o out/graph.json
+.venv/Scripts/python codebase_docs/report.py out/graph.json --budget 30000 --depth 8
+.venv/Scripts/python codebase_docs/ask.py out/graph.json --repo <path-to-java-repo>          # dry run: cost, out/prompt.md
+.venv/Scripts/python codebase_docs/ask.py out/graph.json --repo <path-to-java-repo> --send   # the paid call -> out/answer.md, out/docs/
+.venv/Scripts/python codebase_docs/docs.py out/graph.json [--answer out/answer.md]   # docs/ only, free
+.venv/Scripts/python codebase_docs/selfcheck.py        # checks against mock-project/ + mock-notifier/ (no API call)
+.venv/Scripts/python codebase_docs/extract.py <repoA> <repoB> -o out/system/graph.json   # several repos as one system
+.venv/Scripts/python codebase_docs/deskcheck.py out/graph.json [--grade out/deskcheck-answer.md]
 ```
 
 `mock-project/` is a stand-in Spring Boot order service. It has REST, a webhook, Kafka in and out,
