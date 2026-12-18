@@ -6,7 +6,7 @@ Usage:
   python ask.py out/graph.json --repo <java-repo> --send     # the one paid call (needs ANTHROPIC_API_KEY)
 
 Writes out/prompt.md (exactly what is sent; read it before --send: it contains your source code)
-and, with --send, out/overview.md. Nothing is sent without --send, and never above --max-cost.
+and, with --send, out/answer.md, which docs.py turns into out/docs/. Nothing is sent without --send, and never above --max-cost.
 """
 import argparse
 import json
@@ -33,36 +33,37 @@ Rules:
 - Prefer grouping by business capability over listing every endpoint.
 - Respect the length limits in the task: a reader drowning in detail reads nothing."""
 
-TASK = """Write a markdown document for a developer who has 10 minutes. Short beats complete: pick the most
-important items, never list everything. Bullets and tables, one fact per line, at most 20 words per sentence.
-Whole document at most 1,500 words. Use exactly these sections and stay within each limit:
+TASK = """Write onboarding docs for a developer who just took over this codebase. They read the way a developer
+reads a new Java project: what is it and how is it built, how is it organized, what comes in (controllers,
+listeners, jobs), what it stores, how the main things work, what it talks to, what to worry about.
 
-# In short
-5 bullets: what the system is for, who calls it, the main tech, the biggest risk, the first thing to read.
+Tables of endpoints, entities, fields, config keys and unused code are generated separately from the analysis:
+do NOT repeat them. Write the explanations a table cannot give. Open every part with a 2-3 line summary, then
+detail, so a reader can stop at any depth. Bullets and short paragraphs; at most 25 words per sentence.
 
-# 1. What this system does
-At most 6 bullets, one per business capability, each naming its main controller or entry class.
+Reply with exactly these parts, each starting with its marker line, nothing before the first marker:
 
-# 2. Architecture
-One request-path line (for example Controller -> Service -> Repository -> DB), then a table of at most
-8 rows: module/package | role. Then one line each for data stores, external systems, messaging, scheduled work.
+=== README.md ===
+300-500 words. What the system is for and for whom, main capabilities, tech stack, how it is built and run
+(modules, profiles, config files: only what the digest shows), and a "Start here" list of 5-8 files in reading order.
 
-# 3. Key flows
-The 5 most important flows only, write paths first. For each: a heading, then one line of
-class.method -> class.method steps, then one line for data written and one for what can go wrong.
-End with one line naming the other flows by group, without detail.
+=== architecture.md ===
+500-900 words. Modules and packages and their roles, the request path through the layers, and the cross-cutting
+parts: security, transactions, error handling, caching, validation, events. Point out where the code breaks its own pattern.
 
-# 4. Domain model
-A table of at most 10 core entities: entity | table | one-line meaning. Status values only if they drive a flow.
+=== flows.md ===
+The 6-10 most important flows, write paths first, 100-200 words each. Per flow: a "## name" heading, the trigger,
+numbered steps as class.method, data read and written, outside calls, and what happens on failure.
 
-# 5. Top risks
-The 5 highest-impact findings, ranked. Each: one line saying what and where (class.method), one line saying why it matters.
+=== risks.md ===
+Top 10 risks ranked by impact (what, where as class.method, why it matters), then "## Questions for the previous team"
+(at most 8). Unused code is listed separately: mention it only when it matters for a risk.
 
-# 6. Questions for the previous team
-At most 6, one line each.
+=== controllers ===
+One line per controller, exactly: "- Name: what it is for, in at most 15 words". Controllers: {controllers}
 
-# 7. Where to start reading
-5 files in order, one line each on why."""
+=== entities ===
+One line per entity, exactly: "- Name: what it represents, in at most 15 words". Entities: {entities}"""
 
 
 def est_tokens(s):
@@ -107,11 +108,11 @@ def main():
     ap.add_argument('--model', default='claude-sonnet-5-5')
     ap.add_argument('--source-tokens', type=int, default=100000, help='approx tokens of source excerpts to include')
     ap.add_argument('--digest-tokens', type=int, default=0, help='cap the digest (report.py --budget); 0 = uncut')
-    ap.add_argument('--max-output', type=int, default=48000, help='max output tokens (thinking included)')
+    ap.add_argument('--max-output', type=int, default=64000, help='max output tokens (thinking included)')
     ap.add_argument('--effort', default='high', choices=['low', 'medium', 'high', 'xhigh', 'max'])
     ap.add_argument('--max-cost', type=float, default=3.0, help='refuse to send if the worst case costs more (USD)')
     ap.add_argument('--send', action='store_true', help='make the paid call')
-    ap.add_argument('-o', '--out', default=None, help='answer file (default: overview.md next to the graph)')
+    ap.add_argument('-o', '--out', default=None, help='answer file (default: answer.md next to the graph); docs/ is built from it')
     a = ap.parse_args()
 
     graph_path, repo = Path(a.graph), Path(a.repo)
@@ -132,7 +133,11 @@ def main():
     if not src:
         print('[ask] WARNING: no source excerpts. The answer will rest on the digest alone.')
 
-    user = f"<digest>\n{digest}\n</digest>\n\n<source_excerpts>\n" + '\n\n'.join(src) + f"\n</source_excerpts>\n\n{TASK}"
+    types = [n for n in g['nodes'] if n['kind'] == 'type' and not n.get('test')]
+    ctrl = sorted({n['name'] for n in types if n.get('role') == 'controller'})
+    ents = sorted({n['name'] for n in types if n.get('role') == 'entity'})
+    task = TASK.format(controllers=', '.join(ctrl) or '(none found)', entities=', '.join(ents) or '(none found)')
+    user = f"<digest>\n{digest}\n</digest>\n\n<source_excerpts>\n" + '\n\n'.join(src) + f"\n</source_excerpts>\n\n{task}"
     prompt_path = outdir / 'prompt.md'
     prompt_path.write_text(f'<!-- system -->\n{SYSTEM}\n\n<!-- user -->\n{user}\n', 'utf-8')
     messages = [{'role': 'user', 'content': user}]
@@ -183,13 +188,14 @@ def main():
     if msg.stop_reason == 'refusal':
         sys.exit(f'[ask] ERROR: request declined ({getattr(msg.stop_details, "category", None)}); nothing saved.')
     answer = ''.join(b.text for b in msg.content if b.type == 'text')
-    out = Path(a.out or outdir / 'overview.md')
+    out = Path(a.out or outdir / 'answer.md')
     out.write_text(answer + f'\n\n<!-- {msg.model}, {u.input_tokens} in / {u.output_tokens} out, ~${cost:.2f} -->\n', 'utf-8')
     if msg.stop_reason == 'max_tokens':
         print(f'[ask] WARNING: answer cut off at --max-output {a.max_output}; later sections are missing. Raise it and resend.')
     if not answer.strip():
         print('[ask] WARNING: empty answer.')
-    print(f'[ask] wrote {out} ({len(answer)} chars, sections: {len(re.findall(r"^# ", answer, re.M))}/7)')
+    print(f'[ask] wrote {out} ({len(answer)} chars, parts: {len(re.findall(r"^=== .+ ===$", answer, re.M))}/6)')
+    subprocess.run([sys.executable, Path(__file__).with_name('docs.py'), graph_path, '--answer', out], check=True)
 
 
 if __name__ == '__main__':

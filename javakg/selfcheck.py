@@ -61,7 +61,7 @@ checks = {
     'budget respected': len(small_md) // 4 <= 1500 * 1.05 and 'WARNING' in run_small.stdout,
     'ask: dry run sends nothing, prompt has digest, handler and service source': 'nothing sent' in run_ask.stdout
         and '<digest>' in prompt and 'OrderController#create' in prompt and 'OrderServiceImpl#placeOrder' in prompt
-        and '# 7. Where to start reading' in prompt,
+        and '=== controllers ===' in prompt and '=== README.md ===' in prompt,
     'build tooling (.mvn wrapper) is not app code': not any('MavenWrapper' in n['id'] for n in g['nodes']),
     'same-arity overload picked by argument type': any(e['dst'].endswith('Money#round(BigDecimal)') and 'placeOrder' in e['src'] for e in g['edges'])
         and not any(e['dst'].endswith('Money#round(double)') and 'placeOrder' in e['src'] for e in g['edges'])
@@ -76,6 +76,7 @@ checks = {
         and '| POST | `/api/orders` | `create` (line 15) | orders, stock | JdbcTemplate, RestTemplate |' in docs['api.md'],
     'docs: enum values and listener in reference': 'status values: CREATED, PAID, SHIPPED, EXPIRED, CANCELLED' in docs['data-model.md']
         and 'warehouse.restock' in docs['integrations.md'] and 'LegacyDiscountCalculator' in docs['risks.md'],
+    'ask: task lists controllers and entities': 'Controllers: OrderController, PaymentWebhookController' in prompt and 'Entities: Order, OrderItem' in prompt,
 }
 for name, ok in checks.items():
     print(('PASS ' if ok else 'FAIL ') + name)
