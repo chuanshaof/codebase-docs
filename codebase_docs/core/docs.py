@@ -333,8 +333,10 @@ def main():
 
     ans = parse_answer(Path(a.answer).read_text('utf-8')) if a.answer else {}
     if a.answer:
-        missing = [p for p in LLM_PARTS if not ans.get(p)]
-        print(f"[docs] answer parts found: {len(LLM_PARTS) - len(missing)}/{len(LLM_PARTS)}")
+        roles, needs = {t['role'] for t in G.types.values()}, {'controllers': 'controller', 'entities': 'entity'}
+        expected = [p for p in LLM_PARTS if p not in needs or needs[p] in roles]  # no controllers in the code: no notes expected
+        missing = [p for p in expected if not ans.get(p)]
+        print(f"[docs] answer parts found: {len(expected) - len(missing)}/{len(expected)}")
         if missing:
             print(f"[docs] WARNING: answer is missing {', '.join(missing)}; those parts stay empty.")
     else:
@@ -387,8 +389,8 @@ def main():
     # API: controller by controller, then the other entry points
     api = ['# API reference (every detail)', NAV_REF.format(nav=nav), '',
            f"{len(http)} HTTP endpoints in {len(controllers)} controllers. \"Reaches\" = tables and external systems "
-           'found by following calls up to 6 levels from the handler (static analysis: interface calls may miss some).', '',
-           '## Controllers', '| controller | base path | endpoints | purpose |', '|---|---|---|---|']
+           'found by following calls up to 6 levels from the handler (static analysis: interface calls may miss some).'] + (
+           ['', '## Controllers', '| controller | base path | endpoints | purpose |', '|---|---|---|---|'] if controllers else [])
     by_ctrl = defaultdict(list)
     for m in http:
         by_ctrl[m['type']].append(m)
@@ -417,7 +419,9 @@ def main():
     written['api.md'] = ['# API', nav, '',
         f"{len(http)} HTTP endpoints, grouped by business area. **changes** = tables the endpoint may write "
         '(\"reads only\" when it writes none). Every detail per endpoint (tables read, outside systems, classes it goes '
-        'through): [reference/api](reference/api.md).'] + diagrams.endpoint_index(G, http, reach, ctrl_notes) + (
+        'through): [reference/api](reference/api.md).' if http else 'No HTTP endpoints. Every detail per entry point '
+        '(tables read, outside systems, classes it goes through): [reference/api](reference/api.md).'] + (
+        diagrams.endpoint_index(G, http, reach, ctrl_notes) if http else []) + (
         ['', '## Other entry points', '| trigger | handler | changes |', '|---|---|---|'] +
         [f"| {m['entry']['kind']} {m['entry'].get('detail', '')} | `{G.tname(m['type'])}.{m['name']}` | "
          f"{', '.join(reach(G, m['id'])[0][:3]) or '-'} |" for m in sorted(other, key=lambda m: (m['entry']['kind'], m['id']))]
