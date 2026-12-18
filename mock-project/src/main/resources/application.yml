@@ -1,0 +1,13 @@
+server:
+  port: 8080
+spring:
+  datasource:
+    url: jdbc:postgresql://db:5432/shop
+  kafka:
+    bootstrap-servers: kafka:9092
+payment:
+  gateway:
+    base-url: https://pay.example.test
+    timeout-ms: 5000
+orders:
+  expiry-minutes: 30
