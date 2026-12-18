@@ -64,63 +64,194 @@ def seeds(G, start):
     return [start] + [x for x in extra if x != start]
 
 
-def path_types(G, start, depth=6):
-    """Project classes reached from a method through calls and links, nearest first."""
-    seen = set(seeds(G, start))
-    order, todo = [], [(x, 0) for x in seeds(G, start)]
-    seen_starts = set(seen)
+REPO_BASES = {'JpaRepository', 'CrudRepository', 'PagingAndSortingRepository', 'ListCrudRepository', 'ListPagingAndSortingRepository',
+              'MongoRepository', 'ReactiveCrudRepository', 'R2dbcRepository', 'JpaSpecificationExecutor', 'Repository'}
+DISPATCH_CAP = 8  # more concrete receivers than this: the call is generic plumbing, follow only the declared method
+
+
+def hierarchy(G):
+    """Supertypes (with type arguments), subtypes and type parameters, built once."""
+    if hasattr(G, 'sup'):
+        return
+    G.sup, G.sub = defaultdict(list), defaultdict(set)
+    for edges in list(G.out.values()):
+        for e in edges:
+            if e['kind'] in ('extends', 'implements') and e['src'] in G.nodes and e['dst'] in G.nodes:
+                G.sup[e['src']].append((e['dst'], e.get('args', [])))
+                G.sub[e['dst']].add(e['src'])
+
+
+def lineage(G, t):
+    """t and its supertypes, classes before interfaces, nearest first."""
+    out, todo = [], [t]
     while todo:
-        mid, d = todo.pop(0)
-        m = G.methods.get(mid)
-        if m is not None and m['kind'] == 'inherited' and m['type'] in G.nodes:  # e.g. Spring Data save() on a repository
-            name = G.nodes[m['type']]['name']
-            if name not in order:
-                order.append(name)
+        x = todo.pop(0)
+        if x not in out:
+            out.append(x)
+            todo += [s for s, _ in G.sup.get(x, [])]
+    return out
+
+
+def subtypes(G, t):
+    out, todo = set(), [t]
+    while todo:
+        for s in G.sub.get(todo.pop(), ()):
+            if s not in out:
+                out.add(s)
+                todo.append(s)
+    return out
+
+
+def bind(G, concrete, target):
+    """Type parameters of `target` as seen from `concrete`: OrderServiceImpl -> Base<Long, Order> gives {'K': Long, 'E': Order}."""
+    todo, seen = [(concrete, {})], set()
+    while todo:
+        t, env = todo.pop(0)
+        if t == target:
+            return env
+        if t in seen:
             continue
-        if m is None or m['kind'] != 'method' or (mid not in seen_starts and (G.is_accessor(m) or re.match(r'^set[A-Z]', m['name']))):
-            continue  # getters and setters on data objects are not steps of a flow
-        name = G.nodes[m['type']]['name']
-        if name not in order and G.nodes[m['type']]['role'] != 'entity':
-            order.append(name)
+        seen.add(t)
+        for s, args in G.sup.get(t, []):
+            params = G.nodes[s].get('type_params', [])
+            todo.append((s, {p: env.get(a, a) for p, a in zip(params, args)}))
+    return {}
+
+
+def dispatch(G, dst, recv, exact):
+    """[(method, concrete receiver)] a call can run: the override each concrete subtype of the receiver really uses."""
+    if exact or recv not in G.nodes:
+        return [(dst, recv if recv in G.nodes else G.methods[dst]['type'] if dst in G.methods else None)]
+    cands, todo = {}, [dst]
+    while todo:  # dst and every override of it, at any depth
+        x = todo.pop()
+        if x in G.methods and G.methods[x]['type'] not in cands:
+            cands[G.methods[x]['type']] = x
+            todo += G.impls.get(x, [])
+    concretes = [t for t in [recv] + sorted(subtypes(G, recv))
+                 if G.nodes[t].get('type_kind') in ('class', 'enum', 'record') and not G.nodes[t].get('abstract')]
+    if not concretes or len(concretes) > DISPATCH_CAP:
+        return [(dst, recv)]
+    out = []
+    for c in concretes:
+        hit = next((cands[t] for t in lineage(G, c) if t in cands), None)
+        if hit and (hit, c) not in out:
+            out.append((hit, c))
+    return out or [(dst, recv)]
+
+
+def step(G, mid, concrete):
+    """Calls out of `mid` (running on an object of type `concrete`): [(edge, next method, its concrete receiver)]."""
+    hierarchy(G)
+    m = G.methods[mid]
+    own = set(lineage(G, m['type']))
+    out = []
+    for e in G.out[mid]:
+        if e['kind'] == 'remote':
+            out.append((e, e['dst'], G.methods[e['dst']]['type'] if e['dst'] in G.methods else None))
+            continue
+        if e['kind'] != 'calls' or e['dst'] not in G.methods:
+            continue
+        n = G.methods[e['dst']]
+        if n['kind'] != 'method':
+            out.append((e, e['dst'], n.get('type')))
+            continue
+        recv = e.get('recv', n['type'])
+        if recv in own and concrete and (e.get('recv') in (None, m['type']) or recv == concrete):
+            recv = concrete  # this.x() or x(): same object, so its real class decides which override runs
+        out += [(e, nxt, c) for nxt, c in dispatch(G, e['dst'], recv, e.get('exact'))]
+    return out
+
+
+def generic_repo_table(G, mid, concrete, ext_type):
+    """A call on a Spring Data repository field typed with a type parameter (JpaRepository<E, K> in a generic base
+    service): the table of the entity that parameter is bound to for this concrete receiver."""
+    if ext_type.rsplit('.', 1)[-1] not in REPO_BASES or not concrete:
+        return None
+    t = G.methods[mid]['type']
+    for f in G.nodes[t].get('fields', {}).values():
+        mt = re.match(r'(\w+)\s*<\s*(\w+)', f.get('type_raw', ''))
+        if mt and mt.group(1) == ext_type.rsplit('.', 1)[-1] and mt.group(2) in G.nodes[t].get('type_params', []):
+            ent = bind(G, concrete, t).get(mt.group(2))
+            if ent in G.nodes:
+                return G.nodes[ent].get('table') or G.tname(ent)
+    return None
+
+
+def walk(G, start, depth):
+    """Breadth-first over calls from the request's seeds: yields (method id, depth, concrete receiver, outgoing steps,
+    declared type the caller called it through: an interface such as OrderService, or None)."""
+    starts = seeds(G, start)
+    todo = [(x, 0, G.methods[x]['type'], None) for x in starts if x in G.methods]
+    seen = {(x, c) for x, _, c, _ in todo}
+    while todo:
+        mid, d, c, via = todo.pop(0)
+        steps = step(G, mid, c) if G.methods[mid]['kind'] == 'method' else []
+        yield mid, d, c, steps, via
         if d >= depth:
             continue
-        for e in G.out[mid]:
-            if e['kind'] in ('calls', 'remote'):
-                for nxt in [e['dst']] + G.impls.get(e['dst'], []):
-                    if nxt not in seen:
-                        seen.add(nxt)
-                        todo.append((nxt, d + 1))
+        for e, nxt, nc in steps:
+            if (nxt, nc) not in seen and nxt in G.methods and G.methods[nxt]['kind'] != 'external':
+                seen.add((nxt, nc))
+                declared = G.methods[e['dst']]['type'] if e['dst'] in G.methods else None
+                todo.append((nxt, d + 1, nc, e.get('recv') or declared))
+
+
+def path_types(G, start, depth=6):
+    """Project classes reached from a method through calls and links, nearest first."""
+    starts, order, skip = set(seeds(G, start)), [], set()
+    for mid, d, c, steps, via in walk(G, start, depth):
+        m = G.methods[mid]
+        if mid in skip:
+            continue
+        v = G.nodes.get(via) or {}
+        if via != m['type'] and v.get('type_kind') == 'interface' and not v.get('type_params') and v.get('name') not in order:
+            order.append(v['name'])  # the interface the caller holds (OrderService); generic base interfaces are plumbing
+        if m['kind'] == 'inherited' and m['type'] in G.nodes:  # e.g. Spring Data save() on a repository
+            name = G.nodes[m['type']]['name']
+        elif m['kind'] != 'method':
+            continue
+        elif mid not in starts and (G.is_accessor(m) or re.match(r'^set[A-Z]', m['name'])):
+            continue  # getters and setters on data objects are not steps of a flow
+        elif G.nodes[m['type']]['role'] == 'entity':
+            continue
+        else:
+            name = G.nodes[m['type']]['name']
+        if name not in order:
+            order.append(name)
     return order
 
 
 def reach(G, start, depth=6):
-    """Entities/tables and external systems reachable from a method through project calls."""
-    data, ext = set(), set()
-    seen = set(seeds(G, start))
-    todo = [(x, 0) for x in seeds(G, start)]
-    while todo:
-        mid, d = todo.pop()
-        m = G.methods.get(mid)
-        if m is None:
-            continue
+    """Entities/tables and external systems reachable from a method through project calls, split into
+    (tables written, tables only read, external systems)."""
+    written, read, ext = set(), set(), set()
+    for mid, d, c, steps, _ in walk(G, start, depth):
+        m = G.methods[mid]
         for q in m.get('sql', []):
-            data.update(G.ent_table.get(tb, tb) for tb in q['tables'])  # JPQL names the entity, SQL the table
-        if m['kind'] != 'external':
+            tabs = {G.ent_table.get(tb, tb) for tb in q['tables']}  # JPQL names the entity, SQL the table
+            (written if WRITE_OP.search(q['op']) else read).update(tabs)
+        if m['kind'] == 'inherited':
             ent = G.types.get(m['type'], {}).get('repo_entity')
             if ent:
-                data.add(G.nodes[ent].get('table') or G.tname(ent))
-        for e in G.out[mid]:
-            if e['kind'] not in ('calls', 'remote'):  # remote: HTTP or message link, possibly into another repo
-                continue
-            n = G.methods.get(e['dst'])
+                (written if WRITE_CALL.match(m['name']) else read).add(G.nodes[ent].get('table') or G.tname(ent))
+        elif m['kind'] == 'method':
+            ent = G.types.get(m['type'], {}).get('repo_entity')
+            if ent and not m.get('sql'):  # derived query method on a repository (findByName...)
+                (written if WRITE_CALL.match(m['name']) else read).add(G.nodes[ent].get('table') or G.tname(ent))
+        for e, nxt, nc in steps:
+            n = G.methods.get(nxt)
             if n and n['kind'] == 'external':
-                ext.add(n['type'].rsplit('.', 1)[-1])
-            elif d < depth:
-                for nxt in [e['dst']] + G.impls.get(e['dst'], []):  # interface call: follow every implementation
-                    if nxt not in seen:
-                        seen.add(nxt)
-                        todo.append((nxt, d + 1))
-    return sorted(data), sorted(ext)
+                tb = generic_repo_table(G, mid, c, n['type'])
+                if tb:
+                    (written if WRITE_CALL.match(n['name']) else read).add(tb)
+                else:
+                    ext.add(n['type'].rsplit('.', 1)[-1])
+    return sorted(written), sorted(read - written), sorted(ext)
+
+
+WRITE_OP = re.compile(r'INSERT|UPDATE|DELETE|MERGE|REPLACE|WRITE', re.I)
+WRITE_CALL = re.compile(r'(save|insert|update|delete|remove|persist|merge|create|put|add|flush)', re.I)
 
 
 def short(items, n=4):
@@ -212,15 +343,15 @@ def main():
         api += ['', f"## {G.tname(c)}", f"`{t['file']}`" + (f" — {t['doc']}" if t.get('doc') else '')]
         if ctrl_notes.get(t['name']):
             api.append(ctrl_notes[t['name']])
-        api += ['', '| verb | path | handler | reaches data | reaches external | goes through (nearest first) |', '|---|---|---|---|---|---|']
+        api += ['', '| verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |', '|---|---|---|---|---|---|---|']
         for m in sorted(by_ctrl[c], key=lambda m: (m['entry']['path'], m['entry']['verb'])):
-            data, ext = reach(G, m['id'])
-            api.append(f"| {m['entry']['verb']} | `{m['entry']['path']}` | `{m['name']}` (line {m['line']}) | {', '.join(data)} | {short(ext, 3)} | {short(path_types(G, m['id'])[1:], 6)} |")
+            wr, rd, ext = reach(G, m['id'])
+            api.append(f"| {m['entry']['verb']} | `{m['entry']['path']}` | `{m['name']}` (line {m['line']}) | {', '.join(wr)} | {', '.join(rd)} | {short(ext, 3)} | {short(path_types(G, m['id'])[1:], 6)} |")
     if other:
-        api += ['', '## Other entry points (messages, schedules, startup)', '| kind | detail | handler | reaches data | reaches external | goes through (nearest first) |', '|---|---|---|---|---|---|']
+        api += ['', '## Other entry points (messages, schedules, startup)', '| kind | detail | handler | writes | only reads | reaches external | goes through (nearest first) |', '|---|---|---|---|---|---|---|']
         for m in sorted(other, key=lambda m: (m['entry']['kind'], m['id'])):
-            data, ext = reach(G, m['id'])
-            api.append(f"| {m['entry']['kind']} | {m['entry'].get('detail', '')} | `{G.tname(m['type'])}.{m['name']}` ({G.nodes[m['type']]['file']}) | {', '.join(data)} | {short(ext, 3)} | {short(path_types(G, m['id'])[1:], 6)} |")
+            wr, rd, ext = reach(G, m['id'])
+            api.append(f"| {m['entry']['kind']} | {m['entry'].get('detail', '')} | `{G.tname(m['type'])}.{m['name']}` ({G.nodes[m['type']]['file']}) | {', '.join(wr)} | {', '.join(rd)} | {short(ext, 3)} | {short(path_types(G, m['id'])[1:], 6)} |")
     written['api.md'] = api
 
     # data model

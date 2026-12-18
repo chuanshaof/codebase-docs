@@ -107,8 +107,8 @@ checks = {
         and 'FLOW-TEXT' in docs['2-flows.md'] and 'RISK-TEXT' in docs['3-risks.md'] and 'answer parts found: 6/6' in run_docs.stdout,
     'docs: controller and entity notes placed': '| [OrderController](#ordercontroller) | `/api/orders` | 4 | CTRL-NOTE |' in docs['4-api.md']
         and 'ENT-NOTE' in docs['5-data-model.md'],
-    'docs: endpoint reaches tables through interface and inherited repo calls': '| GET | `/api/orders/{id}` | `get` (line 20) | orders |' in docs['4-api.md']
-        and '| POST | `/api/orders` | `create` (line 15) | orders, stock | JdbcTemplate, RestTemplate |' in docs['4-api.md'],
+    'docs: endpoint reaches tables through interface and inherited repo calls': '| GET | `/api/orders/{id}` | `get` (line 20) |  | orders |' in docs['4-api.md']
+        and '| POST | `/api/orders` | `create` (line 15) | orders, stock |  | JdbcTemplate, RestTemplate |' in docs['4-api.md'],
     'docs: enum values and listener in reference': 'status values: CREATED, PAID, SHIPPED, EXPIRED, CANCELLED' in docs['5-data-model.md']
         and 'warehouse.restock' in docs['6-integrations.md'] and 'LegacyDiscountCalculator' in docs['3-risks.md'],
     'lambda handler is an entry point with its event type': entries.get('PointsAwardHandler#handleRequest(SQSEvent,Context)') == {'kind': 'lambda', 'detail': 'SQSEvent'},
@@ -143,15 +143,17 @@ checks = {
         ('calls', 'ReceiptService#render(String,Long)', 'NotificationLog#record(String,String)'),
         ('has_field', 'ReceiptController', 'ReceiptService')}
         and next(n for n in mg['nodes'] if n['id'].endswith('ReceiptController#show(String,Long)')).get('entry') == {'kind': 'http', 'verb': 'GET', 'path': '/api/receipts/{orderId}'},
-    'kotlin docs: Kotlin endpoint reaches the table written by Java code': '| GET | `/api/receipts/{orderId}` | `show` (line 14) | notifications | JdbcTemplate |' in mdocs.get('4-api.md', ''),
+    'kotlin docs: Kotlin endpoint reaches the table written by Java code': '| GET | `/api/receipts/{orderId}` | `show` (line 14) | notifications |  | JdbcTemplate |' in mdocs.get('4-api.md', ''),
     'deskcheck: questions follow a write endpoint across repos': '`POST /webhooks/payment`' in desk_prompt and '<doc name="4-api.md">' in desk_prompt,
     'deskcheck: grading counts named classes, tables, gaps, and lists what was missed':
         '| 3/8 | 1/2 | 1 | `EmailNotificationService`' in desk and '`SmsGateway`' in desk and '| 3/4 | 1/1 | 0 |' in desk
         and '- Q1: the docs do not say what happens after the payment event is published' in desk,
     'docs: @ModelAttribute method counts for every handler; path column lists classes nearest first':
-        '| `resendReceipt` (line 26) | notifications, orders | JdbcTemplate | NotifierClient, OrderRepository, ResendController, NotificationLog |' in mdocs.get('4-api.md', ''),
+        '| `resendReceipt` (line 26) | notifications | orders | JdbcTemplate | NotifierClient, OrderRepository, ResendController, NotificationLog |' in mdocs.get('4-api.md', ''),
     'docs: JPQL entity name shown as its table in the SQL tables list':
         '| `orders` | SELECT in `OrderRepository.findWithItems` |' in mdocs.get('5-data-model.md', '') and '| `Order` |' not in mdocs.get('5-data-model.md', ''),
+    'docs: generic base service binds its entity (E=OrderItem -> order_items written); other overrides of the base method not followed':
+        'ItemImportJob.java) | order_items |  |  | OrderItemService, EntityServiceBase |' in mdocs.get('4-api.md', ''),
     'ask: task lists controllers and entities': 'Controllers: OrderController, PaymentWebhookController, SupportController' in prompt and 'Entities: LoyaltyAccount, LoyaltyAudit, Order, OrderItem' in prompt,
 }
 for name, ok in checks.items():

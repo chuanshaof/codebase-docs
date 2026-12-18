@@ -44,13 +44,15 @@ def questions(G):
             continue  # two different controllers say more than two endpoints of one
         picked.append(m)
     for m in picked:
-        data, _ = reach(G, m['id'], depth=TABLE_DEPTH)
+        w, r, _ = reach(G, m['id'], depth=TABLE_DEPTH)
+        data = sorted(set(w) | set(r))
         qs.append({'q': f"What happens when a client calls `{m['entry']['verb']} {m['entry']['path']}`? "
                         'Name the classes involved in call order, and the tables it reads or writes.',
                    'classes': path_types(G, m['id']), 'tables': data})
     by_table = {}
     for m in http:
-        for tb in reach(G, m['id'], depth=TABLE_DEPTH)[0]:
+        w, r, _ = reach(G, m['id'], depth=TABLE_DEPTH)
+        for tb in set(w) | set(r):
             by_table.setdefault(tb, []).append(m)
     if by_table:
         tb, ms = max(sorted(by_table.items()), key=lambda x: len(x[1]))
@@ -59,7 +61,8 @@ def questions(G):
     other = [m for m in entries if m['entry']['kind'] not in ('http', 'main') and len(path_types(G, m['id'])) > 1]
     if other:
         m = sorted(other, key=lambda m: (-len(path_types(G, m['id'])), m['id']))[0]
-        data, _ = reach(G, m['id'], depth=TABLE_DEPTH)
+        w, r, _ = reach(G, m['id'], depth=TABLE_DEPTH)
+        data = sorted(set(w) | set(r))
         qs.append({'q': f"What does `{G.tname(m['type'])}.{m['name']}` ({m['entry']['kind']}) do, step by step, and what data does it change?",
                    'classes': path_types(G, m['id']), 'tables': data})
     qs.append({'q': 'You must add a new field to the most important business entity and return it from the API. '
