@@ -21,6 +21,16 @@ The model saw a cut digest (about 62k tokens, see the skill's step 2), so the ex
 main flows. The tables list all endpoints and entities. Of the 202 names the model cited, 197 were found in
 the code; the 5 not found are URL patterns from the security config.
 
+## Example: a Java Lambda app on DynamoDB
+
+[serverless-graalvm-demo](https://github.com/aws-samples/serverless-graalvm-demo) is an AWS sample: a product API of
+four Java Lambda functions (GraalVM native images) behind API Gateway, storing items in DynamoDB through the
+low-level client, deployed with CDK. Its docs were made by `/codebase-docs:java-lambda` and committed to a public fork:
+**[chuanshaof/serverless-graalvm-demo → codebase-docs/](https://github.com/chuanshaof/serverless-graalvm-demo/tree/main/codebase-docs)**
+(start at [docs/0-overview.md](https://github.com/chuanshaof/serverless-graalvm-demo/blob/main/codebase-docs/docs/0-overview.md)).
+The table's key and attributes are inferred from the code's writes (no entity class exists). Of the 142 names the
+model cited, 140 were found in the code; the 2 not found are a DynamoDB API term and a build output path.
+
 ## Use it from Claude Code (plugin)
 
 ```
@@ -220,6 +230,7 @@ Source only, never built. The rate counts production code; test code is reported
 | spring-petclinic | 50 | 97% | 18 | fits in 30k (3.7k tokens) |
 | shopizer (commit 6a4a0a6) | 1,204 | 99% | 315 | `--budget 73720` (full digest about 200k) |
 | spring-petclinic-kotlin | 38 `.kt` | 90% | 19 | fits in 30k |
+| serverless-graalvm-demo (java-lambda, commit 8146742) | 17 | 99% | 4 functions + CDK app | fits in 30k (8.8k tokens) |
 | aws-lambda-developer-guide `sample-apps/java-events` (java-lambda) | 18 | 100% | 15 | fits in 30k (4.6k tokens) |
 | aws-lambda-developer-guide `sample-apps/s3-java` (java-lambda) | 4 | 100% | 1 | fits in 30k (2.2k tokens) |
 
