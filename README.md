@@ -7,12 +7,13 @@ loop re-sends its context on every turn, and that is expensive without prompt ca
 ## Pipeline
 
 ```
-Java repo ──(1) extract.py──> graph.json ──(2) report.py──> digest.md ──(3) ask.py──> overview.md
-             tree-sitter, local      queryable graph     flows + catalog,    one API call,
-                                                         token-budgeted      cost-capped
+Java repo ──(1) extract.py──> graph.json ──(2) report.py──> digest.md ──(3) ask.py──> answer.md ──(4) docs.py──> docs/
+             tree-sitter, local      queryable graph     flows + catalog,    one API call,       folder of docs
+                                                         token-budgeted      cost-capped         for people
 ```
 
-Stages 1 and 2 run locally and cost no tokens. Stage 3 is the only paid step.
+Stages 1, 2 and 4 run locally and cost no tokens. Stage 3 is the only paid step.
+**What you read is `docs/`.** `graph.json`, `digest.md` and `prompt.md` are inputs for the model.
 
 ### Stage 1: `javakg/extract.py`: parse and resolve
 
@@ -61,9 +62,10 @@ the report prints the `--budget` that gives full flows.
 
 ### Stage 3: `javakg/ask.py`: one LLM call
 
-- Sends the full digest plus source excerpts in one request, and asks for one answer with 7 sections:
-  what the system does, architecture, key flows by business capability, domain model and glossary,
-  risks, open questions for the previous team, and where to start reading.
+- Sends the full digest plus source excerpts in one request. The answer comes in parts marked
+  `=== name ===`: README, architecture, flows, risks, plus one line per controller and per entity.
+  It must not repeat what the tables in stage 4 already list.
+- `--digest-tokens N` cuts the digest for a smaller or cheaper call.
 - **Excerpts:** 30% of `--source-tokens` goes to entry-point handlers, 70% to the most-called and
   data-access methods, where the logic lives.
 - **Dry run by default:** writes `out/prompt.md`, which is exactly what would be sent, source code
@@ -71,8 +73,25 @@ the report prints the `--budget` that gives full flows.
   (`count_tokens`, free) and an estimate without one.
 - **`--send`** makes the call only if the worst case is under `--max-cost` (default $3). It streams,
   uses server-side refusal fallbacks (`fallbacks: "default"`), and warns if the answer was cut off.
-- Default model `claude-sonnet-5-5`, effort `high`, `--max-output 48000`. Prices are in `PRICES`
+- Default model `claude-sonnet-5-5`, effort `high`, `--max-output 64000`. Prices are in `PRICES`
   (as of 2026-11); check them.
+- With `--send`, saves `out/answer.md` and runs stage 4.
+
+### Stage 4: `javakg/docs.py`: docs for people
+
+Writes `docs/` with 7 linked files, read in the order a developer explores a new project:
+
+| File | Content | Source |
+|---|---|---|
+| `README.md` | what it is, stack, how it is built, where to start | answer + build facts |
+| `architecture.md` | modules, layers, security, transactions, errors | answer |
+| `api.md` | every controller and endpoint, with the tables and outside systems each one reaches | graph (+ one line per controller) |
+| `flows.md` | the main flows step by step | answer |
+| `data-model.md` | entities, tables, fields, relations, enum values, repository queries | graph (+ one line per entity) |
+| `integrations.md` | outside calls, listeners and jobs, config keys | graph |
+| `risks.md` | ranked risks, questions for the previous team, possibly unused code | answer + graph |
+
+Without `--answer` it still writes every file: the tables are complete, the explanations are left out.
 
 ## Tested on
 
@@ -94,8 +113,9 @@ python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Window
 .venv/Scripts/python javakg/extract.py <path-to-java-repo> -o out/graph.json
 .venv/Scripts/python javakg/report.py out/graph.json --budget 30000 --depth 8
 .venv/Scripts/python javakg/ask.py out/graph.json --repo <path-to-java-repo>          # dry run: cost, out/prompt.md
-.venv/Scripts/python javakg/ask.py out/graph.json --repo <path-to-java-repo> --send   # the paid call -> out/overview.md
-.venv/Scripts/python javakg/selfcheck.py        # 28 checks against mock-project/ (no API call)
+.venv/Scripts/python javakg/ask.py out/graph.json --repo <path-to-java-repo> --send   # the paid call -> out/answer.md, out/docs/
+.venv/Scripts/python javakg/docs.py out/graph.json [--answer out/answer.md]   # docs/ only, free
+.venv/Scripts/python javakg/selfcheck.py        # 35 checks against mock-project/ (no API call)
 ```
 
 `mock-project/` is a stand-in Spring Boot order service. It has REST, a webhook, Kafka in and out,
