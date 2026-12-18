@@ -52,7 +52,8 @@ everything.
 Tell the user first: `<out>/prompt.md` holds a digest and source excerpts of their code, and the subagent sends it to
 the model, as any Claude Code session reading that code would.
 
-Start one subagent (Agent tool, `general-purpose`, model `sonnet`), with only this prompt:
+Start one subagent (Agent tool, `general-purpose`, no `model` argument: it runs on this session's model), with only
+this prompt:
 
 > Read `<out>/prompt.md` in full. It has a system part and a user part. Follow them exactly and write your whole reply,
 > in the requested format starting with the first `===` marker line, to `<out>/answer.md`. Read no other file. Reply

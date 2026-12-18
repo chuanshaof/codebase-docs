@@ -28,8 +28,8 @@ the code; the 5 not found are URL patterns from the security config.
 
 Then `/codebase-docs:spring <path-to-repo>` (several paths for one system, `-o <folder>` for the output; default
 `<repo>/codebase-docs/`, which git ignores: read `docs/0-overview.md` in it). It sets up its own Python packages on first run (tree-sitter only, about 20 MB, needs
-Python 3.9+ on PATH), runs stages 1-4 below, and makes the one model call through a fresh Claude Code subagent
-instead of an API key. The marketplace repo is private: teammates need read access to it.
+Python 3.9+ on PATH), runs stages 1-4 below, and makes the one model call through a fresh Claude Code subagent,
+on the session's model, instead of an API key. The marketplace repo is private: teammates need read access to it.
 
 ## Pipeline
 
