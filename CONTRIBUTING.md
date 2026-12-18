@@ -1,0 +1,134 @@
+# Contributing
+
+codebase-docs turns a codebase someone has inherited into onboarding docs. It is one Claude Code
+plugin with one skill per stack (today: `/codebase-docs:spring`). This guide says where a change
+goes, how to add a stack, and what every change must keep true.
+
+## Rules every change keeps
+
+- **Local first, one model call.** Parsing, the graph, the digest and the docs are made by scripts,
+  locally, for free. The model is called once per run, with a budgeted prompt. No agent loops, no
+  tool calls from the model, no second call to "fix up" the first.
+- **Nothing is built or run.** Analysis reads source files only. A repo that does not compile must
+  still give a (partial) graph.
+- **Config values are never read**, only key names. Secrets must not be able to reach the prompt.
+- **Facts come from the graph, prose from the model.** Tables, lists and diagrams in `docs/` are
+  made from `graph.json`. The model writes explanations only, and every name it cites is checked
+  against the graph (`core/cite.py`).
+- **Say what was missed.** A script reports what it found and what it could not read (parse errors,
+  unresolved calls, missing entry points), and warns loudly when the result will be thin.
+- **`docs/` is generated.** Never edit it by hand. Change the scripts or the task text, then rerun.
+
+## Layout
+
+```
+codebase_docs/core/      graph.json -> digest, prompt, docs, checks. Shared by every stack.
+  report.py              stage 2: flows and the token-budgeted digest
+  ask.py                 stage 3: the prompt and the one model call (dry run by default)
+  docs.py                stage 4: docs/ from graph.json and the model's answer
+  cite.py, diagrams.py   name checks and Mermaid diagrams, used by docs.py
+  deskcheck.py           can a fresh reader answer real questions from docs/ alone?
+codebase_docs/<stack>/   stage 1 for one stack: repo -> graph.json
+  spring/extract.py      Java and Spring (also Maven/Gradle builds, AWS Lambda handlers in Java)
+  spring/kotlin.py       the Kotlin front end, called by extract.py
+skills/<stack>/          the skill: SKILL.md (steps the agent follows) and setup.sh (Python env)
+tests/<stack>/           selfcheck.py and the mock repos it runs on
+.claude-plugin/          plugin.json and marketplace.json
+requirements.txt         parsers for every stack, plus the API SDK for ask.py --send
+```
+
+## Where does my change go?
+
+| You want to | Change |
+|---|---|
+| Support another Java framework or annotation (Micronaut, Quarkus, a new listener) | The tables at the top of `codebase_docs/spring/extract.py`: `ROLE_ANNOTATIONS`, `HTTP_VERBS`, `TRIGGERS`, `ENTRY_SUPERTYPES`, `LAMBDA_SUPERS`. Add the case to the mock and a check. |
+| Support another language or framework family (FastAPI, Express, Python Lambda) | A new stack: see below. |
+| Change what the docs contain or how they look | `codebase_docs/core/docs.py` (and `diagrams.py`). |
+| Change what the model is asked | The task text in `codebase_docs/core/ask.py`. |
+| Change the digest or its budget | `codebase_docs/core/report.py`. |
+| Change what the agent does when someone runs the skill | `skills/<stack>/SKILL.md`. |
+
+## Adding a stack
+
+Name the stack after what people will type: `/codebase-docs:<stack>`. Use a short, lowercase name
+of the framework (`fastapi`), not the language, unless the language alone decides how to read it.
+
+1. **Extractor.** Add `codebase_docs/<stack>/extract.py`. It takes one or more repo paths and
+   `-o <graph.json>`, and writes the graph described below. Use tree-sitter if a grammar exists, so
+   nothing needs to build. Print the same report lines as the Spring extractor: files found, parse
+   errors, entry points, call resolution rate, and a warning when there are no entry points or the
+   rate is low.
+2. **Move the Spring knowledge out of the core.** The core still assumes Spring in a few places.
+   The first new stack has to move them behind the stack, so the core stays stack-free:
+   - the system prompt in `core/ask.py` ("a Java (Maven, Spring) codebase");
+   - the annotation names in `core/report.py` (`Transactional`, `Async`, ...) and its stack names;
+   - in `core/docs.py`: `@ModelAttribute` pre-handlers, JPA relation annotations, the Spring Data
+     repository special cases, `@Profile`/`@Conditional*` config, and the "Spring wiring" wording in
+     the gaps section.
+
+   Do this as its own commit, with the Spring selfcheck passing before and after, then add the
+   stack on top. Let the stack's real needs decide the shape (for example, the extractor names its
+   stack in `graph.json` and the core reads stack rules from `codebase_docs/<stack>/`). Do not
+   design that hook before a second stack needs it.
+3. **Skill.** Add `skills/<stack>/SKILL.md`, copied from `skills/spring/SKILL.md` and changed where
+   the stack differs: the `name`, the description (when to use it, what it reads), how to detect a
+   repo of this stack, and the extractor path. Keep the steps, the one subagent call and the
+   warnings. Reuse `setup.sh`: if it must change, change it for every stack.
+4. **Parser.** Add the stack's tree-sitter grammar to `requirements.txt`, and to the import check at
+   the end of `setup.sh`.
+5. **Tests.** Add `tests/<stack>/` with a small mock repo that has one of each thing the extractor
+   claims to find, and a `selfcheck.py` that runs extract, report, ask (dry run) and docs on it and
+   checks facts a reader needs. Copy `tests/spring/selfcheck.py` for the pattern.
+6. **Real repo.** Run it on at least one public repo of the stack. Add a row to "Tested on" in the
+   README with files, call resolution rate and entry points.
+7. **Descriptions.** Update the stack list in `.claude-plugin/plugin.json`, `marketplace.json` and
+   the README.
+
+## The graph contract (`graph.json`)
+
+The core reads only this file. Field names below are what the core uses today; look at a real one
+with `codebase_docs/spring/extract.py tests/spring/mock-project -o out/graph.json`.
+
+- **`meta`**: `root`, `files`, `loc`, `parse_errors`, `calls`, `call_resolution_rate`,
+  `unresolved_top`, `imported_names`.
+- **`repos`**: one entry per analysed repo: `name`, `prefix` (path prefix of its files), `files`,
+  `loc`, `source` (commit, branch, date, dirty, hotspots).
+- **`build`**: `modules`, `dependencies`. **`source`**: the analysed commit.
+  **`config_keys`**: config file -> key names (never values).
+- **`nodes`**, by `kind`:
+  - `type`: `id`, `name`, `package`, `file`, `line`, `role` (`controller`, `service`, `repository`,
+    `entity`, `client`, `config`, `component`, `other`), `annotations`, `fields`, `table`, ...
+  - `method`: `id`, `type` (owner id), `name`, `params`, `returns`, `line`, `annotations`, `entry`
+    (`{kind, detail}` when it is an entry point; `kind` is `http`, `schedule`, a listener kind,
+    `lambda`, `main`, ...), `sql`, ...
+  - `inherited` (a framework method such as `save` from a repository base) and `external` (a
+    collaborator outside the code, such as an HTTP or messaging client).
+- **`edges`**: `src`, `dst`, `kind` (`extends`, `implements`, `has_field`, `calls`, `instantiates`,
+  `overrides`, `remote`), plus `line` and call details.
+- **`links`**: calls between repos or services: `kind` (`http`, `message`), `via`, `from`, `to`.
+
+A stack that cannot fill a field leaves it out or empty. It must not guess. If the core needs a
+concept the new stack does not have, change the core to cope with it missing, and add a check.
+
+## Testing
+
+```sh
+python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # bin/ on Linux/mac
+.venv/Scripts/python tests/spring/selfcheck.py                          # every PASS, exit 0
+```
+
+- Run every stack's `selfcheck.py` before each commit. They need no API key and cost nothing.
+- A new check counts only once you have seen it fail without your change.
+- A failing check is evidence. Fix the code, not the check. Change an expected value only when the
+  check itself is wrong, and say why in the commit message.
+- Mock repos are fixtures: checks pin their exact contents. Adding to a mock is fine; changing or
+  removing something in it means updating the checks that depend on it, on purpose.
+- For a change to the docs, look at the output too (`docs/` for the mock and one real repo), not
+  only the check results.
+
+## Commits and releases
+
+- One change per commit, so each can be reverted alone. Conventional messages with a scope, as in
+  the history: `feat(extract): ...`, `fix(cite): ...`, `docs(readme): ...`, `refactor: ...`.
+- Keep the README in step with the change in the same commit (paths, flags, "Tested on").
+- Bump `version` in `.claude-plugin/plugin.json` for each release that installed users should get.

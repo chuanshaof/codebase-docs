@@ -1,8 +1,11 @@
 # codebase-docs
 
-Build a knowledge graph of an inherited Java codebase **locally**, then hand an LLM one compact
+Build a knowledge graph of an inherited codebase **locally**, then hand an LLM one compact
 digest in **one call**. The LLM never reads the raw repo and never runs an agent loop. An agent
 loop re-sends its context on every turn, and that is expensive without prompt caching.
+
+One skill per stack. Today: **Spring** (Java and Kotlin, Maven or Gradle). To add a stack or change
+the tool, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 
 ## Use it from Claude Code (plugin)
@@ -38,15 +41,9 @@ skills/spring/          the /codebase-docs:spring skill (SKILL.md, setup.sh)
 tests/spring/           selfcheck.py and the mock repos it runs on
 ```
 
-`graph.json` is the contract between a stack and the core: a stack only has to write it (nodes and
-edges as in Stage 1 below). To add a stack, say `fastapi`, add `codebase_docs/fastapi/extract.py`,
-`skills/fastapi/` and `tests/fastapi/`, and its parser to `requirements.txt`.
-
-The core still has some Spring knowledge in it. A second stack will need these moved behind the stack:
-the system prompt in `core/ask.py` ("a Java (Maven, Spring) codebase"), the annotation names in
-`core/report.py` (`Transactional`, `Async`, ...) and its stack names, and in `core/docs.py` the
-`@ModelAttribute` pre-handlers, JPA relation annotations, the Spring Data repository special cases,
-`@Profile`/`@Conditional*` config, and the "Spring wiring" wording in the gaps section.
+`graph.json` is the contract between a stack and the core: a stack only has to write it. The core
+still holds some Spring knowledge that the next stack must move out first. [CONTRIBUTING.md](CONTRIBUTING.md)
+has the steps for a new stack, the graph fields and that list.
 
 ### Stage 1: `codebase_docs/spring/extract.py`: parse and resolve
 
@@ -77,8 +74,9 @@ the system prompt in `core/ask.py` ("a Java (Maven, Spring) codebase"), the anno
   so secrets cannot reach the digest.
 - **Report:** prints the call resolution rate, the top unresolved receivers and parse errors. It
   warns when there are no entry points or when resolution is below 70%.
-- **Other frameworks:** all framework knowledge sits in the tables at the top of the file
-  (`ROLE_ANNOTATIONS`, `HTTP_VERBS`, `TRIGGERS`, `ENTRY_SUPERTYPES`). Add your stack there.
+- **Other Java frameworks:** all framework knowledge sits in the tables at the top of the file
+  (`ROLE_ANNOTATIONS`, `HTTP_VERBS`, `TRIGGERS`, `ENTRY_SUPERTYPES`, `LAMBDA_SUPERS`). Add a Java
+  framework there; another language is a new stack (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ### Stage 2: `codebase_docs/core/report.py`: flows and digest
 
