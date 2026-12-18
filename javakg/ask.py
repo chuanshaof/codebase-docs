@@ -99,6 +99,7 @@ def main():
     ap.add_argument('--repo', required=True, help='root of the Java project the graph was built from')
     ap.add_argument('--model', default='claude-sonnet-5-5')
     ap.add_argument('--source-tokens', type=int, default=100000, help='approx tokens of source excerpts to include')
+    ap.add_argument('--digest-tokens', type=int, default=0, help='cap the digest (report.py --budget); 0 = uncut')
     ap.add_argument('--max-output', type=int, default=48000, help='max output tokens (thinking included)')
     ap.add_argument('--effort', default='high', choices=['low', 'medium', 'high', 'xhigh', 'max'])
     ap.add_argument('--max-cost', type=float, default=3.0, help='refuse to send if the worst case costs more (USD)')
@@ -112,10 +113,10 @@ def main():
         sys.exit(f'[ask] ERROR: --repo {repo} is not a directory')
     g = json.loads(graph_path.read_text('utf-8'))
 
-    # full digest, no budget cuts: the model has room, the cost check below is the limit
-    digest_path = outdir / 'digest-full.md'
+    # uncut by default: the model has room and the cost check below is the limit; --digest-tokens for small contexts
+    digest_path = outdir / ('digest-full.md' if not a.digest_tokens else f'digest-{a.digest_tokens}.md')
     subprocess.run([sys.executable, Path(__file__).with_name('report.py'), graph_path, '-o', digest_path,
-                    '--budget', '100000000'], check=True, capture_output=True)
+                    '--budget', str(a.digest_tokens or 100000000)], check=True, capture_output=True)
     digest = digest_path.read_text('utf-8')
     src, ranked, missing = excerpts(g, repo, a.source_tokens)
     print(f'[ask] digest ~{est_tokens(digest)} tokens; source excerpts: {len(src)} of {ranked} methods (~{a.source_tokens} token cap)')
