@@ -99,6 +99,17 @@ def flow_diagram_case(graph):
     return docs.flows_with_diagrams(Graph(graph, include_tests=False), '## Placing an order\nTrigger: `POST /api/orders` -> `OrderController.create`.\n1. step')
 
 
+def stale_left():
+    """Run docs.py into a folder holding a page from an older numbering; True if it is still there."""
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / 'docs').mkdir()
+        (Path(tmp) / 'docs' / '9-old-page.md').write_text('old', 'utf-8')
+        (Path(tmp) / 'graph.json').write_text(json.dumps(mg), 'utf-8')  # the checks run after the main temp folder is gone
+        subprocess.run([sys.executable, '-I', str(HERE / 'docs.py'), str(Path(tmp) / 'graph.json'), '-o', str(Path(tmp) / 'docs')],
+                       check=True, capture_output=True, text=True)
+        return (Path(tmp) / 'docs' / '9-old-page.md').exists()
+
+
 def cascade_case():
     """cascaded() on a hand-built entity graph: P has relations with each cascade kind, A cascades on to B."""
     sys.path.insert(0, str(HERE))
@@ -171,6 +182,7 @@ checks = {
         '[1-architecture](1-architecture.md) > [2-data-model](2-data-model.md) > [3-flows](3-flows.md) > [4-risks](4-risks.md) | Look up: [5-api](5-api.md)'
         in docs['overview.md'] and '[data-model](2-data-model.md)' in docs['flows.md']
         and mnames == ['0-overview.md', '1-architecture.md', '2-data-model.md', '3-flows.md', '4-risks.md', '5-api.md', '6-integrations.md'],
+    'docs: a page from an earlier numbering is removed on the next run': not stale_left(),
     'docs: lambda reaches DynamoDB tables; keys in data model': '| lambda | SQSEvent | `PointsAwardHandler.handleRequest`' in docs['api.md']
         and 'loyalty_accounts, loyalty_audit' in docs['api.md'] and 'DynamoDB keys: partition `customerId`, sort `program`' in docs['data-model.md'],
     'source pinned: commit and versions': len(g.get('source', {}).get('commit') or '') == 40 and g['build']['modules'][0]['java'] == '17'
