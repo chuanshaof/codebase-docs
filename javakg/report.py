@@ -89,6 +89,11 @@ def flow(G, root, max_depth, expanded):
             iface = G.tname(m['type'])
             mid, m = impls[0], G.methods[impls[0]]  # interface with one implementation: show the implementation
             lines.append(f"{pad}- {label(G, m, detail)}  (via {iface})")
+        elif m['kind'] == 'method' and m.get('abstract') and len(impls) > 3:
+            # generic base interface (BaseService.getById...): the real one depends on the receiver, list names only
+            names = sorted(G.tname(G.methods[i]['type']) for i in impls)
+            lines.append(f"{pad}- {label(G, m, detail)}  (interface, {len(impls)} implementations: {', '.join(names[:6])}{', ...' if len(names) > 6 else ''})")
+            return
         elif m['kind'] == 'method' and m.get('abstract') and impls:
             lines.append(f"{pad}- {label(G, m, detail)}  (interface, {len(impls)} implementations)")
             if depth < max_depth:
