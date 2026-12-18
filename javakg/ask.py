@@ -30,32 +30,39 @@ Rules:
 - Base every statement on the digest or the excerpts. Name the class/method it comes from.
 - Mark anything you infer rather than read as "(inferred)". Do not invent behaviour, configuration values or business rules.
 - The digest lists its own analysis gaps; when a conclusion depends on one, say so.
-- Prefer grouping by business capability over listing every endpoint."""
+- Prefer grouping by business capability over listing every endpoint.
+- Respect the length limits in the task: a reader drowning in detail reads nothing."""
 
-TASK = """Write a markdown document with exactly these sections:
+TASK = """Write a markdown document for a developer who has 10 minutes. Short beats complete: pick the most
+important items, never list everything. Bullets and tables, one fact per line, at most 20 words per sentence.
+Whole document at most 1,500 words. Use exactly these sections and stay within each limit:
+
+# In short
+5 bullets: what the system is for, who calls it, the main tech, the biggest risk, the first thing to read.
 
 # 1. What this system does
-Purpose and business domain in plain words, main capabilities, who or what calls it.
+At most 6 bullets, one per business capability, each naming its main controller or entry class.
 
 # 2. Architecture
-Modules/packages and their roles, layering, frameworks, data stores, external systems, messaging, scheduled work.
+One request-path line (for example Controller -> Service -> Repository -> DB), then a table of at most
+8 rows: module/package | role. Then one line each for data stores, external systems, messaging, scheduled work.
 
 # 3. Key flows
-Group the entry points by business capability. For each group: trigger, steps (class.method), data read/written,
-external calls, state transitions, transactions, error handling. Cover every write path (POST/PUT/DELETE, listeners, jobs).
+The 5 most important flows only, write paths first. For each: a heading, then one line of
+class.method -> class.method steps, then one line for data written and one for what can go wrong.
+End with one line naming the other flows by group, without detail.
 
-# 4. Domain model and glossary
-Entities, tables, status values and their transitions, domain terms.
+# 4. Domain model
+A table of at most 10 core entities: entity | table | one-line meaning. Status values only if they drive a flow.
 
-# 5. Risks and tech debt
-Concrete findings with class/method: missing transactions, error handling, duplicated logic, possibly unused code,
-security-relevant spots, things that look fragile. Rank by impact.
+# 5. Top risks
+The 5 highest-impact findings, ranked. Each: one line saying what and where (class.method), one line saying why it matters.
 
-# 6. Open questions for the previous team
-What the code cannot answer (config, deployment, intent, unclear rules).
+# 6. Questions for the previous team
+At most 6, one line each.
 
 # 7. Where to start reading
-The 10 files a new developer should read first, in order, with one line each on why."""
+5 files in order, one line each on why."""
 
 
 def est_tokens(s):
