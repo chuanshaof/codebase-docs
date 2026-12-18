@@ -436,7 +436,7 @@ class Body:
         else:
             recv = (next(iter(self.t['_super_fqns']), None) or 'super') if obj.type == 'super' else self.expr_type(obj)
             if recv is None:
-                unresolved_samples[txt(obj)[:60] + '.' + name] += 1
+                unresolved_samples[' '.join(txt(obj).split())[:60] + '.' + name] += 0 if self.t['test'] else 1
             elif is_project(recv):
                 target = find_method(recv, name, nargs)
                 if target:
@@ -446,7 +446,7 @@ class Body:
                 elif types[recv]['external_supers'] or any(types[a]['external_supers'] for a in ancestors(recv)):
                     res = {'kind': 'inherited', 'recv': recv, 'name': name}
                 else:
-                    unresolved_samples[f'{types[recv]["name"]}.{name}'] += 1
+                    unresolved_samples[f'{types[recv]["name"]}.{name}'] += 0 if self.t['test'] else 1
             elif self.is_field_ref(obj) and not recv.startswith(('java.', 'javax.')) and recv.split('.')[0] not in JAVA_LANG:
                 # a collaborator held in a field (RestTemplate, KafkaTemplate...); JDK-typed fields are data, not integrations
                 res = {'kind': 'external', 'recv': recv, 'name': name}
@@ -479,9 +479,10 @@ class Body:
                     nm = x.child_by_field_name('name') if x.type == 'formal_parameter' else x
                     self.locals[txt(nm)] = None  # shortcut: lambda param types not inferred, upgrade if many unresolved
             elif k == 'method_invocation':
-                stats['calls_total'] += 1
+                pre = 'test_' if self.t['test'] else ''
+                stats[pre + 'calls_total'] += 1
                 r = self.resolve_call(n)
-                stats['calls_' + r['kind']] += 1
+                stats[pre + 'calls_' + r['kind']] += 1
                 args = n.child_by_field_name('arguments')
                 detail = ' '.join(txt(args).split())[:100] if args else ''
                 line = n.start_point[0] + 1
@@ -598,7 +599,7 @@ def main():
     graph = {
         'meta': {'root': root.name, 'files': len(files), 'loc': loc, 'parse_errors': parse_errors,
                  'calls': dict(stats), 'call_resolution_rate': round(rate, 3),
-                 'unresolved_top': unresolved_samples.most_common(25)},
+                 'unresolved_top': [x for x in unresolved_samples.most_common(25) if x[1]]},
         'build': build_info(root),
         'config_keys': config_keys(root),
         'nodes': [{k: v for k, v in t.items() if not k.startswith('_') and k != 'supers_raw'} | {'supers_raw': [s[1] for s in t['supers_raw']]}
@@ -613,13 +614,15 @@ def main():
     kinds = Counter(e['kind'] for e in uniq)
     print(f'[extract] {len(methods)} methods, {len(uniq)} edges {dict(kinds)}')
     print(f'[extract] entry points: {dict(Counter(m["entry"]["kind"] for m in entries))}')
-    print(f'[extract] calls: {stats["calls_total"]} total, {rate:.0%} resolved '
+    print(f'[extract] production calls: {stats["calls_total"]} total, {rate:.0%} resolved '
           f'(project {stats["calls_project"]}, framework-inherited {stats["calls_inherited"]}, '
           f'external-dependency {stats["calls_external"]}, JDK/noise {stats["calls_ignored"]}, unresolved {stats["calls_unresolved"]})')
+    if stats['test_calls_total']:
+        print(f"[extract] (test code, not in the rate above: {stats['test_calls_total']} calls, {stats['test_calls_unresolved']} unresolved)")
     if not entries:
         print('[extract] WARNING: no entry points found. Flows will be empty; add your framework to TRIGGERS/HTTP_VERBS/ENTRY_SUPERTYPES.')
     if rate < 0.7:
-        print(f'[extract] WARNING: only {rate:.0%} of calls resolved. Top unresolved: {unresolved_samples.most_common(5)}')
+        print(f'[extract] WARNING: only {rate:.0%} of calls resolved. Top unresolved: {[x for x in unresolved_samples.most_common(5) if x[1]]}')
     if parse_errors:
         print(f'[extract] WARNING: syntax errors in {len(parse_errors)} files (partial graph for them): {parse_errors[:5]}')
     print(f'[extract] wrote {out}')
