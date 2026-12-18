@@ -199,6 +199,10 @@ def collect(container, ctx, outer, rel, is_test):
              'outer': outer, 'file': rel, 'line': decl.start_point[0] + 1, 'end_line': decl.end_point[0] + 1,
              'test': is_test, 'abstract': has_mod(decl, 'abstract'), 'annotations': annotations(decl),
              'doc': doc_of(decl), 'supers_raw': supers, 'fields': {}, '_ctx': ctx, '_methods': []}
+        tp = decl.child_by_field_name('type_parameters')
+        if tp is not None:
+            t['type_params'] = [txt(next((c for c in x.named_children if c.type in ('type_identifier', 'identifier')), x)).split()[0]
+                                for x in tp.named_children if x.type == 'type_parameter']
         types[fqn] = t
         if decl.type == 'record_declaration':  # components = fields + implicit accessors
             for p in decl.child_by_field_name('parameters').named_children:
@@ -279,6 +283,33 @@ def ancestors(fqn):
     return seen
 
 
+def call_edge(src, r, line, detail):
+    """A 'calls' edge; 'recv' is the receiver's static type when it is not the class that declares the target
+    (this.create() in a subclass, customerService.create() declared on a generic base), 'exact' marks super calls."""
+    e = {'src': src, 'dst': r['target'], 'kind': 'calls', 'line': line, 'detail': detail}
+    if r.get('recv') and r['recv'] != methods.get(r['target'], {}).get('type', r['target'].split('#')[0]):
+        e['recv'] = r['recv']
+    if r.get('exact'):
+        e['exact'] = True
+    return e
+
+
+def type_args(raw):
+    """'Base<Long, Map<K, V>>' -> ['Long', 'Map<K, V>'] (top-level type arguments only)."""
+    i = raw.find('<')
+    if i < 0 or not raw.rstrip().endswith('>'):
+        return []
+    out, depth, cur = [], 0, ''
+    for ch in raw[i + 1:raw.rstrip().rfind('>')]:
+        if ch == ',' and depth == 0:
+            out.append(cur.strip())
+            cur = ''
+            continue
+        depth += (ch == '<') - (ch == '>')
+        cur += ch
+    return [a for a in out + [cur.strip()] if a]
+
+
 def link_types():
     for fqn, t in types.items():
         t['_super_fqns'] = []
@@ -288,7 +319,11 @@ def link_types():
             r = resolve(raw, t['_ctx'], t['outer'] or None)
             if is_project(r):
                 t['_super_fqns'].append(r)
-                edges.append({'src': fqn, 'dst': r, 'kind': rel_kind})
+                e = {'src': fqn, 'dst': r, 'kind': rel_kind}
+                targs = type_args(raw)
+                if targs:  # Base<Long, Order>: lets readers bind the base class's type parameters
+                    e['args'] = [resolve(a, t['_ctx'], fqn) or a for a in targs]
+                edges.append(e)
             else:
                 t['external_supers'].append(raw)
     for fqn, t in types.items():
@@ -504,7 +539,7 @@ class Body:
         if obj is None:
             target = find_method(self.scope, name, nargs, with_outer=True, argtypes=argtypes)
             if target:
-                res = {'kind': 'project', 'target': target}
+                res = {'kind': 'project', 'target': target, 'recv': self.scope}
             elif name in self.ctx['static_imports']:
                 cls = self.ctx['static_imports'][name]
                 tgt = find_method(cls, name, nargs, argtypes=argtypes) if is_project(cls) else None
@@ -522,8 +557,9 @@ class Body:
                 unresolved_samples[' '.join(txt(obj).split())[:60] + '.' + name] += 0 if self.t['test'] else 1
             elif is_project(recv):
                 target = find_method(recv, name, nargs, argtypes=argtypes)
-                if target:
-                    res = {'kind': 'project', 'target': target}
+                if target:  # super.x() keeps this object as receiver but calls the parent's code
+                    res = {'kind': 'project', 'target': target, 'recv': self.scope if obj.type == 'super' else recv,
+                           'exact': obj.type == 'super'}
                 elif name in OBJECT_METHODS or (types[recv]['type_kind'] == 'enum' and name in ENUM_METHODS):
                     res = {'kind': 'ignored'}
                 elif types[recv]['external_supers'] or any(types[a]['external_supers'] for a in ancestors(recv)):
@@ -588,7 +624,7 @@ class Body:
                 detail = ' '.join(txt(args).split())[:100] if args else ''
                 line = n.start_point[0] + 1
                 if r['kind'] == 'project':
-                    edges.append({'src': self.m['id'], 'dst': r['target'], 'kind': 'calls', 'line': line, 'detail': detail})
+                    edges.append(call_edge(self.m['id'], r, line, detail))
                 elif r['kind'] in ('inherited', 'external'):
                     if r['kind'] == 'external' and r['recv'].split('.')[-1] in DYNAMO_HANDLES:
                         self.dynamo_call(n, r)

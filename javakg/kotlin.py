@@ -128,6 +128,9 @@ def collect(container, ctx, outer, rel, is_test, stem):
                 supers.append(('extends' if ci is not None or kind == 'interface' else 'implements', txt(ut)))
         t = new_type(fqn, name, kind, ctx, outer, rel, is_test, decl, supers)
         t['abstract'] = 'abstract' in tk
+        tp = kid(decl, 'type_parameters')
+        if tp is not None:
+            t['type_params'] = [txt(kid(x, 'identifier')) for x in kids(tp, 'type_parameter')]
         X.types[fqn] = t
         for cp in kids(kid(kid(decl, 'primary_constructor'), 'class_parameters'), 'class_parameter'):
             if {'val', 'var'} & {c.type for c in cp.children}:  # constructor-injected collaborators and data fields
@@ -235,7 +238,7 @@ class KBody:
             name = txt(callee)
             target = X.find_method(self.scope, name, nargs, with_outer=True, argtypes=argtypes)
             if target:
-                return {'kind': 'project', 'target': target}
+                return {'kind': 'project', 'target': target, 'recv': self.scope}
             if name[:1].isupper():
                 r = X.resolve(name, self.ctx, self.scope)
                 return {'kind': 'new', 'type': r} if X.is_project(r) else {'kind': 'ignored'}
@@ -257,7 +260,8 @@ class KBody:
         if X.is_project(recv):
             target = X.find_method(recv, name, nargs, argtypes=argtypes)
             if target:
-                return {'kind': 'project', 'target': target}
+                sup = obj.type == 'super_expression'
+                return {'kind': 'project', 'target': target, 'recv': self.scope if sup else recv, 'exact': sup}
             if name in SCOPE_FUNS or name in X.OBJECT_METHODS or name in X.ENUM_METHODS:
                 return {'kind': 'ignored'}
             if X.types[recv]['external_supers'] or any(X.types[a]['external_supers'] for a in X.ancestors(recv)):
@@ -293,7 +297,7 @@ class KBody:
                 X.stats[pre + 'calls_total'] += 1
                 X.stats[pre + 'calls_' + r['kind']] += 1
                 if r['kind'] == 'project':
-                    X.edges.append({'src': self.m['id'], 'dst': r['target'], 'kind': 'calls', 'line': line, 'detail': detail})
+                    X.edges.append(X.call_edge(self.m['id'], r, line, detail))
                 elif r['kind'] in ('inherited', 'external'):
                     dst = f"{r['recv']}#{r['name']}" if r['kind'] == 'inherited' else f"ext:{r['recv']}#{r['name']}"
                     if dst not in X.methods:
