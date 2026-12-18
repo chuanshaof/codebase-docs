@@ -335,8 +335,11 @@ def link_overrides():
         for m, _ in t['_methods']:
             if m['name'] == '<init>' or m.get('static'):
                 continue
+            sig = [base_type(p[1]).split('.')[-1] for p in m['params']]
             for a in ancestors(fqn):
-                sup = next((x for x, _ in types[a]['_methods'] if x['name'] == m['name'] and len(x['params']) == len(m['params'])), None)
+                same = [x for x, _ in types[a]['_methods'] if x['name'] == m['name'] and len(x['params']) == len(m['params'])]
+                sup = next((x for x in same if [base_type(p[1]).split('.')[-1] for p in x['params']] == sig), None) or \
+                    (same[0] if len(same) == 1 else None)
                 if sup:
                     edges.append({'src': m['id'], 'dst': sup['id'], 'kind': 'overrides'})
                     m['overrides'] = True
