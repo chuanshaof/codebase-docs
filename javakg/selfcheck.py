@@ -22,6 +22,13 @@ with tempfile.TemporaryDirectory() as d:
     run_ask = subprocess.run([sys.executable, HERE / 'ask.py', graph, '--repo', MOCK], env=env,
                              check=True, capture_output=True, text=True)
     prompt = (Path(d) / 'prompt.md').read_text('utf-8')
+    answer = Path(d) / 'answer.md'  # a hand-written answer in the format the task asks for
+    answer.write_text('=== README.md ===\nREADME-TEXT\n=== architecture.md ===\nARCH-TEXT\n=== flows.md ===\nFLOW-TEXT\n'
+                      '=== risks.md ===\nRISK-TEXT\n=== controllers ===\n- OrderController: CTRL-NOTE\n'
+                      '=== entities ===\n- Order: ENT-NOTE\n', 'utf-8')
+    run_docs = subprocess.run([sys.executable, HERE / 'docs.py', graph, '--answer', answer, '-o', Path(d) / 'docs'],
+                              check=True, capture_output=True, text=True)
+    docs = {p.name: p.read_text('utf-8') for p in (Path(d) / 'docs').glob('*.md')}
 
 entries = {n['id'].split('.')[-1]: n['entry'] for n in g['nodes'] if n.get('entry')}
 checks = {
@@ -61,6 +68,14 @@ checks = {
         and any(e['dst'].endswith('Money#round(double)') and 'rounding' in e['src'] for e in g['edges']),
     'log messages are not SQL': not any(n.get('sql') for n in g['nodes'] if n['id'].endswith('RestockListener#onRestock(String)'))
         and 'raw SQL table `stock`' in md,
+    'docs: 7 files, answer parts merged': len(docs) == 7 and 'README-TEXT' in docs['README.md'] and 'ARCH-TEXT' in docs['architecture.md']
+        and 'FLOW-TEXT' in docs['flows.md'] and 'RISK-TEXT' in docs['risks.md'] and 'answer parts found: 6/6' in run_docs.stdout,
+    'docs: controller and entity notes placed': '| [OrderController](#ordercontroller) | `/api/orders` | 4 | CTRL-NOTE |' in docs['api.md']
+        and 'ENT-NOTE' in docs['data-model.md'],
+    'docs: endpoint reaches tables through interface and inherited repo calls': '| GET | `/api/orders/{id}` | `get` (line 20) | orders |' in docs['api.md']
+        and '| POST | `/api/orders` | `create` (line 15) | orders, stock | JdbcTemplate, RestTemplate |' in docs['api.md'],
+    'docs: enum values and listener in reference': 'status values: CREATED, PAID, SHIPPED, EXPIRED, CANCELLED' in docs['data-model.md']
+        and 'warehouse.restock' in docs['integrations.md'] and 'LegacyDiscountCalculator' in docs['risks.md'],
 }
 for name, ok in checks.items():
     print(('PASS ' if ok else 'FAIL ') + name)

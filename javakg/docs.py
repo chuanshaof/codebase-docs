@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Stage 4: write human-readable docs (a docs/ folder) from graph.json, plus the LLM answer if there is one.
+
+Usage: python docs.py out/graph.json [--answer out/answer.md] [-o out/docs]
+
+Reference parts (API, data model, integrations, unused code) come from the graph: free, complete, exact.
+Explanations (README, architecture, flows, risks, one line per controller/entity) come from the one LLM
+answer written by ask.py. Without --answer the docs still get written, with the explanations left out.
+"""
+import argparse
+import json
+import re
+from collections import defaultdict
+from itertools import takewhile
+from pathlib import Path
+
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # works under python -I too
+from report import Graph, dead_code  # noqa: E402
+
+FILES = ['README.md', 'architecture.md', 'api.md', 'flows.md', 'data-model.md', 'integrations.md', 'risks.md']
+LLM_PARTS = ['README.md', 'architecture.md', 'flows.md', 'risks.md', 'controllers', 'entities']
+NO_ANSWER = '_(No LLM answer yet: run `ask.py --send`, then `docs.py --answer`. The tables below are complete without it.)_'
+
+
+def parse_answer(text):
+    """Split the answer on '=== name ===' lines into {name: body}."""
+    parts, cur = {}, None
+    for line in text.splitlines():
+        m = re.match(r'^===\s*(.+?)\s*===\s*$', line)
+        if m:
+            cur = m.group(1)
+            parts[cur] = []
+        elif cur:
+            parts[cur].append(line)
+    return {k: '\n'.join(v).strip() for k, v in parts.items()}
+
+
+def one_liners(text):
+    """'- Name: text' lines -> {Name: text}."""
+    out = {}
+    for line in (text or '').splitlines():
+        m = re.match(r'^\s*[-*]\s*`?([\w.]+)`?\s*[:\u2014-]\s*(.+)$', line)
+        if m:
+            out[m.group(1)] = m.group(2).strip()
+    return out
+
+
+def reach(G, start, depth=6):
+    """Entities/tables and external systems reachable from a method through project calls."""
+    data, ext, seen, todo = set(), set(), {start}, [(start, 0)]
+    while todo:
+        mid, d = todo.pop()
+        m = G.methods.get(mid)
+        if m is None:
+            continue
+        for q in m.get('sql', []):
+            data.update(G.ent_table.get(tb, tb) for tb in q['tables'])  # JPQL names the entity, SQL the table
+        if m['kind'] != 'external':
+            ent = G.types.get(m['type'], {}).get('repo_entity')
+            if ent:
+                data.add(G.nodes[ent].get('table') or G.tname(ent))
+        for e in G.out[mid]:
+            if e['kind'] != 'calls':
+                continue
+            n = G.methods.get(e['dst'])
+            if n and n['kind'] == 'external':
+                ext.add(n['type'].rsplit('.', 1)[-1])
+            elif d < depth:
+                for nxt in [e['dst']] + G.impls.get(e['dst'], []):  # interface call: follow every implementation
+                    if nxt not in seen:
+                        seen.add(nxt)
+                        todo.append((nxt, d + 1))
+    return sorted(data), sorted(ext)
+
+
+def short(items, n=4):
+    return ', '.join(items[:n]) + (f' +{len(items) - n}' if len(items) > n else '') if items else ''
+
+
+def md_link(G, t):
+    return f"`{G.tname(t['id'])}` ({t['file']})"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument('graph')
+    ap.add_argument('--answer', help='LLM answer file from ask.py (or a stand-in)')
+    ap.add_argument('-o', '--out', default=None, help='output folder (default: docs/ next to the graph)')
+    a = ap.parse_args()
+    g = json.loads(Path(a.graph).read_text('utf-8'))
+    G = Graph(g, include_tests=False)
+    G.ent_table = {t['name']: t['table'] for t in G.types.values() if t.get('table')}
+    out = Path(a.out or Path(a.graph).with_name('docs'))
+    out.mkdir(parents=True, exist_ok=True)
+
+    ans = parse_answer(Path(a.answer).read_text('utf-8')) if a.answer else {}
+    if a.answer:
+        missing = [p for p in LLM_PARTS if not ans.get(p)]
+        print(f"[docs] answer parts found: {len(LLM_PARTS) - len(missing)}/{len(LLM_PARTS)}")
+        if missing:
+            print(f"[docs] WARNING: answer is missing {', '.join(missing)}; those parts stay empty.")
+    else:
+        print('[docs] no --answer: writing the graph-based parts only.')
+    ctrl_notes, ent_notes = one_liners(ans.get('controllers')), one_liners(ans.get('entities'))
+    meta, b = g['meta'], g['build']
+    nav = ' | '.join(f'[{f[:-3]}]({f})' for f in FILES)
+    entries = [m for m in G.methods.values() if m.get('entry')]
+    http = [m for m in entries if m['entry']['kind'] == 'http']
+    other = [m for m in entries if m['entry']['kind'] != 'http']
+    entities = sorted((t for t in G.types.values() if t['role'] == 'entity'), key=lambda t: t['name'])
+    controllers = sorted({m['type'] for m in http}, key=lambda t: G.tname(t))
+    written = {}
+
+    # README: the LLM introduction, then facts from the build
+    r = [f"# {meta['root']}", nav, '', ans.get('README.md') or NO_ANSWER, '', '## Facts from the code',
+         f"- {meta['files']} Java files, {meta['loc']} lines, {len(G.types)} types (tests excluded).",
+         f"- {len(http)} HTTP endpoints in {len(controllers)} controllers, {len(other)} other entry points "
+         f"(listeners, jobs, main): see [api](api.md).",
+         f"- {len(entities)} JPA entities: see [data-model](data-model.md).",
+         '- Modules: ' + '; '.join(f"`{m['artifact']}` {m.get('version') or ''} ({m['file']})" for m in b['modules']),
+         '- Main dependencies: ' + ', '.join(sorted({d.split(':')[1] if ':' in d else d for d in b['dependencies']})),
+         '- Config files: ' + ', '.join(f'`{f}`' for f in g['config_keys']) + ' (keys in [integrations](integrations.md))']
+    written['README.md'] = r
+
+    written['architecture.md'] = ['# Architecture', nav, '', ans.get('architecture.md') or NO_ANSWER]
+    written['flows.md'] = ['# Key flows', nav, '', ans.get('flows.md') or NO_ANSWER,
+                           '', '_Every entry point with the data and systems it reaches is listed in [api](api.md)._']
+
+    # API: controller by controller, then the other entry points
+    api = ['# API and entry points', nav, '',
+           f"{len(http)} HTTP endpoints in {len(controllers)} controllers. \"Reaches\" = tables and external systems "
+           'found by following calls up to 6 levels from the handler (static analysis: interface calls may miss some).', '',
+           '## Controllers', '| controller | base path | endpoints | purpose |', '|---|---|---|---|']
+    by_ctrl = defaultdict(list)
+    for m in http:
+        by_ctrl[m['type']].append(m)
+    for c in controllers:
+        ms = by_ctrl[c]
+        paths = sorted({m['entry']['path'] for m in ms})
+        segs = [p.split('/') for p in paths]
+        prefix = '/'.join(x[0] for x in takewhile(lambda x: len(set(x)) == 1 and '{' not in x[0], zip(*segs)))
+        anchor = re.sub(r'[^a-z0-9-]', '', G.tname(c).lower().replace('.', ''))
+        api.append(f"| [{G.tname(c)}](#{anchor}) | `{prefix or '/'}` | {len(ms)} | {ctrl_notes.get(G.nodes[c]['name'], '')} |")
+    for c in controllers:
+        t = G.nodes[c]
+        api += ['', f"## {G.tname(c)}", f"`{t['file']}`" + (f" — {t['doc']}" if t.get('doc') else '')]
+        if ctrl_notes.get(t['name']):
+            api.append(ctrl_notes[t['name']])
+        api += ['', '| verb | path | handler | reaches data | reaches external |', '|---|---|---|---|---|']
+        for m in sorted(by_ctrl[c], key=lambda m: (m['entry']['path'], m['entry']['verb'])):
+            data, ext = reach(G, m['id'])
+            api.append(f"| {m['entry']['verb']} | `{m['entry']['path']}` | `{m['name']}` (line {m['line']}) | {short(data)} | {short(ext, 3)} |")
+    if other:
+        api += ['', '## Other entry points (messages, schedules, startup)', '| kind | detail | handler | reaches data | reaches external |', '|---|---|---|---|---|']
+        for m in sorted(other, key=lambda m: (m['entry']['kind'], m['id'])):
+            data, ext = reach(G, m['id'])
+            api.append(f"| {m['entry']['kind']} | {m['entry'].get('detail', '')} | `{G.tname(m['type'])}.{m['name']}` ({G.nodes[m['type']]['file']}) | {short(data)} | {short(ext, 3)} |")
+    written['api.md'] = api
+
+    # data model
+    names = {t['name']: t for t in entities}
+    repos = defaultdict(list)
+    for t in G.types.values():
+        if t.get('repo_entity'):
+            repos[t['repo_entity']].append(t)
+    dm = ['# Data model', nav, '', f"{len(entities)} JPA entities. Relations are fields whose type names another entity.", '',
+          '| entity | table | repository | meaning |', '|---|---|---|---|']
+    for t in entities:
+        dm.append(f"| [{G.tname(t['id'])}](#{t['name'].lower()}) | `{t.get('table') or t['name']}` | "
+                  f"{', '.join(G.tname(r['id']) for r in repos[t['id']]) or '-'} | {ent_notes.get(t['name'], t.get('doc') or '')} |")
+    for t in entities:
+        fields = {n: f for n, f in t['fields'].items() if not f['static']}
+        rel = [f"{n} -> {w}" for n, f in fields.items() for w in re.findall(r'[A-Z]\w*', f['type_raw']) if w in names and w != t['name']]
+        enums = [(n, G.nodes[f['type']]) for n, f in fields.items() if f.get('type') in G.nodes and G.nodes[f['type']].get('constants')]
+        dm += ['', f"## {t['name']}", f"`{t['file']}`, table `{t.get('table') or t['name']}`" + (f" — {t['doc']}" if t.get('doc') else '')]
+        if ent_notes.get(t['name']):
+            dm.append(ent_notes[t['name']])
+        dm.append('- fields: ' + ', '.join(f"{n}: {f['type_raw']}" for n, f in fields.items()))
+        if rel:
+            dm.append('- relations: ' + ', '.join(rel))
+        for n, e in enums:
+            dm.append(f"- {n} values: " + ', '.join(e['constants']))
+        for rp in repos[t['id']]:
+            ms = [m for m in G.methods.values() if m.get('type') == rp['id'] and m['kind'] == 'method']
+            if ms:
+                dm.append(f"- {G.tname(rp['id'])} queries: " + ', '.join(f"`{m['name']}`" for m in sorted(ms, key=lambda m: m['name'])))
+    sqlt = defaultdict(set)
+    for m in G.methods.values():
+        for q in m.get('sql', []):
+            for tb in q['tables']:
+                sqlt[tb].add(f"{q['op']} in `{G.tname(m['type'])}.{m['name']}`")
+    if sqlt:
+        dm += ['', '## Tables used from SQL and JPQL strings', '| table | used by |', '|---|---|']
+        dm += [f"| `{tb}` | {'; '.join(sorted(v))} |" for tb, v in sorted(sqlt.items())]
+    written['data-model.md'] = dm
+
+    # integrations
+    ext = defaultdict(lambda: defaultdict(set))
+    for m in G.methods.values():
+        if m['kind'] == 'external':
+            for e in G.inc[m['id']]:
+                if e['src'] in G.methods:
+                    ext[m['type']][m['name']].add(G.tname(G.methods[e['src']]['type']))
+    it = ['# Integrations and configuration', nav, '', 'Outside systems the code calls, found from library calls on fields. '
+          'Config values are never read, only key names.', '', '## Outside calls', '| library class | methods | called from |', '|---|---|---|']
+    for typ, ms in sorted(ext.items()):
+        it.append(f"| `{typ}` | {', '.join(sorted(ms))} | {short(sorted(set().union(*ms.values())), 6)} |")
+    if other:
+        it += ['', '## Messaging, schedules, startup', '| kind | detail | handler |', '|---|---|---|']
+        it += [f"| {m['entry']['kind']} | {m['entry'].get('detail', '')} | `{G.tname(m['type'])}.{m['name']}` |" for m in other]
+    keyed = [t for t in G.types.values() if t.get('config_keys') or any(x['name'] in ('Profile',) or x['name'].startswith('Conditional') for x in t['annotations'])]
+    it += ['', '## Configuration keys by file']
+    for f, ks in g['config_keys'].items():
+        it += [f'### `{f}`', ', '.join(f'`{k}`' for k in ks)]
+    if keyed:
+        it += ['', '## Classes that read config or switch on profiles', '| class | keys | condition |', '|---|---|---|']
+        for t in sorted(keyed, key=lambda t: t['id']):
+            cond = ' '.join(f"@{x['name']}({', '.join(x['args'].values())})" for x in t['annotations']
+                            if x['name'] == 'Profile' or x['name'].startswith('Conditional'))
+            it.append(f"| `{G.tname(t['id'])}` | {', '.join(f'`{k}`' for k in t.get('config_keys') or [])} | {cond} |")
+    written['integrations.md'] = it
+
+    # risks: LLM findings, then the unused-code list from the graph
+    dead_t, dead_m, _ = dead_code(G)
+    rk = ['# Risks, unused code, open questions', nav, '', ans.get('risks.md') or NO_ANSWER, '',
+          f"## Possibly unused code ({len(dead_t)} types, {len(dead_m)} methods)",
+          'No static references found. Check reflection, Spring wiring, templates and config before deleting.', '']
+    rk += [f"- type {md_link(G, t)}" for t in sorted(dead_t, key=lambda t: t['id'])]
+    rk += [f"- method `{G.tname(m['type'])}.{m['name']}` ({G.types[m['type']]['file']}:{m['line']})" for m in sorted(dead_m, key=lambda m: m['id'])]
+    rk += ['', '## Analysis gaps', f"- Call resolution {meta['call_resolution_rate']:.0%}. Not visible: Spring wiring, reflection, AOP, XML config.",
+           f"- Most common unresolved calls: {', '.join(f'`{k}` x{v}' for k, v in meta['unresolved_top'][:8])}"]
+    written['risks.md'] = rk
+
+    for f in FILES:
+        (out / f).write_text('\n'.join(written[f]) + '\n', 'utf-8')
+    words = {f: len(' '.join(written[f]).split()) for f in FILES}
+    print(f"[docs] wrote {out}: " + ', '.join(f'{f} {n}w' for f, n in words.items()))
+    if not entries:
+        print('[docs] WARNING: no entry points found; api.md is empty. Is this the right repo?')
+
+
+if __name__ == '__main__':
+    main()

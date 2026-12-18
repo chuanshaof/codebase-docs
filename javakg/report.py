@@ -121,6 +121,28 @@ def flow(G, root, max_depth, expanded):
     return lines
 
 
+def dead_code(G):
+    """Types and methods with no static references (candidates only: reflection, DI and config are not visible)."""
+    g = G.g
+    used = {e['dst'] for e in g['edges'] if e['src'] != e['dst']}
+    used_types = used | {G.nodes[x]['type'] for x in used if x in G.nodes and G.nodes[x]['kind'] != 'type'}
+    for m in G.methods.values():  # a type named in another type's signatures or fields is in use
+        if m['kind'] == 'method':
+            words = set(re.findall(r'[A-Z]\w*', ' '.join([m.get('returns') or ''] + [p[1] for p in m['params']])))
+            used_types |= {t['id'] for t in G.types.values() if t['name'] in words and t['id'] != m['type']}
+    for t in G.types.values():
+        words = set(re.findall(r'[A-Z]\w*', ' '.join(f['type_raw'] for f in t['fields'].values())))
+        used_types |= {u['id'] for u in G.types.values() if u['name'] in words and u['id'] != t['id']}
+    dead_t = [t for t in G.types.values() if t['id'] not in used_types and t['role'] in ('other', 'component', 'service')
+              and not any(m.get('entry') or m.get('annotations') for m in G.methods.values() if m.get('type') == t['id'])
+              and not any(e['kind'] == 'has_field' for e in G.inc[t['id']])]
+    dead_ids = {t['id'] for t in dead_t}
+    dead_m = [m for m in G.methods.values() if m['kind'] == 'method' and m['type'] not in dead_ids
+              and m['id'] not in used and not m.get('entry') and not m.get('overrides') and not m.get('annotations')
+              and m['name'] != '<init>' and not G.is_accessor(m) and not re.match(r'^set[A-Z]', m['name'])]
+    return dead_t, dead_m, used
+
+
 def entry_title(G, m):
     e = m['entry']
     where = f"{G.tname(m['type'])}.{m['name']}"
@@ -193,22 +215,7 @@ def main():
     sec['data'] = '\n'.join(d)
 
     # dead code candidates and hotspots
-    used = {e['dst'] for e in g['edges'] if e['src'] != e['dst']}
-    used_types = used | {G.nodes[x]['type'] for x in used if x in G.nodes and G.nodes[x]['kind'] != 'type'}
-    for m in G.methods.values():  # a type named in another type's signatures or fields is in use
-        if m['kind'] == 'method':
-            words = set(re.findall(r'[A-Z]\w*', ' '.join([m.get('returns') or ''] + [p[1] for p in m['params']])))
-            used_types |= {t['id'] for t in G.types.values() if t['name'] in words and t['id'] != m['type']}
-    for t in G.types.values():
-        words = set(re.findall(r'[A-Z]\w*', ' '.join(f['type_raw'] for f in t['fields'].values())))
-        used_types |= {u['id'] for u in G.types.values() if u['name'] in words and u['id'] != t['id']}
-    dead_t = [t for t in G.types.values() if t['id'] not in used_types and t['role'] in ('other', 'component', 'service')
-              and not any(m.get('entry') or m.get('annotations') for m in G.methods.values() if m.get('type') == t['id'])
-              and not any(e['kind'] == 'has_field' for e in G.inc[t['id']])]
-    dead_ids = {t['id'] for t in dead_t}
-    dead_m = [m for m in G.methods.values() if m['kind'] == 'method' and m['type'] not in dead_ids
-              and m['id'] not in used and not m.get('entry') and not m.get('overrides') and not m.get('annotations')
-              and m['name'] != '<init>' and not G.is_accessor(m) and not re.match(r'^set[A-Z]', m['name'])]
+    dead_t, dead_m, used = dead_code(G)
     fan_in = sorted(((len([e for e in G.inc[m['id']] if e['kind'] == 'calls']), m) for m in G.methods.values()
                      if m['kind'] == 'method' and not G.is_accessor(m)), key=lambda x: -x[0])
     sec['health'] = '\n'.join(
