@@ -50,6 +50,11 @@ SQL_TABLE_RE = re.compile(r'\b(?:FROM|JOIN(?:\s+FETCH)?|UPDATE|INTO|TABLE)\s+([A
 # aliases a query defines ("from Product p", "join p.categories c"), so "c.descriptions" is known as a path, not a table
 SQL_ALIAS_RE = re.compile(r'\b(?:FROM|JOIN(?:\s+FETCH)?)\s+[\w.]+\s+(?:AS\s+)?([A-Za-z_]\w*)', re.I)
 SQL_WORDS = {'WHERE', 'LEFT', 'RIGHT', 'INNER', 'OUTER', 'JOIN', 'ON', 'ORDER', 'GROUP', 'SET', 'VALUES', 'FETCH', 'SELECT', 'AND', 'OR'}
+SQL_NOT_TABLES = {'SELECT', 'FETCH', 'WHERE', 'SET', 'AND', 'OR', 'ON', 'AS', 'IN', 'NOT', 'NULL', 'VALUES'}
+SQL_CLAUSE_START = re.compile(r'^\s*(FROM|JOIN|LEFT|RIGHT|INNER|OUTER|WHERE|AND|OR|ORDER\s+BY|GROUP\s+BY|SET|VALUES)\b', re.I)
+# SQL shape, not single words: "values from object" is English, "from Product p where" is a query
+SQL_SHAPE = re.compile(r'\bSELECT\b.+\bFROM\b|\bUPDATE\s+[\w.]+\s+SET\b|\bINSERT\s+INTO\b|\bDELETE\s+FROM\b'
+                       r'|\bFROM\s+[\w.]+(\s+(AS\s+)?\w+)?\s+(WHERE|JOIN|LEFT|INNER|ORDER\s+BY|GROUP\s+BY)\b', re.I)
 SQL_OP_RE = re.compile(r'^\s*(SELECT|INSERT|UPDATE|DELETE|MERGE|WITH|CALL)\b', re.I)
 STRING_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
@@ -58,6 +63,14 @@ methods = {}    # method id -> method dict
 edges = []
 stats = Counter()
 unresolved_samples = Counter()
+
+
+def looks_like_sql(s, piece=False):
+    """A query, or a piece of one when piece (the literal is joined with +); not a log line such as "error from token"."""
+    if re.match(r'\s*UPDATE\b', s, re.I) and not re.match(r'\s*UPDATE\s+[\w.]+\s*(SET\b|$)' if piece
+                                                            else r'\s*UPDATE\s+[\w.]+\s+SET\b', s, re.I):
+        return False  # "Update inventory" log line; real UPDATE has SET, or ends after the table in a + piece
+    return bool(SQL_OP_RE.match(s) or SQL_CLAUSE_START.match(s) or SQL_SHAPE.search(s))
 
 
 def txt(n):
@@ -545,7 +558,7 @@ class Body:
                     edges.append({'src': self.m['id'], 'dst': r, 'kind': 'instantiates', 'line': n.start_point[0] + 1})
             elif k == 'string_literal':
                 s = txt(n).strip('"')
-                if SQL_TABLE_RE.search(s) and (SQL_OP_RE.match(s) or re.search(r'\b(FROM|JOIN)\b', s, re.I)):
+                if SQL_TABLE_RE.search(s) and looks_like_sql(s, n.parent is not None and n.parent.type == 'binary_expression'):
                     sql.append(s)
         for a in self.m.get('annotations', []):  # @Query("select ...") on repository methods
             if a['name'] in ('Query', 'Select', 'Update', 'Insert', 'Delete', 'NamedQuery'):
@@ -554,7 +567,7 @@ class Body:
             ops = sorted({SQL_OP_RE.match(s).group(1).upper() for s in sql if SQL_OP_RE.match(s)}) or ['?']
             aliases = {a for s in sql for a in SQL_ALIAS_RE.findall(s) if a.upper() not in SQL_WORDS}
             tables = sorted({t for s in sql for t in SQL_TABLE_RE.findall(s)
-                             if t.split('.')[0] not in aliases and t.upper() not in ('SELECT', 'FETCH', 'WHERE', 'SET')})  # "Order" can be a table
+                             if t.split('.')[0] not in aliases and t.upper() not in SQL_NOT_TABLES})  # "Order" can be a table
             if tables:
                 self.m['sql'] = [{'op': ','.join(ops), 'tables': tables}]
 

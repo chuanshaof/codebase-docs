@@ -59,6 +59,8 @@ checks = {
     'same-arity overload picked by argument type': any(e['dst'].endswith('Money#round(BigDecimal)') and 'placeOrder' in e['src'] for e in g['edges'])
         and not any(e['dst'].endswith('Money#round(double)') and 'placeOrder' in e['src'] for e in g['edges'])
         and any(e['dst'].endswith('Money#round(double)') and 'rounding' in e['src'] for e in g['edges']),
+    'log messages are not SQL': not any(n.get('sql') for n in g['nodes'] if n['id'].endswith('RestockListener#onRestock(String)'))
+        and 'raw SQL table `stock`' in md,
 }
 for name, ok in checks.items():
     print(('PASS ' if ok else 'FAIL ') + name)
