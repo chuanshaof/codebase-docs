@@ -182,7 +182,7 @@ python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # Window
 .venv/Scripts/python javakg/ask.py out/graph.json --repo <path-to-java-repo>          # dry run: cost, out/prompt.md
 .venv/Scripts/python javakg/ask.py out/graph.json --repo <path-to-java-repo> --send   # the paid call -> out/answer.md, out/docs/
 .venv/Scripts/python javakg/docs.py out/graph.json [--answer out/answer.md]   # docs/ only, free
-.venv/Scripts/python javakg/selfcheck.py        # 49 checks against mock-project/ + mock-notifier/ (no API call)
+.venv/Scripts/python javakg/selfcheck.py        # checks against mock-project/ + mock-notifier/ (no API call)
 .venv/Scripts/python javakg/extract.py <repoA> <repoB> -o out/system/graph.json   # several repos as one system
 .venv/Scripts/python javakg/deskcheck.py out/graph.json [--grade out/deskcheck-answer.md]
 ```
