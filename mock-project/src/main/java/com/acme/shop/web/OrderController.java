@@ -22,6 +22,11 @@ public class OrderController {
         return orderService.findOrder(id);
     }
 
+    @GetMapping("/rounding")
+    public double rounding(@RequestParam double amount) {
+        return com.acme.shop.util.Money.round(amount);
+    }
+
     @PostMapping(value = "/{id}/cancel")
     public void cancel(@PathVariable Long id) {
         orderService.cancel(id);

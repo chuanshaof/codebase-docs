@@ -23,6 +23,8 @@ SKIP_DIRS = {'.git', 'target', 'build', 'out', 'node_modules', '.idea', '.gradle
 TYPE_DECLS = {'class_declaration': 'class', 'interface_declaration': 'interface', 'enum_declaration': 'enum',
               'record_declaration': 'record', 'annotation_type_declaration': 'annotation'}
 PRIMS = {'void', 'boolean', 'byte', 'short', 'int', 'long', 'char', 'float', 'double', 'var'}
+BOXED = {'int': 'Integer', 'long': 'Long', 'double': 'Double', 'float': 'Float', 'boolean': 'Boolean',
+         'char': 'Character', 'short': 'Short', 'byte': 'Byte'}
 JAVA_LANG = {'String', 'Object', 'Integer', 'Long', 'Double', 'Float', 'Short', 'Byte', 'Boolean', 'Character',
              'Math', 'System', 'StringBuilder', 'Thread', 'Class', 'Enum', 'Number', 'Runtime', 'Iterable'}
 LOGGING = re.compile(r'(^|\.)(Logger|Log|LogFactory)$|^org\.slf4j|^org\.apache\.(log4j|logging|commons\.logging)')
@@ -143,6 +145,12 @@ def resolve(raw, ctx, scope):
     return ctx['imports'][head] + tail if head in ctx['imports'] else t
 
 
+def var_type(raw, ctx, scope):
+    """Type of a variable: like resolve(), but keeps primitives (int, long...) so overloads can be told apart."""
+    b = base_type(raw)
+    return b if b in BOXED else resolve(raw, ctx, scope)
+
+
 def is_project(fqn):
     return fqn in types
 
@@ -259,7 +267,7 @@ def link_types():
                 t['external_supers'].append(raw)
     for fqn, t in types.items():
         for fname, f in t['fields'].items():
-            f['type'] = resolve(f['type_raw'], t['_ctx'], fqn)
+            f['type'] = var_type(f['type_raw'], t['_ctx'], fqn)
             v = ann(f, 'Value')
             if v:
                 t.setdefault('config_keys', []).extend(re.findall(r'\$\{([^}:]+)', v['args'].get('value', '')))
@@ -307,7 +315,13 @@ def link_types():
         t['role'] = t['role'] or 'other'
 
 
-def find_method(fqn, name, nargs, with_outer=False):
+def same_type(param_raw, arg_fqn):
+    norm = lambda t: (lambda x: BOXED.get(x, x))(base_type(t).split('.')[-1])
+    return norm(param_raw) == norm(arg_fqn)
+
+
+def find_method(fqn, name, nargs, with_outer=False, argtypes=None):
+    """argtypes: known argument types (None where unknown) to pick between same-arity overloads."""
     chain = [fqn] + ancestors(fqn)
     if with_outer:
         o = types[fqn]['outer']
@@ -317,8 +331,10 @@ def find_method(fqn, name, nargs, with_outer=False):
     for tf in chain:
         cands = [m for m, _ in types[tf]['_methods'] if m['name'] == name]
         if cands:
-            exact = [m for m in cands if len(m['params']) == nargs]
-            return (exact or cands)[0]['id']
+            exact = [m for m in cands if len(m['params']) == nargs] or cands
+            if argtypes and len(exact) > 1:  # overloads: most parameters matching the known argument types wins
+                exact = sorted(exact, key=lambda m: -sum(1 for p, a in zip(m['params'], argtypes) if a and same_type(p[1], a)))
+            return exact[0]['id']
     return None
 
 
@@ -381,7 +397,7 @@ def classify_entry(t, m):
 class Body:
     def __init__(self, t, m):
         self.t, self.m, self.scope, self.ctx = t, m, t['id'], t['_ctx']
-        self.locals = {p[0]: resolve(p[1], self.ctx, self.scope) for p in m['params']}
+        self.locals = {p[0]: var_type(p[1], self.ctx, self.scope) for p in m['params']}
         self.memo = {}
 
     def expr_type(self, n):
@@ -397,6 +413,9 @@ class Body:
         if k == 'this':
             return self.scope
         if k == 'field_access':
+            full = resolve(txt(n), self.ctx, self.scope)
+            if is_project(full):
+                return full  # fully qualified type: com.acme.util.Money.round(...)
             obj = self.expr_type(n.child_by_field_name('object'))
             fname = txt(n.child_by_field_name('field'))
             if is_project(obj):
@@ -418,6 +437,12 @@ class Body:
             return self.expr_type(n.named_children[0])
         if k == 'string_literal':
             return 'String'
+        if k in ('decimal_integer_literal', 'hex_integer_literal'):
+            return 'long' if txt(n)[-1:] in 'lL' else 'int'
+        if k == 'decimal_floating_point_literal':
+            return 'float' if txt(n)[-1:] in 'fF' else 'double'
+        if k in ('true', 'false'):
+            return 'boolean'
         if k == 'array_access':
             return self.expr_type(n.child_by_field_name('array'))
         return None
@@ -434,19 +459,21 @@ class Body:
         obj = n.child_by_field_name('object')
         name = txt(n.child_by_field_name('name'))
         args = n.child_by_field_name('arguments')
-        nargs = len([a for a in args.named_children if 'comment' not in a.type]) if args else 0
+        argn = [a for a in args.named_children if 'comment' not in a.type] if args else []
+        nargs = len(argn)
+        argtypes = [self.expr_type(a) for a in argn]
         res = {'kind': 'unresolved', 'name': name}
         if obj is None:
-            target = find_method(self.scope, name, nargs, with_outer=True)
+            target = find_method(self.scope, name, nargs, with_outer=True, argtypes=argtypes)
             if target:
                 res = {'kind': 'project', 'target': target}
             elif name in self.ctx['static_imports']:
                 cls = self.ctx['static_imports'][name]
-                tgt = find_method(cls, name, nargs) if is_project(cls) else None
+                tgt = find_method(cls, name, nargs, argtypes=argtypes) if is_project(cls) else None
                 res = {'kind': 'project', 'target': tgt} if tgt else {'kind': 'ignored'}
             elif any(find_method(w, name, nargs) for w in self.ctx['static_wildcards'] if is_project(w)):
                 w = next(w for w in self.ctx['static_wildcards'] if is_project(w) and find_method(w, name, nargs))
-                res = {'kind': 'project', 'target': find_method(w, name, nargs)}
+                res = {'kind': 'project', 'target': find_method(w, name, nargs, argtypes=argtypes)}
             elif any(not is_project(w) for w in self.ctx['static_wildcards']):
                 res = {'kind': 'ignored'}  # shortcut: assumed to come from the library static wildcard import
             elif self.t['external_supers']:
@@ -456,7 +483,7 @@ class Body:
             if recv is None:
                 unresolved_samples[' '.join(txt(obj).split())[:60] + '.' + name] += 0 if self.t['test'] else 1
             elif is_project(recv):
-                target = find_method(recv, name, nargs)
+                target = find_method(recv, name, nargs, argtypes=argtypes)
                 if target:
                     res = {'kind': 'project', 'target': target}
                 elif name in OBJECT_METHODS or (types[recv]['type_kind'] == 'enum' and name in ENUM_METHODS):
@@ -485,9 +512,9 @@ class Body:
                     if d.type in ('variable_declarator', 'resource') and d.child_by_field_name('name'):
                         val = d.child_by_field_name('value')
                         self.locals[txt(d.child_by_field_name('name'))] = (
-                            self.expr_type(val) if raw == 'var' and val is not None else resolve(raw, self.ctx, self.scope))
+                            self.expr_type(val) if raw == 'var' and val is not None else var_type(raw, self.ctx, self.scope))
             elif k == 'enhanced_for_statement':
-                self.locals[txt(n.child_by_field_name('name'))] = resolve(txt(n.child_by_field_name('type')), self.ctx, self.scope)
+                self.locals[txt(n.child_by_field_name('name'))] = var_type(txt(n.child_by_field_name('type')), self.ctx, self.scope)
             elif k == 'catch_formal_parameter':
                 ct = next((x for x in n.named_children if x.type == 'catch_type'), None)
                 first = ct.named_children[0] if ct is not None and ct.named_children else None

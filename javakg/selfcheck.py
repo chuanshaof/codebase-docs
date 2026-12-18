@@ -56,6 +56,9 @@ checks = {
         and '<digest>' in prompt and 'OrderController#create' in prompt and 'OrderServiceImpl#placeOrder' in prompt
         and '# 7. Where to start reading' in prompt,
     'build tooling (.mvn wrapper) is not app code': not any('MavenWrapper' in n['id'] for n in g['nodes']),
+    'same-arity overload picked by argument type': any(e['dst'].endswith('Money#round(BigDecimal)') and 'placeOrder' in e['src'] for e in g['edges'])
+        and not any(e['dst'].endswith('Money#round(double)') and 'placeOrder' in e['src'] for e in g['edges'])
+        and any(e['dst'].endswith('Money#round(double)') and 'rounding' in e['src'] for e in g['edges']),
 }
 for name, ok in checks.items():
     print(('PASS ' if ok else 'FAIL ') + name)
