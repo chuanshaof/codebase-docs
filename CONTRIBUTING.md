@@ -107,17 +107,17 @@ with `codebase_docs/spring/extract.py tests/spring/mock-project -o out/graph.jso
 - **`source`**: the analysed commit: `commit`, `branch`, `date`, `dirty`, `hotspots` (`file`, `commits`,
   `fixes`, `last`), `recent` (`date`, `subject`). Outside a git checkout, only a `warning`.
 - **`repos`**: one entry per analysed repo: `name`, `prefix` (path prefix of its files), `source`.
-- **`build`**: `modules` (`file`, `artifact`, `version`, and the version keys named in the stack's
+- **`build`**: `modules` (`file`, `artifact`, `version`, `parent`, and the version keys named in the stack's
   `VERSIONS`), `dependencies` (`group:artifact`). **`config_keys`**: config file -> key names (never values).
 - **`nodes`**, by `kind`:
-  - `type`: `id`, `name`, `package`, `outer` (enclosing type or null), `file`, `line`, `end_line`, `type_kind`
-    (`class`, `interface`, `enum`, `record`, `annotation`), `role` (`controller`, `service`, `repository`,
-    `entity`, `client`, `config`, `component`, `other`), `test`, `abstract`, `annotations` (`[{name, args}]`),
+  - `type`: `id`, `name`, `package`, `outer` (enclosing type or null), `file`, `type_kind` (`class`, `interface`,
+    `enum`, `record`, `annotation`), `role` (`controller`, `service`, `repository`, `entity`, `client`, `config`,
+    `component`, `other`), `test`, `abstract`, `annotations` (`[{name, args}]`),
     `fields` (`{name: {type, type_raw, static, annotations}}`), `constants` (enum values), `type_params`,
     `supers_raw` (supertypes as written), `config_keys` (keys it reads), `doc`. For data: `table`, `keys`
     (key role -> attribute, such as a DynamoDB partition key), and on a repository `repo_entity` (what it stores).
   - `method`: `id`, `type` (owner id), `name`, `params` (`[[name, type]]`), `returns`, `line`, `end_line` (the
-    source excerpts are cut by these), `annotations`, `public`, `static`, `abstract`, `synthetic` (an implicit
+    source excerpts are cut by these), `annotations`, `public`, `abstract`, `synthetic` (an implicit
     accessor, such as a record component's), `overrides`, `doc`, `sql` (`[{op, tables}]`), `entry`
     (`{kind, detail}` when it is an entry point, plus `verb` and `path` for `http`; `kind` is `http`,
     `schedule`, a listener kind, `lambda` (detail: event type, and `function <name>` when the deploy config
