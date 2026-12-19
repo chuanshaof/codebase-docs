@@ -1,32 +1,37 @@
 # Risks, unused code, open questions
 Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md) > [2-data-model](2-data-model.md) > [3-flows](3-flows.md) > [4-risks](4-risks.md) | Look up: [5-api](5-api.md) · [6-integrations](6-integrations.md)
 
-The worst risks are silent data loss: writes and deletes report success when DynamoDB failed.
-Next come unguarded reads, an unpaginated scan and a public, unauthenticated API (inferred).
+The biggest risks: an unauthenticated API that anyone can write to, and DynamoDB write failures reported as success.
+Next come unguarded reads, unbounded scans, and missing validation.
+Most impact is on data integrity and on trusting what the API returns.
 
-1. **Write failures reported as success.** `DynamoDbProductStore.putProduct` catches `InterruptedException | ExecutionException` and only logs. `ApiGatewayPutProductRequestHandler.handleRequest` then returns 201. Clients believe data was saved when it was not.
-2. **Delete failures reported as success.** `DynamoDbProductStore.deleteProduct` swallows the same exceptions. `ApiGatewayDeleteProductRequestHandler.handleRequest` returns 200. Throttling or permission errors vanish into logs.
-3. **No authentication on the API (inferred).** `InfrastructureStack` adds routes to `ProductsApi` without an authorizer. Anyone with `ApiUrl` can overwrite or delete products.
-4. **Full-table scan on list.** `DynamoDbProductStore.getAllProduct` uses `scan`. Cost and latency grow with the table. Pagination handling is not visible; results may be truncated at 1 MB (inferred).
-5. **Unhandled exceptions on get.** `ApiGatewayGetProductRequestHandler.handleRequest` does not catch errors from `productStore.getProduct`. A DynamoDB error or a malformed item crashes the invocation instead of returning a clean 500.
-6. **Malformed items break reads.** `ProductMapper.productFromDynamoDB` calls `.s()` and `.n()` on attributes without null checks. One item missing name or price can fail get and, likely, list (inferred).
-7. **No field validation on put.** `ApiGatewayPutProductRequestHandler.handleRequest` checks only id. A null price throws in `ProductMapper.productToDynamoDb` (500). A null name or negative price is stored unchecked (inferred).
-8. **Silent overwrites.** `putProduct` uses `putItem` with no condition. PUT replaces an existing product but answers "Product created". Concurrent writers lose updates without notice (inferred).
-9. **Request bodies in logs.** `ApiGatewayPutProductRequestHandler.handleRequest` logs the full body and the parsed product at INFO. Harmless for products, but a pattern to stop before real data arrives.
-10. **Build runs as root with host Maven cache.** `InfrastructureStack` bundling uses `.user("root")` and mounts `~/.m2/`. A compromised dependency can write to the host cache. Builds also depend on local machine state.
+1. **No authentication on the API.** `InfrastructureStack` constructor creates `ProductsApi` routes with no authorizer. Anyone with `ApiUrl` can create, overwrite and delete products (inferred from absence).
+2. **Failed writes return success.** `DynamoDbProductStore.putProduct` and `deleteProduct` catch `InterruptedException | ExecutionException` and only log. `ApiGatewayPutProductRequestHandler.handleRequest` then returns 201, Delete returns 200. Clients and dashboards never see the failure.
+3. **Error rate on the dashboard is understated.** Because of risk 2, swallowed DynamoDB errors are not Lambda errors. `DashboardStack` error-rate graphs miss them (inferred).
+4. **Interrupt flag lost.** The same catches in `DynamoDbProductStore` swallow `InterruptedException` without restoring the interrupt status. Low impact in Lambda, but it hides shutdowns (inferred).
+5. **Unguarded get-one.** `ApiGatewayGetProductRequestHandler.handleRequest` calls `productStore.getProduct` outside try/catch. A DynamoDB error becomes an unhandled Lambda error, not a clean 500 (inferred).
+6. **Full-table scan on list.** `DynamoDbProductStore.getAllProduct` uses `scan`. Cost and latency grow with the table; pagination handling is unknown because the method is not excerpted.
+7. **Silent overwrite and misleading status.** `ApiGatewayPutProductRequestHandler.handleRequest` uses plain `putItem` and always says "Product created" (201). Concurrent writers overwrite each other; no optimistic locking.
+8. **No field validation.** PUT checks only id and body presence. A null price fails in `ProductMapper.productToDynamoDb` (500, inferred). A null name may store a null attribute (inferred).
+9. **Fragile read mapping.** `ProductMapper.productFromDynamoDB` assumes `name` and `price` exist. Any item written outside this code without them breaks get and list (inferred NPE).
+10. **Logs carry full request bodies.** `ApiGatewayPutProductRequestHandler.handleRequest` logs `event.getBody()` and the parsed product at info. Fine for demo data; a problem if products ever hold sensitive fields.
 
-Smaller notes: missing `Content-Type` on several error responses, and 500 responses without a body (`ApiGatewayGetProductRequestHandler`, `ApiGatewayGetAllProductRequestHandler`, `ApiGatewayPutProductRequestHandler`).
+Also worth knowing:
+
+- Table name is fixed to `Products` in `InfrastructureStack`. Two deployments in one account and region will collide (inferred).
+- Builds need local Docker and mount `~/.m2/`, running as `root` (`InfrastructureStack` bundling options).
+- Several error responses lack `Content-Type` or a body, so clients must handle empty 500s.
 
 ## Questions for the previous team
 
-1. Was swallowing errors in `DynamoDbProductStore.putProduct` and `deleteProduct` deliberate, or a demo shortcut?
-2. Is `ProductsApi` meant to be public? Is there an authorizer or WAF configured outside this code?
-3. How large is the `Products` table expected to get, and does `getAllProduct` paginate the scan?
-4. Is this a production service or a GraalVM performance benchmark? Which numbers from `ProductsDashboard` matter?
-5. Should PUT distinguish create (201) from replace (200), or reject replacing an existing id?
-6. Why is `Architecture.ARM_64` commented out in every function definition in `InfrastructureStack`?
-7. Which tests call the handlers directly, and do any run against real DynamoDB?
-8. Who owns the local Dockerfile used by `DockerImage.fromBuild(".")`, and which GraalVM version does it pin?
+1. Is this a performance demo only, or is something real calling `ProductsApi`?
+2. Was the API left without auth on purpose? Is there an authorizer or WAF outside this code?
+3. Why do `putProduct` and `deleteProduct` swallow DynamoDB errors? Is that intended for the benchmark?
+4. Does `getAllProduct` follow scan pagination, and how large is the table expected to grow?
+5. Should PUT distinguish create (201) from update (200), or reject overwrites?
+6. Is ARM64 commented out because of a native-image build issue, or by choice?
+7. Where is the Dockerfile for the GraalVM build, and which GraalVM version does it pin?
+8. Are there native-image reflection configs for Jackson and the AWS SDK, and how are they kept in sync?
 
 ## Possibly unused code (0 types, 0 methods)
 No static references found. Check deploy config, reflection and other functions before deleting.

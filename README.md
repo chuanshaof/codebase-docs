@@ -29,8 +29,9 @@ low-level client, deployed with CDK. Its docs were made by `/codebase-docs:java-
 copied here: **[examples/serverless-graalvm-demo/codebase-docs/](examples/serverless-graalvm-demo/codebase-docs/)**
 (start at [0-overview.md](examples/serverless-graalvm-demo/codebase-docs/0-overview.md); the upstream
 commit is in [SOURCE](examples/serverless-graalvm-demo/SOURCE)).
-The table's key and attributes are inferred from the code's writes (no entity class exists). Of the 142 names the
-model cited, 140 were found in the code; the 2 not found are a DynamoDB API term and a build output path.
+The table's key and attributes are inferred from the code's writes (no entity class exists). Of the 127 names the
+model cited, 122 were found in the code; the 5 not found are four DynamoDB API operation names (`PutItem`, `GetItem`,
+`DeleteItem`, `Scan`) and a build output path.
 
 ## Use it from Claude Code (plugin)
 

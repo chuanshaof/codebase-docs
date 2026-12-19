@@ -207,7 +207,7 @@
  },
  "source": {
   "commit": "8146742a52f9aa749afd42e2af7909e158329641",
-  "branch": "main",
+  "branch": "HEAD",
   "date": "2024-09-27",
   "dirty": false,
   "commits": 38,
@@ -224,7 +224,7 @@
    "kotlin_files": 0,
    "source": {
     "commit": "8146742a52f9aa749afd42e2af7909e158329641",
-    "branch": "main",
+    "branch": "HEAD",
     "date": "2024-09-27",
     "dirty": false,
     "commits": 38,

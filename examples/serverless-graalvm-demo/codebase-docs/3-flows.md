@@ -5,136 +5,69 @@ Table and entity names are explained in [data-model](2-data-model.md).
 
 ## Create or replace a product (PUT /{id})
 
-Trigger: API Gateway `PUT /{id}` to the `PutProductFunction` Lambda, handler `ApiGatewayPutProductRequestHandler.handleRequest`.
+- Trigger: HTTP API `PUT /{id}` invokes `PutProductFunction`.
 
-```mermaid
-flowchart LR
-  T(["lambda APIGatewayV2HTTPEvent"])
-  ApiGatewayPutProductRequestHandler["ApiGatewayPutProductRequestHandler"]
-  DynamoDbProductStore["DynamoDbProductStore"]
-  ProductMapper["ProductMapper"]
-  T --> ApiGatewayPutProductRequestHandler
-  ApiGatewayPutProductRequestHandler --> DynamoDbProductStore
-  DynamoDbProductStore --> ProductMapper
-  W[("flow writes: ${PRODUCT_TABLE_NAME}")]
-  ApiGatewayPutProductRequestHandler -.-> W
-  X{{"flow calls outside: DynamoDbAsyncClient, ObjectMapper"}}
-  ApiGatewayPutProductRequestHandler -.-> X
-```
+1. `ApiGatewayPutProductRequestHandler.handleRequest` logs the raw body and reads path parameter `id`.
+2. Returns 400 if `id` is null, or if the body is null or empty.
+3. `ObjectMapper.readValue(body, Product.class)` parses the body; an `IOException` gives 400.
+4. Returns 400 if path `id` differs from `product.getId()`.
+5. `DynamoDbProductStore.putProduct` builds the item with `ProductMapper.productToDynamoDb`.
+6. `DynamoDbAsyncClient.putItem` writes to `${PRODUCT_TABLE_NAME}`; the store blocks on `.get()`.
+7. Returns 201 `{"message": "Product created"}`.
 
-
-1. `ApiGatewayPutProductRequestHandler.handleRequest` logs the raw body, then reads `id` from path parameters.
-2. Rejects missing `id` (400) and empty body (400).
-3. `ObjectMapper.readValue(event.getBody(), Product.class)` parses the body; parse failure returns 400.
-4. Rejects a path `id` that differs from `product.getId()` (400).
-5. `DynamoDbProductStore.putProduct` calls `ProductMapper.productToDynamoDb`, then `DynamoDbAsyncClient.putItem(...).get()`.
-6. Returns 201 `"Product created"`.
-
-Data: writes one item to `${PRODUCT_TABLE_NAME}` (`Products`) with `PK`, name, price. Reads nothing.
-
-Outside calls: DynamoDB `putItem`.
-
-On failure:
-- DynamoDB errors surface as `ExecutionException`, caught in `putProduct` and only logged. The client still gets 201.
-- A null price throws `NullPointerException` in `productToDynamoDb` (inferred). The handler's `catch (Exception)` turns it into 500 with no body.
-- An existing item is silently overwritten (inferred from `putItem` semantics).
+- Data: writes one item (`PK`, name, price) to `${PRODUCT_TABLE_NAME}`; no reads.
+- Outside calls: DynamoDB `PutItem` (not found in code).
+- Failure: `InterruptedException`/`ExecutionException` from DynamoDB is logged in `putProduct` and swallowed. The caller still gets 201.
+- Other exceptions (e.g. null price in `ProductMapper`, inferred) reach the handler's catch and return 500 with no body.
+- An existing item with the same `PK` is overwritten (inferred: plain `PutItem` (not found in code), no condition shown).
 
 ## Delete a product (DELETE /{id})
 
-Trigger: API Gateway `DELETE /{id}`, handler `ApiGatewayDeleteProductRequestHandler.handleRequest`.
+- Trigger: HTTP API `DELETE /{id}` invokes `DeleteProductFunction`.
 
-```mermaid
-flowchart LR
-  T(["lambda APIGatewayV2HTTPEvent"])
-  ApiGatewayDeleteProductRequestHandler["ApiGatewayDeleteProductRequestHandler"]
-  DynamoDbProductStore["DynamoDbProductStore"]
-  T --> ApiGatewayDeleteProductRequestHandler
-  ApiGatewayDeleteProductRequestHandler --> DynamoDbProductStore
-  W[("flow writes: ${PRODUCT_TABLE_NAME}")]
-  ApiGatewayDeleteProductRequestHandler -.-> W
-  X{{"flow calls outside: DynamoDbAsyncClient"}}
-  ApiGatewayDeleteProductRequestHandler -.-> X
-```
+1. `ApiGatewayDeleteProductRequestHandler.handleRequest` reads `id`; null gives 400.
+2. `DynamoDbProductStore.deleteProduct` calls `DynamoDbAsyncClient.deleteItem` with key `PK = id` and blocks on `.get()`.
+3. Returns 200 `{"message": "Product deleted"}`.
 
-
-1. `ApiGatewayDeleteProductRequestHandler.handleRequest` reads `id` from path parameters; missing returns 400.
-2. `DynamoDbProductStore.deleteProduct` calls `DynamoDbAsyncClient.deleteItem` with key `PK = id`, blocking on `.get()`.
-3. Returns 200 `"Product deleted"`.
-
-Data: writes (deletes) one item in `${PRODUCT_TABLE_NAME}`. Reads nothing.
-
-Outside calls: DynamoDB `deleteItem`.
-
-On failure:
-- `deleteProduct` catches `InterruptedException | ExecutionException` and logs. The handler still returns 200.
-- The handler's own `catch (Exception)` returning 500 only fires for exceptions outside those two types.
-- Deleting an id that does not exist also returns 200 (inferred: no condition expression and no existence check).
+- Data: writes (deletes) one item in `${PRODUCT_TABLE_NAME}`; no reads.
+- Outside calls: DynamoDB `DeleteItem` (not found in code).
+- Failure: SDK failures are logged and swallowed in `deleteProduct`, so the caller still gets 200.
+- Only other runtime exceptions give 500 `{"message": "Failed to delete product"}`.
+- Deleting a missing id also returns 200 (inferred: no existence check or condition shown).
 
 ## Get one product (GET /{id})
 
-Trigger: API Gateway `GET /{id}`, handler `ApiGatewayGetProductRequestHandler.handleRequest`.
+- Trigger: HTTP API `GET /{id}` invokes `GetProductFunction`.
 
-```mermaid
-flowchart LR
-  T(["lambda APIGatewayV2HTTPEvent"])
-  ApiGatewayGetProductRequestHandler["ApiGatewayGetProductRequestHandler"]
-  DynamoDbProductStore["DynamoDbProductStore"]
-  ProductMapper["ProductMapper"]
-  T --> ApiGatewayGetProductRequestHandler
-  ApiGatewayGetProductRequestHandler --> DynamoDbProductStore
-  DynamoDbProductStore --> ProductMapper
-  X{{"flow calls outside: DynamoDbAsyncClient, ObjectMapper"}}
-  ApiGatewayGetProductRequestHandler -.-> X
-```
-
-
-1. Reads `id` from path parameters; missing returns 400.
-2. `DynamoDbProductStore.getProduct` calls `DynamoDbAsyncClient.getItem` with key `PK`.
+1. `ApiGatewayGetProductRequestHandler.handleRequest` reads `id`; null gives 400.
+2. `DynamoDbProductStore.getProduct` calls `DynamoDbAsyncClient.getItem` with key `PK` (body not excerpted).
 3. `ProductMapper.productFromDynamoDB` builds a `Product` from `PK`, name and price.
-4. Empty `Optional` returns 404 `"Product not found"`.
-5. `ObjectMapper.writeValueAsString(product.get())` returns 200 with the product JSON.
+4. Empty `Optional` gives 404 `{"message": "Product not found"}`.
+5. `ObjectMapper.writeValueAsString` serialises the product; returns 200.
 
-Data: reads one item from `${PRODUCT_TABLE_NAME}`. Writes nothing.
-
-Outside calls: DynamoDB `getItem`.
-
-On failure:
-- `productStore.getProduct` is not wrapped in a try/catch. Any exception it throws escapes to the Lambda runtime (inferred: API Gateway then returns a generic error).
-- An item missing name or price makes `productFromDynamoDB` throw `NullPointerException` (inferred), with the same result.
-- Serialisation failure returns 500 with no body.
-- How `getProduct` handles `ExecutionException` is not visible in the excerpts.
+- Data: reads `${PRODUCT_TABLE_NAME}` only.
+- Outside calls: DynamoDB `GetItem` (not found in code).
+- Failure: `getProduct` is not wrapped in try/catch. Any exception it throws becomes a Lambda error (API Gateway 500, inferred).
+- A JSON error gives 500 with no body.
+- An item missing name or price would throw in `productFromDynamoDB` (inferred NPE).
 
 ## List all products (GET /)
 
-Trigger: API Gateway `GET /`, handler `ApiGatewayGetAllProductRequestHandler.handleRequest`.
+- Trigger: HTTP API `GET /` invokes `GetAllProductFunction`.
 
-```mermaid
-flowchart LR
-  T(["lambda APIGatewayV2HTTPEvent"])
-  ApiGatewayGetAllProductRequestHandler["ApiGatewayGetAllProductRequestHandler"]
-  ProductMapper["ProductMapper"]
-  T --> ApiGatewayGetAllProductRequestHandler
-  X{{"flow calls outside: DynamoDbAsyncClient, ObjectMapper"}}
-  ApiGatewayGetAllProductRequestHandler -.-> X
-```
+1. `ApiGatewayGetAllProductRequestHandler.handleRequest` calls `DynamoDbProductStore.getAllProduct`.
+2. The store calls `DynamoDbAsyncClient.scan` on `${PRODUCT_TABLE_NAME}` (from data section; method body not excerpted).
+3. Items are mapped to `Product` (inferred via `ProductMapper.productFromDynamoDB`, which has two callers) and wrapped in `Products`.
+4. `ObjectMapper.writeValueAsString(products)` builds the body; returns 200.
 
+- Data: reads `${PRODUCT_TABLE_NAME}` only (full scan).
+- Outside calls: DynamoDB `Scan` (not found in code).
+- Failure: any store exception gives 500 `{"message": "Failed to get products"}`. A JSON error gives 500 with no body.
+- Whether the scan follows pagination is unknown: `getAllProduct` is not excerpted.
 
-1. `ApiGatewayGetAllProductRequestHandler.handleRequest` calls `productStore.getAllProduct()`.
-2. `DynamoDbProductStore.getAllProduct` runs a DynamoDB `scan` (digest integration list) and returns `Products`.
-3. `ObjectMapper.writeValueAsString(products)` returns 200 with `{ "products": [...] }` (inferred from `Products.getProducts`).
+## Deploy the application (CDK synth)
 
-Data: reads the whole `${PRODUCT_TABLE_NAME}` table. Writes nothing.
-
-Outside calls: DynamoDB `scan`.
-
-On failure:
-- Any exception from the store returns 500 `"Failed to get products"`; the error is logged with stack trace.
-- Serialisation failure returns 500 with no body.
-- Whether the scan follows pagination (`LastEvaluatedKey` (not found in code)) is not visible; the method body is not in the excerpts.
-
-## Deploy the stack (CDK synth)
-
-Trigger: `InfrastructureApp.main`, run by the CDK CLI (inferred).
+- Trigger: `InfrastructureApp.main`, run by the CDK CLI (inferred).
 
 ```mermaid
 flowchart LR
@@ -144,22 +77,21 @@ flowchart LR
 ```
 
 
-1. `InfrastructureApp.main` creates `InfrastructureStack` (`GraalVMPerfTestStack`) with account and region from `CDK_DEFAULT_ACCOUNT` / `CDK_DEFAULT_REGION`.
-2. `InfrastructureStack` constructor creates the `Products` table, partition key `PK`, pay-per-request.
-3. It bundles the function code in Docker with `mvn clean install -P native-image`.
-4. It creates four `PROVIDED_AL2023` functions, 256 MB, X-Ray active, env `PRODUCT_TABLE_NAME`.
-5. It grants read or write on the table per function and adds four HTTP routes on `ProductsApi`.
-6. It exports the API endpoint as `ApiUrl`.
-7. `DashboardStack` (`GraalVMDashboard`) builds the `ProductsDashboard` from `InfrastructureStack.getFunctions`.
-8. `app.synth()` writes the CloudFormation templates.
+1. `InfrastructureApp.main` creates `App` and reads `CDK_DEFAULT_ACCOUNT`/`CDK_DEFAULT_REGION`.
+2. `InfrastructureStack` constructor creates table `Products` (partition key `PK`, string, pay-per-request).
+3. It defines bundling: Docker image from the local Dockerfile, `mvn clean install -P native-image`, copy `function.zip`.
+4. It creates four functions with handler class names, 256 MB, X-Ray, one-week logs, env `PRODUCT_TABLE_NAME`.
+5. It grants read to the two GET functions and write to PUT/DELETE.
+6. It creates `ProductsApi` with four routes, and output `ApiUrl` (export name `ApiUrl`).
+7. `InfrastructureApp.main` passes `getFunctions()` to `DashboardStack`, then calls `app.synth()`.
 
-Data: creates the DynamoDB table; no item reads or writes.
+- Data: none at runtime; creates the table.
+- Outside calls: Docker build, Maven, AWS CloudFormation (inferred).
+- Failure: a failed native build fails synth; nothing deploys (inferred).
 
-On failure: a bundling failure (Docker, Maven, GraalVM) stops synth. The exported name `ApiUrl` must be unique per account and region (inferred from CloudFormation rules).
+## Build the performance dashboard
 
-## Monitoring dashboard
-
-Trigger: built during `InfrastructureApp.main` by the `DashboardStack` constructor.
+- Trigger: `DashboardStack` constructor, called from `InfrastructureApp.main`.
 
 ```mermaid
 flowchart LR
@@ -169,14 +101,14 @@ flowchart LR
 ```
 
 
-1. For each function, `f.metricDuration` with statistic `p50`, 1-minute period: "P50 Duration" graph.
-2. Same with `p90`: "P90 Duration" graph.
-3. Per function, a `MathExpression` `(errors / invocations) * 100`: "Error Rates" graph.
-4. `f.metric("ConcurrentExecutions")` average: "ConcurrentExecutions" graph.
-5. Creates `ProductsDashboard` with the four widgets in one row.
+1. For each function, `metricDuration` with statistic p50, then p90, period one minute.
+2. For each function `i`, a `MathExpression` `(errors i / invocations i) * 100` labelled "<name> Error Rate".
+3. For each function, metric `ConcurrentExecutions`, statistic Average, period one minute.
+4. Four `GraphWidget`s (P90, P50, Error Rates, ConcurrentExecutions) in one row of dashboard `ProductsDashboard`.
 
-Data: none. Outside calls: CloudWatch, at deploy time only.
-
-On failure: the calls on `f` are unresolved in the digest's analysis gaps. This does not affect runtime behaviour.
+- Data: none.
+- Outside calls: CloudWatch (via CloudFormation, inferred).
+- Failure: the error-rate expression has no guard for zero invocations (inferred: CloudWatch shows no value).
+- The digest could not resolve calls on `f` here; this affects only the dashboard.
 
 _Every entry point with the data and systems it reaches is listed in [api](5-api.md)._

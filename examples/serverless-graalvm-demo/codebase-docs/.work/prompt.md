@@ -20,7 +20,7 @@ Rules:
 17 source files (Java and Kotlin), 1120 lines, 12 types. Call resolution 99% (static analysis; reflection/DI wiring not visible).
 Modules: infrastructure 0.1 (parent -); serverless-graalvm-demo 1.0 (parent -); products 1.0 (parent -)
 Dependencies: aws-lambda-java-core, aws-lambda-java-events, aws-lambda-java-runtime-interface-client, aws-xray-recorder-sdk-apache-http, aws-xray-recorder-sdk-aws-sdk, aws-xray-recorder-sdk-aws-sdk-instrumentor, aws-xray-recorder-sdk-aws-sdk-v2, aws-xray-recorder-sdk-core, assertj-core, nativeimage, junit-jupiter, mockito-core, jsonassert, slf4j-simple, aws-cdk-lib, aws-crt-client, dynamodb, constructs
-Analysed: commit 8146742a52f9 on main (2024-09-27). Versions: Java 17.
+Analysed: commit 8146742a52f9 on HEAD (2024-09-27). Versions: Java 17.
 Config keys (values omitted): 
 
 ## Entry points

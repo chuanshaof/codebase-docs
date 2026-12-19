@@ -1,46 +1,49 @@
 # Citation check
 
-142 names cited by the model were checked against the code graph: 140 found, 2 not found. Not-found names are marked "(not found in code)" in the docs; check each one by hand. Library classes and prose are not checked.
+127 names cited by the model were checked against the code graph: 122 found, 5 not found. Not-found names are marked "(not found in code)" in the docs; check each one by hand. Library classes and prose are not checked.
 
 | part | name | kind | found |
 |---|---|---|---|
-| README.md | `GraalVMPerfTestStack` | mention | yes |
 | README.md | `InfrastructureStack` | class | yes |
-| README.md | `ProductsDashboard` | mention | yes |
-| README.md | `ApiGatewayGetProductRequestHandler` | class | yes |
-| README.md | `ApiGatewayGetAllProductRequestHandler` | class | yes |
-| README.md | `scan` | method | yes |
-| README.md | `DynamoDbProductStore.getAllProduct` | member | yes |
-| README.md | `ApiGatewayPutProductRequestHandler` | class | yes |
-| README.md | `putItem` | method | yes |
-| README.md | `ApiGatewayDeleteProductRequestHandler` | class | yes |
-| README.md | `deleteItem` | method | yes |
-| README.md | `DashboardStack` | class | yes |
-| README.md | `infrastructure` | package | yes |
-| README.md | `Tracing.ACTIVE` | mention | yes |
-| README.md | `Runtime.PROVIDED_AL2023` | mention | yes |
+| README.md | `GraalVMPerfTestStack` | mention | yes |
 | README.md | `InfrastructureApp.main` | member | yes |
+| README.md | `DashboardStack` | class | yes |
+| README.md | `ProductsApi` | mention | yes |
+| README.md | `PUT /{id}` | path | yes |
+| README.md | `ApiGatewayPutProductRequestHandler` | class | yes |
+| README.md | `GET /{id}` | path | yes |
+| README.md | `ApiGatewayGetProductRequestHandler` | class | yes |
+| README.md | `GET /` | path | yes |
+| README.md | `ApiGatewayGetAllProductRequestHandler` | class | yes |
+| README.md | `DELETE /{id}` | path | yes |
+| README.md | `ApiGatewayDeleteProductRequestHandler` | class | yes |
+| README.md | `PROVIDED_AL2023` | mention | yes |
+| README.md | `infrastructure` | package | yes |
+| README.md | `target/function.zip` | file | **NO** |
+| README.md | `PRODUCT_TABLE_NAME` | mention | yes |
 | README.md | `CDK_DEFAULT_ACCOUNT` | mention | yes |
 | README.md | `CDK_DEFAULT_REGION` | mention | yes |
-| README.md | `target/function.zip` | file | **NO** |
-| README.md | `root` | mention | yes |
-| README.md | `PRODUCT_TABLE_NAME` | mention | yes |
-| README.md | `Products` | mention | yes |
 | README.md | `infrastructure/src/main/java/software/amazonaws/example/infrastructure/InfrastructureStack.java` | file | yes |
 | README.md | `software/products/src/main/java/software/amazonaws/example/product/entrypoints/ApiGatewayPutProductRequestHandler.java` | file | yes |
 | README.md | `software/products/src/main/java/software/amazonaws/example/product/store/ProductStore.java` | file | yes |
 | README.md | `software/products/src/main/java/software/amazonaws/example/product/store/dynamodb/DynamoDbProductStore.java` | file | yes |
 | README.md | `software/products/src/main/java/software/amazonaws/example/product/store/dynamodb/ProductMapper.java` | file | yes |
 | README.md | `software/products/src/main/java/software/amazonaws/example/product/model/Product.java` | file | yes |
-| README.md | `infrastructure/src/main/java/software/amazonaws/example/infrastructure/DashboardStack.java` | file | yes |
 | README.md | `infrastructure/src/main/java/software/amazonaws/example/infrastructure/InfrastructureApp.java` | file | yes |
-| architecture.md | `infrastructure` | package | yes |
+| README.md | `DashboardStack.java` | file | yes |
 | architecture.md | `ProductStore` | class | yes |
+| architecture.md | `software.amazonaws.example.infrastructure` | package | yes |
+| architecture.md | `InfrastructureApp.main` | member | yes |
+| architecture.md | `InfrastructureStack` | class | yes |
+| architecture.md | `DashboardStack` | class | yes |
+| architecture.md | `Products` | mention | yes |
+| architecture.md | `ProductsApi` | mention | yes |
+| architecture.md | `ApiUrl` | mention | yes |
+| architecture.md | `ProductsDashboard` | mention | yes |
 | architecture.md | `software.amazonaws.example.product` | package | yes |
 | architecture.md | `entrypoints` | package | yes |
 | architecture.md | `model` | package | yes |
 | architecture.md | `Product` | class | yes |
-| architecture.md | `Products` | mention | yes |
 | architecture.md | `store` | package | yes |
 | architecture.md | `getProduct` | method | yes |
 | architecture.md | `putProduct` | method | yes |
@@ -49,31 +52,19 @@
 | architecture.md | `store.dynamodb` | package | yes |
 | architecture.md | `DynamoDbProductStore` | class | yes |
 | architecture.md | `ProductMapper` | class | yes |
-| architecture.md | `software.amazonaws.example.infrastructure` | package | yes |
-| architecture.md | `InfrastructureApp` | class | yes |
-| architecture.md | `main` | method | yes |
-| architecture.md | `InfrastructureStack` | class | yes |
-| architecture.md | `ApiUrl` | mention | yes |
-| architecture.md | `DashboardStack` | class | yes |
-| architecture.md | `ProductsDashboard` | mention | yes |
-| architecture.md | `InfrastructureStack.getFunctions` | member | yes |
-| architecture.md | `ProductsApi` | mention | yes |
-| architecture.md | `GET /{id}` | path | yes |
-| architecture.md | `GET /` | path | yes |
-| architecture.md | `PUT /{id}` | path | yes |
-| architecture.md | `DELETE /{id}` | path | yes |
+| architecture.md | `../software/` | file | yes |
+| architecture.md | `PROVIDED_AL2023` | mention | yes |
+| architecture.md | `Tracing.ACTIVE` | mention | yes |
+| architecture.md | `PRODUCT_TABLE_NAME` | mention | yes |
+| architecture.md | `ApiGatewayGetProductRequestHandler()` | class | yes |
+| architecture.md | `handleRequest` | method | yes |
 | architecture.md | `id` | mention | yes |
 | architecture.md | `PK` | mention | yes |
-| architecture.md | `scan` | method | yes |
-| architecture.md | `DynamoDbProductStore.getAllProduct` | member | yes |
 | architecture.md | `DynamoDbProductStore.putProduct` | member | yes |
+| architecture.md | `ProductMapper.productToDynamoDb` | member | yes |
 | architecture.md | `ApiGatewayGetProductRequestHandler.handleRequest` | member | yes |
-| architecture.md | `productStore.getProduct` | call | yes |
-| architecture.md | `ApiGatewayGetProductRequestHandler` | class | yes |
-| architecture.md | `ApiGatewayPutProductRequestHandler` | class | yes |
-| architecture.md | `putItem` | method | yes |
+| architecture.md | `productStore.getAllProduct()` | call | yes |
 | architecture.md | `f.getFunctionName` | call | yes |
-| architecture.md | `DynamoDbProductStore.getProduct` | member | yes |
 | flows.md | `PUT /{id}` | path | yes |
 | flows.md | `PutProductFunction` | mention | yes |
 | flows.md | `ApiGatewayPutProductRequestHandler.handleRequest` | member | yes |
@@ -82,67 +73,61 @@
 | flows.md | `DynamoDbProductStore.putProduct` | member | yes |
 | flows.md | `ProductMapper.productToDynamoDb` | member | yes |
 | flows.md | `${PRODUCT_TABLE_NAME}` | table | yes |
-| flows.md | `Products` | mention | yes |
 | flows.md | `PK` | mention | yes |
-| flows.md | `putItem` | method | yes |
+| flows.md | `PutItem` | class | **NO** |
 | flows.md | `putProduct` | method | yes |
-| flows.md | `productToDynamoDb` | method | yes |
+| flows.md | `ProductMapper` | class | yes |
 | flows.md | `DELETE /{id}` | path | yes |
+| flows.md | `DeleteProductFunction` | mention | yes |
 | flows.md | `ApiGatewayDeleteProductRequestHandler.handleRequest` | member | yes |
 | flows.md | `DynamoDbProductStore.deleteProduct` | member | yes |
-| flows.md | `deleteItem` | method | yes |
+| flows.md | `DeleteItem` | class | **NO** |
 | flows.md | `deleteProduct` | method | yes |
 | flows.md | `GET /{id}` | path | yes |
+| flows.md | `GetProductFunction` | mention | yes |
 | flows.md | `ApiGatewayGetProductRequestHandler.handleRequest` | member | yes |
 | flows.md | `DynamoDbProductStore.getProduct` | member | yes |
 | flows.md | `ProductMapper.productFromDynamoDB` | member | yes |
 | flows.md | `Product` | class | yes |
-| flows.md | `getItem` | method | yes |
-| flows.md | `productStore.getProduct` | call | yes |
-| flows.md | `productFromDynamoDB` | method | yes |
+| flows.md | `GetItem` | class | **NO** |
 | flows.md | `getProduct` | method | yes |
+| flows.md | `productFromDynamoDB` | method | yes |
 | flows.md | `GET /` | path | yes |
+| flows.md | `GetAllProductFunction` | mention | yes |
 | flows.md | `ApiGatewayGetAllProductRequestHandler.handleRequest` | member | yes |
-| flows.md | `productStore.getAllProduct()` | call | yes |
 | flows.md | `DynamoDbProductStore.getAllProduct` | member | yes |
-| flows.md | `scan` | method | yes |
-| flows.md | `Products.getProducts` | member | yes |
-| flows.md | `LastEvaluatedKey` | class | **NO** |
+| flows.md | `Products` | mention | yes |
+| flows.md | `Scan` | class | **NO** |
+| flows.md | `getAllProduct` | method | yes |
 | flows.md | `InfrastructureApp.main` | member | yes |
-| flows.md | `InfrastructureStack` | class | yes |
-| flows.md | `GraalVMPerfTestStack` | mention | yes |
 | flows.md | `CDK_DEFAULT_ACCOUNT` | mention | yes |
 | flows.md | `CDK_DEFAULT_REGION` | mention | yes |
-| flows.md | `PROVIDED_AL2023` | mention | yes |
+| flows.md | `InfrastructureStack` | class | yes |
 | flows.md | `PRODUCT_TABLE_NAME` | mention | yes |
 | flows.md | `ProductsApi` | mention | yes |
 | flows.md | `ApiUrl` | mention | yes |
+| flows.md | `getFunctions()` | method | yes |
 | flows.md | `DashboardStack` | class | yes |
-| flows.md | `GraalVMDashboard` | mention | yes |
+| flows.md | `ConcurrentExecutions` | mention | yes |
 | flows.md | `ProductsDashboard` | mention | yes |
-| flows.md | `InfrastructureStack.getFunctions` | member | yes |
-| flows.md | `p50` | mention | yes |
-| flows.md | `p90` | mention | yes |
-| risks.md | `DynamoDbProductStore.putProduct` | member | yes |
-| risks.md | `ApiGatewayPutProductRequestHandler.handleRequest` | member | yes |
-| risks.md | `DynamoDbProductStore.deleteProduct` | member | yes |
-| risks.md | `ApiGatewayDeleteProductRequestHandler.handleRequest` | member | yes |
 | risks.md | `InfrastructureStack` | class | yes |
 | risks.md | `ProductsApi` | mention | yes |
 | risks.md | `ApiUrl` | mention | yes |
-| risks.md | `DynamoDbProductStore.getAllProduct` | member | yes |
-| risks.md | `scan` | method | yes |
+| risks.md | `DynamoDbProductStore.putProduct` | member | yes |
+| risks.md | `deleteProduct` | method | yes |
+| risks.md | `ApiGatewayPutProductRequestHandler.handleRequest` | member | yes |
+| risks.md | `DashboardStack` | class | yes |
+| risks.md | `DynamoDbProductStore` | class | yes |
 | risks.md | `ApiGatewayGetProductRequestHandler.handleRequest` | member | yes |
 | risks.md | `productStore.getProduct` | call | yes |
-| risks.md | `ProductMapper.productFromDynamoDB` | member | yes |
-| risks.md | `ProductMapper.productToDynamoDb` | member | yes |
-| risks.md | `putProduct` | method | yes |
+| risks.md | `DynamoDbProductStore.getAllProduct` | member | yes |
+| risks.md | `scan` | method | yes |
 | risks.md | `putItem` | method | yes |
-| risks.md | `ApiGatewayGetProductRequestHandler` | class | yes |
-| risks.md | `ApiGatewayGetAllProductRequestHandler` | class | yes |
-| risks.md | `ApiGatewayPutProductRequestHandler` | class | yes |
-| risks.md | `deleteProduct` | method | yes |
+| risks.md | `ProductMapper.productToDynamoDb` | member | yes |
+| risks.md | `ProductMapper.productFromDynamoDB` | member | yes |
+| risks.md | `name` | mention | yes |
+| risks.md | `price` | mention | yes |
 | risks.md | `Products` | mention | yes |
+| risks.md | `root` | mention | yes |
+| risks.md | `putProduct` | method | yes |
 | risks.md | `getAllProduct` | method | yes |
-| risks.md | `ProductsDashboard` | mention | yes |
-| risks.md | `Architecture.ARM_64` | mention | yes |
