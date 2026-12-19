@@ -352,8 +352,9 @@ def main():
                'check each one by hand. Library classes and prose are not checked.', '',
                '| part | name | kind | found |', '|---|---|---|---|']
         rep += [f"| {part} | `{tok}` | {kind} | {'yes' if ok else '**NO**'} |" for part, res in results.items() for tok, kind, ok in res]
-        (out.parent / 'citations.md').write_text('\n'.join(rep) + '\n', 'utf-8')
-        print(f'[docs] citations: {total} checked, {total - nbad} found, {nbad} not found (see {out.parent / "citations.md"})')
+        cpath = Path(a.graph).with_name('citations.md')  # a working file: next to the graph, never in the docs for people
+        cpath.write_text('\n'.join(rep) + '\n', 'utf-8')
+        print(f'[docs] citations: {total} checked, {total - nbad} found, {nbad} not found (see {cpath})')
         if nbad:
             print('[docs] WARNING: not found in code: ' + ', '.join(t for b in bad.values() for t in b)[:400])
     ctrl_notes, ent_notes = one_liners(ans.get('controllers')), one_liners(ans.get('entities'))

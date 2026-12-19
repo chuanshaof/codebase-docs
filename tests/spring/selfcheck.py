@@ -79,6 +79,7 @@ with tempfile.TemporaryDirectory() as d:
     run_grade = subprocess.run([sys.executable, CORE / 'deskcheck.py', multi_graph, '--grade', multi_graph.parent / 'answer-desk.md'],
                                capture_output=True, text=True)
     desk = (multi_graph.parent / 'deskcheck.md').read_text('utf-8') if run_grade.returncode == 0 else ''
+    answer_text = answer.read_text('utf-8')
     citations = (Path(d) / 'citations.md').read_text('utf-8') if (Path(d) / 'citations.md').exists() else ''
 
 def cite_cases(graph):
@@ -112,6 +113,18 @@ def stale_left():
         subprocess.run([sys.executable, '-I', str(CORE / 'docs.py'), 'graph.json', '-o', 'docs'],  # relative, as people type it
                        check=True, capture_output=True, text=True, cwd=tmp)
         return (Path(tmp) / 'docs' / '9-old-page.md').exists()
+
+
+def citations_place(answer_text):
+    """The skill's layout: docs straight in the output folder, working files in .work/ under it. Where citations.md goes."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out, work = Path(tmp) / 'out', Path(tmp) / 'out' / '.work'
+        work.mkdir(parents=True)
+        (work / 'graph.json').write_text(json.dumps(mg), 'utf-8')
+        (work / 'answer.md').write_text(answer_text, 'utf-8')
+        subprocess.run([sys.executable, '-I', str(CORE / 'docs.py'), work / 'graph.json', '--answer', work / 'answer.md', '-o', out],
+                       check=True, capture_output=True, text=True)
+        return sorted(p.relative_to(tmp).as_posix() for p in Path(tmp).rglob('citations.md'))
 
 
 def cascade_case():
@@ -212,6 +225,7 @@ checks = {
     'citations: invented name flagged, real one not': '`OrderServiceImpl.refundEverything` (not found in code)' in docs['overview.md']
         and '`OrderServiceImpl.placeOrder` (not found' not in docs['overview.md'] and '| README.md | `OrderServiceImpl.refundEverything` | member | **NO** |' in citations
         and 'citations.md' not in docs,
+    'citations: written next to the graph, not in the docs folder or above it': citations_place(answer_text) == ['out/.work/citations.md'],
     'multi-repo: Feign call and Kafka topic (via a constant) linked across repos': sorted(
         (x['kind'], x['via'], x['from'].split('.')[-1], x['to'].split('.')[-1], x['cross_repo']) for x in mg.get('links', [])) == [
         ('http', 'POST /api/notifications/{id}/resend', 'NotifierClient#resend(Long)', 'ResendController#resend(String)', True),
