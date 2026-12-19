@@ -88,8 +88,8 @@ class Index:
         t = VERB.sub('', t)
         is_file = self.file_ext.search(t) is not None
         if not is_file and t.startswith(('/', '.../')) or (VERB.match(token.strip()) and '/' in t):
-            # endpoint: path params compared by position only; "..." stands for any prefix or rest
-            pieces = [self.norm_path(x) for x in t.split('...') if x.strip('/')]
+            # endpoint: path params compared by position only; "..." and route globs (/api/**) stand for any prefix or rest
+            pieces = [self.norm_path(x) for x in re.split(r'\.\.\.|\*+', t) if x.strip('/')]
             paths = [self.norm_path(x) for x in self.paths]
             if t == '/':
                 return 'path', '/' in paths  # the root route
