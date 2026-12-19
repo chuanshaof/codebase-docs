@@ -393,13 +393,13 @@ def main():
     written = {}
 
     # README: the LLM introduction, then facts from the build
+    by_kind = ', '.join(f'{n} {k}' for k, n in sorted(Counter(m['entry']['kind'] for m in other).items()))
     r = [f"# {meta['root']}", nav, '', ans.get('README.md') or NO_ANSWER, '', '## Facts from the code',
          f"- {source_line(g)}",
          f"- {meta['files']} source files{kinds(G)[0]}, {meta['loc']} lines, {len(G.types)} types (tests excluded).",
-         (f"- {len(http)} HTTP endpoints in {len(controllers)} controllers, {len(other)} other entry points "
-          f"(listeners, jobs, main): see [api](api.md)." if http else
-          f"- {len(other)} entry points ({', '.join(f'{n} {k}' for k, n in sorted(Counter(m['entry']['kind'] for m in other).items()))}); "
-          f"no HTTP endpoints declared in the code: see [api](api.md)."),
+         (f"- {len(http)} HTTP endpoints in {len(controllers)} controllers"
+          + (f", {len(other)} other entry points ({by_kind})" if other else '') + ": see [api](api.md)." if http else
+          f"- {len(other)} entry points ({by_kind}); no HTTP endpoints declared in the code: see [api](api.md)."),
          f"- {len(entities)} entities{kinds(G)[1]}"
          + (f", {len(g.get('item_shapes', {}))} tables with no entity class (item structure inferred from writes)"
             if g.get('item_shapes') else '') + ": see [data-model](data-model.md).",
