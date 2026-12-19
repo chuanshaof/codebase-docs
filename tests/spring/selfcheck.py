@@ -62,6 +62,8 @@ with tempfile.TemporaryDirectory() as d:
     sys.path.insert(0, str(CORE))
     import docs as docs_py
     (Path(MOCK_GIT) / 'codebase-docs').mkdir()  # docs inside the repo: elided paths become links
+    (Path(MOCK_GIT) / 'copy' / 'codebase-docs').mkdir(parents=True)  # docs copied deeper: the repo's files are not next door
+    deep_link = getattr(docs_py, 'linked', lambda *a: '')('README.md', Path(MOCK_GIT) / 'copy' / 'codebase-docs')
     path_link = getattr(docs_py, 'full_paths', lambda *a: '')('`src/.../domain/Order.java`', {t['file'] for t in g['nodes'] if t.get('file')}, Path(MOCK_GIT) / 'codebase-docs')
     # two repos of one system, linked by a Feign call and a Kafka topic
     shutil.copytree(HERE / 'mock-notifier', Path(d) / 'mock-notifier')
@@ -234,6 +236,7 @@ checks = {
     'docs: other entry points counted by the kinds the code has': '- 6 HTTP endpoints in 3 controllers, 7 other entry points (1 framework, 1 kafka, 1 lambda, 1 main, 3 schedule): see [api](5-api.md).' in docs['overview.md'],
     'docs: the repo README is pointed to for build and run, not restated': '- How to build and run: `README.md`' in docs['overview.md']
         and '## What it needs to run' in prompt and 'No build commands' in prompt,
+    'docs: a file two folders up is not linked as the repo\'s': deep_link == '`README.md`',
     'docs: controller and entity notes placed': '| [OrderController](#ordercontroller) | `/api/orders` | 4 | CTRL-NOTE |' in docs['api.md']
         and 'ENT-NOTE' in docs['data-model.md'],
     'docs: endpoint reaches tables through interface and inherited repo calls': '| GET | `/api/orders/{id}` | `get` (line 20) |  | orders |' in docs['api.md']

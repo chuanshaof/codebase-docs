@@ -323,9 +323,9 @@ def short(items, n=4):
 
 
 def linked(path, out):
-    """A repo file as `path`, linked when the docs sit inside the repo (out is <repo>/codebase-docs or one level deeper)."""
-    rel = next((up + path for up in ('../', '../../') if (out / up / path).is_file()), None)
-    return f'[`{path}`]({rel})' if rel else f'`{path}`'
+    """A repo file as `path`, linked when the docs sit at <repo>/codebase-docs. Only one level up: further up is
+    another folder (a copy of the docs elsewhere would link a README that is not the repo's)."""
+    return f'[`{path}`](../{path})' if (out / '..' / path).is_file() else f'`{path}`'
 
 
 def full_paths(text, files, out):
