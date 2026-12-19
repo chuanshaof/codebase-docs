@@ -403,8 +403,7 @@ def main():
          f"- {len(entities)} entities ({G.rules.ENTITY_KINDS})"
          + (f", {len(g.get('item_shapes', {}))} tables with no entity class (item structure inferred from writes)"
             if g.get('item_shapes') else '') + ": see [data-model](data-model.md).",
-         '- Modules: ' + '; '.join(f"`{m['artifact']}`{' ' + m['version'] if m.get('version') else ''} ({m['file']})" for m in b['modules']),
-         '- Main dependencies: ' + ', '.join(sorted({d.split(':')[1] if ':' in d else d for d in b['dependencies']})),
+         f"- {len(b['modules'])} build modules and {len(b['dependencies'])} dependencies: see [integrations](integrations.md#build).",
          '- Config files: ' + (', '.join(f'`{f}`' for f in g['config_keys']) + ' (keys in [integrations](integrations.md))'
                                if g['config_keys'] else 'none found')]
     written['README.md'] = r
@@ -553,6 +552,9 @@ def main():
         for t in sorted(keyed, key=lambda t: t['id']):
             cond = ' '.join(f"@{x['name']}({', '.join(x['args'].values())})" for x in t['annotations'] if G.rules.CONDITION.match(x['name']))
             it.append(f"| `{G.tname(t['id'])}` | {', '.join(f'`{k}`' for k in t.get('config_keys') or [])} | {cond} |")
+    it += ['', '## Build', '| module | version | file |', '|---|---|---|']
+    it += [f"| `{m['artifact']}` | {m.get('version') or '(inherited)'} | `{m['file']}` |" for m in b['modules']]
+    it += ['', 'Dependencies: ' + ', '.join(sorted({d.split(':')[1] if ':' in d else d for d in b['dependencies']}))]
     written['integrations.md'] = it
 
     # risks: LLM findings, then the unused-code list from the graph
@@ -587,7 +589,7 @@ def main():
     for k, f in FILES.items():
         text = '\n'.join(written[k])
         for k2, f2 in FILES.items():
-            text = text.replace(f']({k2})', f']({f2})')  # links written with the short names
+            text = re.sub(rf'\]\({re.escape(k2)}(?=[)#])', f']({f2}', text)  # links written with the short names, anchors kept
         (out / f).write_text(text + '\n', 'utf-8')
     words = {f: len(' '.join(written[k]).split()) for k, f in FILES.items()}
     print(f"[docs] wrote {out}: " + ', '.join(f'{f} {n}w' for f, n in words.items()))
