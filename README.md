@@ -189,6 +189,9 @@ short string literals without spaces (deploy ids, environment variable names, ro
    graph and writes `deskcheck.md`: hits, misses and the gaps. The gaps say what the docs or the task
    in `ask.py` should cover better.
 
+It looks for the docs in `docs/` next to the graph. A skill's output folder keeps the graph in `.work/` and the
+pages one level up: there, add `--docs <out>` (`deskcheck.py <out>/.work/graph.json --docs <out>`).
+
 ## How the docs are made, step by step
 
 Nothing in `docs/` is edited by hand. Every file comes from the scripts and one model answer.
