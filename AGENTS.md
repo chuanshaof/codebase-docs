@@ -6,9 +6,10 @@ and the `graph.json` contract. This file only adds what an agent tends to get wr
 - **Check:** `.venv/Scripts/python tests/spring/selfcheck.py` (and every other `tests/*/selfcheck.py`)
   must print only PASS lines and exit 0. Set up `.venv` from `requirements.txt` if it is missing. It
   needs no API key.
-- **Never make the model call from a check or while testing.** Do not pass `--send` to `core/ask.py`
-  (a dry run without it), and do not run a skill's subagent step: both cost money and send source code
-  out. Test with a hand-written `answer.md`, as the selfchecks do.
+- **Never call the model API from a check or while testing.** Run `core/ask.py` without `--send` and with
+  `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` unset, as the selfchecks do: with a key, even the dry run
+  sends the prompt to the API to count its tokens. Do not run a skill's subagent step either: it and `--send`
+  cost money and send source code out. Test with a hand-written `answer.md`, as the selfchecks do.
 - **Keep the core stack-free.** Stack-specific knowledge (annotations, frameworks, file types) goes in
   `codebase_docs/<stack>/` (`rules.py` for what the core reads), not in `codebase_docs/core/`. The
   selfcheck fails on Spring names in core strings.

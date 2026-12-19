@@ -149,7 +149,7 @@ the report prints the `--budget` that gives full flows.
   data-access methods, where the logic lives.
 - **Dry run by default:** writes `out/prompt.md`, which is exactly what would be sent, source code
   included. It counts input tokens and prints the worst-case cost. The count is exact with an API key
-  (`count_tokens`, free) and an estimate without one.
+  (`count_tokens`, free, which sends the prompt to the API) and an estimate without one.
 - **`--send`** makes the call only if the worst case is under `--max-cost` (default $3). It streams,
   uses server-side refusal fallbacks (`fallbacks: "default"`), and warns if the answer was cut off.
 - Default model `claude-sonnet-5-5`, effort `high`, `--max-output 64000`. Prices are in `PRICES`
@@ -200,7 +200,8 @@ Nothing in `docs/` is edited by hand. Every file comes from the scripts and one 
 2. **`report.py`** condenses the graph into `digest.md`: entry points, call trees, data, type catalog. Local.
 3. **`ask.py`** builds `prompt.md`: the digest, the most important source methods, and the task.
    The task asks for six parts marked `=== name ===`: README, architecture, flows, risks,
-   one line per controller and one line per entity. Without `--send` nothing is sent.
+   one line per controller and one line per entity. Without `--send` no model call is made (with an API key set,
+   the prompt still goes to the free `count_tokens` endpoint).
 4. **The one model call** reads `prompt.md` and writes `answer.md`.
    - With an API key: `ask.py --send` makes the call and saves `answer.md`.
    - Without one (how the samples were made): a fresh Claude Code subagent with no other context

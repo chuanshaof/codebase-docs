@@ -6,7 +6,8 @@ Usage:
   python ask.py out/graph.json --repo <repo> --send     # the one paid call (needs ANTHROPIC_API_KEY)
 
 Writes out/prompt.md (exactly what is sent; read it before --send: it contains your source code)
-and, with --send, out/answer.md, which docs.py turns into out/docs/. Nothing is sent without --send, and never above --max-cost.
+and, with --send, out/answer.md, which docs.py turns into out/docs/. Without --send no model call is made, but with an
+API key set the prompt still goes to the free count_tokens endpoint for an exact count. Never above --max-cost.
 """
 import argparse
 import json
@@ -198,7 +199,8 @@ def main():
     print(f'[ask] wrote {prompt_path}: this is exactly what would be sent, source code included. Read it first.')
 
     if not a.send:
-        print('[ask] dry run: nothing sent. Add --send to make the call.')
+        print('[ask] dry run: ' + ('no model call; the prompt went only to count_tokens' if client else 'nothing sent')
+              + '. Add --send to make the call.')
         return
     if not client:
         sys.exit('[ask] ERROR: --send needs ANTHROPIC_API_KEY (the key Claude Code uses works).')
