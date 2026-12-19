@@ -39,8 +39,11 @@ leading `/c/` as `C:/`).
 ```sh
 [ -d "<out>" ] || { mkdir -p "<out>" && printf '*\n' > "<out>/.gitignore"; }   # new folder: git ignores all of it
 "$PY" -I "$J/spring/extract.py" <repo> [<repo2> ...] -o "<out>/.work/graph.json"
-"$PY" -I "$J/core/ask.py" "<out>/.work/graph.json" --repo <first repo>      # dry run: writes <out>/.work/prompt.md, sends nothing
+ANTHROPIC_API_KEY= ANTHROPIC_AUTH_TOKEN= "$PY" -I "$J/core/ask.py" "<out>/.work/graph.json" --repo <first repo>  # dry run
 ```
+The dry run writes `<out>/.work/prompt.md` and sends nothing. Keep the two empty variables in front of it, here and
+on a rerun: with an API key set, `ask.py` sends the prompt to the API to count its tokens, and the plugin's Python has
+no API client, so it would stop with `ModuleNotFoundError`.
 Relay what extract prints: files, types, entry points, call resolution rate. Warn loudly if it finds no entry points
 or the resolution rate is under 80%: the docs will be thin. If it warns that classes are defined more than once, the
 repo holds copies of one app (variants, old versions): show the folders it names and ask which one to analyse, then
