@@ -322,6 +322,18 @@ def short(items, n=4):
     return ', '.join(items[:n]) + (f' +{len(items) - n}' if len(items) > n else '') if items else ''
 
 
+def full_paths(text, files, out):
+    """`sm-shop/.../Foo.java` -> the full path, linked when the docs sit inside the repo; left alone unless one file matches."""
+    def full(m):
+        pieces = [p.strip('/') for p in m.group(1).split('...') if p.strip('/')]
+        hits = [f for f in files if all(p in f for p in pieces) and f.endswith(pieces[-1])]
+        if len(hits) != 1:
+            return m.group(0)
+        rel = next((up + hits[0] for up in ('../', '../../') if (out / up / hits[0]).is_file()), None)
+        return f'[`{hits[0]}`]({rel})' if rel else f'`{hits[0]}`'
+    return re.sub(r'`([^`\n]*\.\.\./[^`\n]*)`', full, text)
+
+
 def md_link(G, t):
     return f"`{G.tname(t['id'])}` ({t['file']})"
 
@@ -367,6 +379,8 @@ def main():
         print(f'[docs] citations: {total} checked, {total - nbad} found, {nbad} not found (see {cpath})')
         if nbad:
             print('[docs] WARNING: not found in code: ' + ', '.join(t for b in bad.values() for t in b)[:400])
+    files = {t['file'] for t in G.types.values()} | set(g['config_keys'])
+    ans = {part: full_paths(text, files, out) for part, text in ans.items()}
     ctrl_notes, ent_notes = one_liners(ans.get('controllers')), one_liners(ans.get('entities'))
     meta, b = g['meta'], g['build']
     link = lambda k: f'[{FILES[k][:-3]}]({FILES[k]})'

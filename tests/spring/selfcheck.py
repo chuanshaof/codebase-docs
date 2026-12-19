@@ -53,12 +53,16 @@ with tempfile.TemporaryDirectory() as d:
                              check=True, capture_output=True, text=True)
     prompt = (Path(d) / 'prompt.md').read_text('utf-8')
     answer = Path(d) / 'answer.md'  # a hand-written answer in the format the task asks for
-    answer.write_text('=== README.md ===\nREADME-TEXT, see `OrderServiceImpl.placeOrder` and `OrderServiceImpl.refundEverything`\n=== architecture.md ===\nARCH-TEXT\n=== flows.md ===\nFLOW-TEXT\n'
+    answer.write_text('=== README.md ===\nREADME-TEXT, see `OrderServiceImpl.placeOrder` and `OrderServiceImpl.refundEverything`, start at `src/.../domain/Order.java`, not `src/.../Nope.java`\n=== architecture.md ===\nARCH-TEXT\n=== flows.md ===\nFLOW-TEXT\n'
                       '=== risks.md ===\nRISK-TEXT\n=== controllers ===\n- OrderController: CTRL-NOTE\n'
                       '=== entities ===\n- Order: ENT-NOTE\n', 'utf-8')
     run_docs = subprocess.run([sys.executable, CORE / 'docs.py', graph, '--answer', answer, '-o', Path(d) / 'docs'],
                               check=True, capture_output=True, text=True)
     docs = read_docs(Path(d) / 'docs')
+    sys.path.insert(0, str(CORE))
+    import docs as docs_py
+    (Path(MOCK_GIT) / 'codebase-docs').mkdir()  # docs inside the repo: elided paths become links
+    path_link = getattr(docs_py, 'full_paths', lambda *a: '')('`src/.../domain/Order.java`', {t['file'] for t in g['nodes'] if t.get('file')}, Path(MOCK_GIT) / 'codebase-docs')
     # two repos of one system, linked by a Feign call and a Kafka topic
     shutil.copytree(HERE / 'mock-notifier', Path(d) / 'mock-notifier')
     multi_graph = Path(d) / 'multi' / 'graph.json'
@@ -220,6 +224,9 @@ checks = {
         and 'raw SQL table `stock`' in md,
     'docs: 7 files, answer parts merged': len(docs) == 7 and 'README-TEXT' in docs['overview.md'] and 'ARCH-TEXT' in docs['architecture.md']
         and 'FLOW-TEXT' in docs['flows.md'] and 'RISK-TEXT' in docs['risks.md'] and 'answer parts found: 6/6' in run_docs.stdout,
+    'docs: elided paths written in full, unknown ones left as written': '`src/main/java/com/acme/shop/domain/Order.java`' in docs['overview.md']
+        and '`src/.../Nope.java` (not found in code)' in docs['overview.md'],
+    'docs: elided path linked when the docs sit inside the repo': path_link == '[`src/main/java/com/acme/shop/domain/Order.java`](../src/main/java/com/acme/shop/domain/Order.java)',
     'docs: controller and entity notes placed': '| [OrderController](#ordercontroller) | `/api/orders` | 4 | CTRL-NOTE |' in docs['api.md']
         and 'ENT-NOTE' in docs['data-model.md'],
     'docs: endpoint reaches tables through interface and inherited repo calls': '| GET | `/api/orders/{id}` | `get` (line 20) |  | orders |' in docs['api.md']
