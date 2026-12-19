@@ -17,7 +17,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # works under python -I too
-from report import Graph, dead_code, hotspots, source_line  # noqa: E402
+from report import Graph, dead_code, hotspots, kinds, source_line  # noqa: E402
 import cite  # noqa: E402
 import diagrams  # noqa: E402
 
@@ -395,12 +395,12 @@ def main():
     # README: the LLM introduction, then facts from the build
     r = [f"# {meta['root']}", nav, '', ans.get('README.md') or NO_ANSWER, '', '## Facts from the code',
          f"- {source_line(g)}",
-         f"- {meta['files']} source files ({G.rules.LANGUAGES}), {meta['loc']} lines, {len(G.types)} types (tests excluded).",
+         f"- {meta['files']} source files{kinds(G)[0]}, {meta['loc']} lines, {len(G.types)} types (tests excluded).",
          (f"- {len(http)} HTTP endpoints in {len(controllers)} controllers, {len(other)} other entry points "
           f"(listeners, jobs, main): see [api](api.md)." if http else
           f"- {len(other)} entry points ({', '.join(f'{n} {k}' for k, n in sorted(Counter(m['entry']['kind'] for m in other).items()))}); "
           f"no HTTP endpoints declared in the code: see [api](api.md)."),
-         f"- {len(entities)} entities ({G.rules.ENTITY_KINDS})"
+         f"- {len(entities)} entities{kinds(G)[1]}"
          + (f", {len(g.get('item_shapes', {}))} tables with no entity class (item structure inferred from writes)"
             if g.get('item_shapes') else '') + ": see [data-model](data-model.md).",
          f"- {len(b['modules'])} build modules and {len(b['dependencies'])} dependencies: see [integrations](integrations.md#build).",
@@ -463,7 +463,7 @@ def main():
     for t in G.types.values():
         if t.get('repo_entity'):
             repos[t['repo_entity']].append(t)
-    dm = ['# Data model reference (every detail)', NAV_REF.format(nav=nav), '', f"{len(entities)} entities ({G.rules.ENTITY_KINDS}). Relations are fields whose type names another entity.", '',
+    dm = ['# Data model reference (every detail)', NAV_REF.format(nav=nav), '', f"{len(entities)} entities{kinds(G)[1]}. Relations are fields whose type names another entity.", '',
           '| entity | table | repository | meaning |', '|---|---|---|---|']
     for t in entities:
         tbl = f"`{t['table']}`" if t.get('table') else G.rules.NO_TABLE

@@ -229,6 +229,8 @@ checks = {
     'docs: elided path linked when the docs sit inside the repo': path_link == '[`src/main/java/com/acme/shop/domain/Order.java`](../src/main/java/com/acme/shop/domain/Order.java)',
     'docs: build modules and dependencies on the integrations page, not the overview': '## Build' in docs['integrations.md']
         and '| `shop-orders` | 1.4.2 |' in docs['integrations.md'] and 'Main dependencies' not in docs['overview.md'] and '](6-integrations.md#build)' in docs['overview.md'],
+    'docs: only the languages and entity kinds the code uses': 'source files (Java), ' in docs['overview.md']
+        and '4 entities (DynamoDB and JPA):' in docs['overview.md'] and 'source files (Java and Kotlin), ' in mpages['overview.md'],
     'docs: controller and entity notes placed': '| [OrderController](#ordercontroller) | `/api/orders` | 4 | CTRL-NOTE |' in docs['api.md']
         and 'ENT-NOTE' in docs['data-model.md'],
     'docs: endpoint reaches tables through interface and inherited repo calls': '| GET | `/api/orders/{id}` | `get` (line 20) |  | orders |' in docs['api.md']

@@ -116,6 +116,8 @@ checks = {
             '${AUDIT_TABLE}': {'keys': ['orderId'], 'attributes': {'TTL': 'number', 'at': 'number', 'orderId': 'string'}},
             'order_limits': {'keys': ['customerId'], 'attributes': {'customerId': 'string'}}},
     'ask: the model is told the item shape': '- table `${AUDIT_TABLE}` items (inferred from writes): key orderId; TTL number, at number, orderId string' in prompt,
+    'docs: only the languages and entity kinds the code uses': '7 source files (Java), ' in docs['0-overview.md']
+        and '1 entities (DynamoDB),' in docs['0-overview.md'],
     'docs: every table on the readable data-model page, with the item shape when there is no entity class':
         '| `${AUDIT_TABLE}` | - | key `orderId`; attributes this code writes: `TTL` number, `at` number, `orderId` string |' in docs['2-data-model.md']
         and '| `orders` | [OrderRecord]' in docs['2-data-model.md'],
@@ -129,7 +131,7 @@ checks = {
         and 'ENT-NOTE' in docs['reference/data-model.md'] and 'WARNING' not in run_docs.stdout and 'answer parts found: 5/5' in run_docs.stdout,
     'docs: overview counts functions and inferred tables, no empty config line':
         '- 2 entry points (2 lambda); no HTTP endpoints declared in the code' in docs['0-overview.md']
-        and '1 entities (JPA and DynamoDB), 2 tables with no entity class (item structure inferred from writes)' in docs['0-overview.md']
+        and '1 entities (DynamoDB), 2 tables with no entity class (item structure inferred from writes)' in docs['0-overview.md']
         and '- Config files: none found' in docs['0-overview.md'],
     'docs: no empty endpoint or controller sections when there is no HTTP': 'No HTTP endpoints declared in the code.' in docs['5-api.md']
         and 'Areas:' not in docs['5-api.md'] and '## Controllers' not in docs['reference/api.md'],

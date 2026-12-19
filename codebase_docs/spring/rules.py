@@ -6,13 +6,15 @@ to codebase_docs/<stack>/rules.py and fills in its own values; every name here i
 import re
 
 # --- the prompt (core/ask.py) and page text (core/report.py, core/docs.py)
-LANGUAGES = 'Java and Kotlin'  # "N source files (Java and Kotlin)"
+LANGUAGES = {'java': 'Java', 'kt': 'Kotlin', 'kts': 'Kotlin'}  # file extension -> language: "N source files (Java)"
 PROMPT_STACK = 'Java (Maven, Spring)'  # "onboarding onto a ... codebase"
 PROMPT_PROJECT = 'Java project'  # "the way a developer reads a new ..."
 DATA_ACCESS_HOW = 'repository calls, SQL, JPA cascades, generic base services resolved'
 NOT_VISIBLE = 'Spring wiring, reflection, AOP, XML config'  # analysis gaps
 UNUSED_CAVEAT = 'reflection, Spring wiring, templates and config'  # "check ... before deleting"
-ENTITY_KINDS = 'JPA and DynamoDB'  # "N entities (JPA and DynamoDB)"
+# entity annotation -> kind: "N entities (JPA)"; only the kinds the code uses are named
+ENTITY_KINDS = {'Entity': 'JPA', 'Embeddable': 'JPA', 'Document': 'document store', 'DynamoDBTable': 'DynamoDB',
+                'DynamoDbBean': 'DynamoDB', 'DynamoDbImmutable': 'DynamoDB'}
 NO_TABLE = '- (no @Table)'
 QUERY_SOURCES = 'SQL, JPQL and DynamoDB calls'  # "Tables used from ..."
 KEYS_LABEL = 'DynamoDB keys'  # an entity's 'keys' field

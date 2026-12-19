@@ -166,6 +166,13 @@ def dead_code(G):
     return dead_t, dead_m, used
 
 
+def kinds(G):
+    """-> (' (Java)', ' (JPA)'): the languages and entity kinds this code uses, from the stack's maps; '' when none."""
+    langs = {G.rules.LANGUAGES.get(t['file'].rsplit('.', 1)[-1]) for t in G.types.values()}
+    ents = {G.rules.ENTITY_KINDS.get(a['name']) for t in G.types.values() if t['role'] == 'entity' for a in t['annotations']}
+    return tuple(f" ({' and '.join(sorted(s - {None}))})" if s - {None} else '' for s in (langs, ents))
+
+
 def source_line(g):
     """Which commit and platform versions the analysis describes, so readers can tell when it is stale."""
     repos, names = g.get('repos') or [], load_rules(g).VERSIONS
@@ -216,7 +223,7 @@ def main():
     b = g['build']
     sec['overview'] = '\n'.join([
         f"# Code digest: {meta['root']}",
-        f"{meta['files']} source files ({G.rules.LANGUAGES}), {meta['loc']} lines, {len(G.types)} types. "
+        f"{meta['files']} source files{kinds(G)[0]}, {meta['loc']} lines, {len(G.types)} types. "
         f"Call resolution {meta['call_resolution_rate']:.0%} (static analysis; reflection/DI wiring not visible).",
         'Modules: ' + '; '.join(f"{m['artifact']}{' ' + m['version'] if m.get('version') else ''} (parent {m.get('parent') or '-'})" for m in b['modules']),
         'Dependencies: ' + ', '.join(d.split(':')[1] if ':' in d else d for d in b['dependencies']),
