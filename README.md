@@ -307,5 +307,5 @@ SQLite later.
 `--send` needs `ANTHROPIC_API_KEY`. The key Claude Code uses works. It sends your source code to the
 Anthropic API, so check `out/prompt.md` and your company's rules first.
 
-Dry-run sizes: mock about 6k tokens, petclinic about 11k, shopizer about 287k input tokens (about $1.05
+Dry-run sizes: mock about 6k tokens, petclinic about 11k, shopizer about 297k input tokens (about $1.23
 worst case on Sonnet 5.5). These are chars/4 estimates; no paid call has been tested yet.

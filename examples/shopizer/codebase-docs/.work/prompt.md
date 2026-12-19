@@ -8,8 +8,8 @@ Rules:
 - Base every statement on the digest or the excerpts. Name the class/method it comes from.
 - Mark anything you infer rather than read as "(inferred)". Do not invent behaviour, configuration values or business rules.
 - The digest lists its own analysis gaps; when a conclusion depends on one, say so.
-- <data_access> lists, per entry point, the tables it may write and the tables it only reads (static: repository calls,
-  SQL, JPA cascades, generic base services resolved). Take reads and writes from it; do not call a flow read-only if it
+- <data_access> lists, per entry point, the tables it may write and the tables it only reads (static:
+  repository calls, SQL, JPA cascades, generic base services resolved). Take reads and writes from it; do not call a flow read-only if it
   lists writes there.
 - Prefer grouping by business capability over listing every endpoint.
 - Respect the length limits in the task: a reader drowning in detail reads nothing.
@@ -17,8 +17,8 @@ Rules:
 <!-- user -->
 <digest>
 # Code digest: shopizer
-1204 source files (Java and Kotlin), 114489 lines, 1193 types. Call resolution 99% (static analysis; reflection/DI wiring not visible).
-Modules: shopizer 3.2.5 (parent spring-boot-starter-parent); sm-core  (parent shopizer); sm-core-model  (parent shopizer); sm-core-modules  (parent shopizer); sm-shop  (parent shopizer); sm-shop-model  (parent shopizer)
+1204 source files (Java), 114489 lines, 1193 types. Call resolution 99% (static analysis; reflection/DI wiring not visible).
+Modules: shopizer 3.2.5 (parent spring-boot-starter-parent); sm-core (parent shopizer); sm-core-model (parent shopizer); sm-core-modules (parent shopizer); sm-shop (parent shopizer); sm-shop-model (parent shopizer)
 Dependencies: aws-java-sdk-s3, aws-java-sdk-ses, braintree-java, jackson-annotations, jackson-core, jackson-databind, google-cloud-storage, guava, google-maps-services, json-simple, h2, geoip2, merchantsdk, shipping-canadapost-spring-boot-starter, shopizer-commons, shopizer-search-opensearch-spring-boot-starter, sm-core, sm-core-model, sm-core-modules, sm-shop-model, stripe-java, commons-collections, commons-fileupload, commons-io, commons-validator, jjwt, springfox-swagger-ui, springfox-swagger2, javax.annotation-api, javax.inject, javax.mail-api, mail, validation-api, mysql-connector-java, ehcache, commons-collections4, commons-lang3, commons-rng-simple, httpclient, tomcat-embed-jasper, drools-compiler, drools-core, drools-decisiontables, freemarker, hibernate-ehcache, infinispan-core, infinispan-tree, json, junit-vintage-engine, kie-ci, kie-spring, mapstruct, antisamy, passay, spring-boot-starter-actuator, spring-boot-starter-aop, spring-boot-starter-data-jpa, spring-boot-starter-security, spring-boot-starter-test, spring-boot-starter-tomcat, spring-security-test, spring-context-support, spring-core, spring-webmvc
 Analysed: commit 6a4a0a65a340 on HEAD (2025-03-23). Versions: Java 11, Spring Boot 2.5.12.
 Config keys (values omitted): sm-shop/src/test/resources/application-test.properties: server.port, spring.jpa.properties.hibernate.default_schema, logging.level.org.hibernate.SQL, logging.level.com.zaxxer.hikari.HikariConfig, logging.level.org.hibernate.type.descriptor.sql.BasicBinder, logging.level.org.springframework, logging.level.com.shopizer, logging.level.org.hibernate, logging.level.org.apache.http, server.error.whitelabel.enabled, spring.servlet.multipart.max-file-size, spring.servlet.multipart.max-request-size, spring.main.allow-bean-definition-overriding, management.endpoints.enabled-by-default, management.endpoint.info.enabled, management.endpoint.health.enabled, management.endpoint.health.sensitive, management.endpoint.health.show-details, management.health.probes.enabled, management.endpoint.health.group.global.include, management.security.enabled; sm-shop/src/main/resources/application.properties: server.port, spring.jpa.properties.hibernate.default_schema, logging.level.org.hibernate.SQL, logging.level.com.zaxxer.hikari.HikariConfig, logging.level.org.hibernate.type.descriptor.sql.BasicBinder, logging.level.org.springframework, logging.level.com.shopizer, logging.level.org.hibernate, logging.level.org.apache.http, server.error.whitelabel.enabled, spring.servlet.multipart.max-file-size, spring.servlet.multipart.max-request-size, spring.jpa.hibernate.use-new-id-generator-mappings, spring.main.allow-bean-definition-overriding, application-description, application-version, build.timestamp, management.endpoints.web.exposure.include, management.endpoint.health.show-details, management.endpoint.health.show-components, management.health.elasticsearch.enabled, management.health.mail.enabled, management.health.ping.enabled; sm-core/src/test/resources/application.properties: spring.jpa.hibernate.use-new-id-generator-mappings, spring.main.allow-bean-definition-overriding, logging.level.org.springframework.web, logging.level.org.springframework.security, logging.level.com.shopizer, logging.level.org.hibernate, logging.level.org.apache.http.headers, logging.level.org.apache.http.client, logging.level.org.apache.http.impl, logging.level.org.apache.http.wire, logging.level.com.salesmanager, spring.jpa.properties.hibernate.default_schema, shopizer.test
@@ -1321,17 +1321,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
   - ProductPriceServiceImpl.saveOrUpdate  (via ProductPriceService)  (depth limit)
 ### PUT /api/v1/private/product/{sku}/inventory/{inventoryId}/price/{priceId} -> ProductPriceApi.edit
 - ProductPriceFacadeImpl.save  (via ProductPriceFacade)  (see above)
-### POST /api/v1/private/product/{sku}/price -> ProductPriceApi.save
-- ProductPriceFacadeImpl.save  (via ProductPriceFacade)  (see above)
-### DELETE /api/v1/private/product/{sku}/price/{priceId} -> ProductPriceApi.delete
-- ProductPriceFacadeImpl.delete  (via ProductPriceFacade)
-  - ProductPriceServiceImpl.findById  (via ProductPriceService)  (depth limit)
-  - SalesManagerEntityService.delete  (interface, 25 implementations: CatalogService, CatalogServiceImpl, CategoryServiceImpl, ContentServiceImpl, CustomerAttributeServiceImpl, CustomerOptionServiceImpl, ...)
-### GET /api/v1/private/product/{sku}/price/{priceId} -> ProductPriceApi.get
-- ProductPriceFacadeImpl.get  (via ProductPriceFacade)
-  - ProductPriceServiceImpl.findById  (via ProductPriceService)  (see above)
-  - ProductPriceFacadeImpl.readablePrice  (see above)
-### (116 more flows cut by budget; see the entry-point table)
+### (119 more flows cut by budget; see the entry-point table)
 
 ## Data and integrations
 - entity catalog.Catalog -> table `CATALOG` (repository: CatalogRepository, PageableCatalogRepository)
@@ -1464,6 +1454,9 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
 - raw SQL table `User`: SELECT by PageableUserRepository.listAll; SELECT by PageableUserRepository.listByStore; SELECT by PageableUserRepository.listByStoreIds; SELECT by UserRepository.findAll; SELECT by UserRepository.findByResetPasswordToken; SELECT by UserRepository.findByStore; SELECT by UserRepository.findByUserAndStore; SELECT by UserRepository.findByUserId; SELECT by UserRepository.findByUserName; SELECT by UserRepository.findOne; SELECT by UserRepositoryImpl.listByCriteria
 - raw SQL table `Zone`: SELECT by ZoneRepository.listByLanguage; SELECT by ZoneRepository.listByLanguageAndCountry
 - uses ThreadLocal: set from UserContext; remove from UserContext; get from UserContext
+- uses com.amazonaws.services.s3.AmazonS3: getObject from S3ProductContentFileManager, S3StaticContentAssetsManagerImpl; listObjectsV2 from S3ProductContentFileManager, S3StaticContentAssetsManagerImpl; putObject from S3ProductContentFileManager, S3StaticContentAssetsManagerImpl; deleteObject from S3ProductContentFileManager, S3StaticContentAssetsManagerImpl; listBuckets from S3ProductContentFileManager, S3StaticContentAssetsManagerImpl; doesBucketExistV2 from S3ProductContentFileManager, S3StaticContentAssetsManagerImpl; createBucket from S3ProductContentFileManager, S3StaticContentAssetsManagerImpl
+- uses com.amazonaws.services.s3.model.AmazonS3Exception: getErrorMessage from S3ProductContentFileManager, S3StaticContentAssetsManagerImpl
+- uses com.amazonaws.services.simpleemail.AmazonSimpleEmailService: sendEmail from SESEmailSenderImpl
 - uses com.maxmind.geoip2.DatabaseReader: city from GeoLocationImpl
 - uses freemarker.template.Configuration: setClassForTemplateLoading from DefaultEmailSenderImpl "/", SESEmailSenderImpl "/"; getTemplate from DefaultEmailSenderImpl "/", SESEmailSenderImpl "/"
 - uses modules.commons.search.SearchModule: configure from SearchServiceImpl; delete from SearchServiceImpl; getDocument from SearchServiceImpl; index from SearchServiceImpl; searchKeywords from SearchServiceImpl; searchProducts from SearchServiceImpl
@@ -1530,10 +1523,10 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
   methods: setStateProvince(String); setCountry(String); getCompany(): String; setCompany(String); getAddress(): String; setAddress(String); getCity(): String; setCity(String); getStateProvince(): String; getCountry(): String; setZone(String); getZone(): String; setPhone(String); getPhone(): String; getFirstName(): String; setFirstName(String); getLastName(): String; setLastName(String); isBillingAddress(): boolean; setBillingAddress(boolean); getBilstateOther(): String; setBilstateOther(String); getLatitude(): String; setLatitude(String); getLongitude(): String; setLongitude(String)
 - **Entity** (other class, sm-shop-model/src/main/java/com/salesmanager/shop/model/entity/Entity.java) : Serializable
   methods: setId(Long); getId(): Long
+- **system.Optin** (other class, sm-shop-model/src/main/java/com/salesmanager/shop/model/system/Optin.java) : Entity
 - **ReadableProductPopulator** (other class, sm-shop/src/main/java/com/salesmanager/shop/populator/catalog/ReadableProductPopulator.java) : AbstractDataPopulator
   methods: getimageUtils(): ImageFilePath; setimageUtils(ImageFilePath); getPricingService(): PricingService; setPricingService(PricingService); populate(Product, ReadableProduct, MerchantStore, Language): ReadableProduct
 - **ServiceRuntimeException** (other class, sm-shop/src/main/java/com/salesmanager/shop/store/api/exception/ServiceRuntimeException.java) : GenericRuntimeException
-- **AbstractController** (controller class, sm-shop/src/main/java/com/salesmanager/shop/store/controller/AbstractController.java)
 - **facade.CustomerFacadeImpl** (service class, sm-shop/src/main/java/com/salesmanager/shop/store/controller/customer/facade/CustomerFacadeImpl.java) : facade.CustomerFacade — Customer Facade work as an abstraction layer between Controller and Service layer. It work as an entry point to service layer.
   methods: getCustomerDataByUserName(String, MerchantStore, Language): CustomerEntity — Method used to fetch customer based on the username and storecode. Customer username is unique to each store.; mergeCart(Customer, String, MerchantStore, Language): ShoppingCart; getCustomerByUserName(String, MerchantStore): Customer; getByUserName(String, MerchantStore, Language): ReadableCustomer; checkIfUserExists(String, MerchantStore): boolean — <p> Method to check if given user exists for given username under given store. System treat username as unique for a given store, customer is not allowed to use same username twice for a given store, however it can be used for different sto; registerCustomer(PersistableCustomer, MerchantStore, Language): PersistableCustomer; getCustomerModel(PersistableCustomer, MerchantStore, Language): Customer; setCustomerModelDefaultProperties(Customer, MerchantStore); authenticate(Customer, String, String); getAddress(Long, MerchantStore, boolean): Address; updateAddress(Long, MerchantStore, Address, Language); getCustomerById(Long, MerchantStore, Language): ReadableCustomer; populateCustomerModel(Customer, PersistableCustomer, MerchantStore, Language): Customer; create(PersistableCustomer, MerchantStore, Language): ReadableCustomer; update(PersistableCustomer, MerchantStore): PersistableCustomer; saveOrUpdateCustomerReview(PersistableCustomerReview, MerchantStore, Language): PersistableCustomerReview; getAllCustomerReviewsByReviewed(Long, MerchantStore, Language): List<ReadableCustomerReview>; deleteCustomerReview(Long, Long, MerchantStore, Language); optinCustomer(PersistableCustomerOptin, MerchantStore); resetPassword(Customer, MerchantStore, Language); getCustomerByNick(String, MerchantStore, Language): ReadableCustomer; deleteByNick(String); delete(Customer); getListByStore(MerchantStore, CustomerCriteria, Language): ReadableCustomerList; createCustomerReview(Long, PersistableCustomerReview, MerchantStore, Language): PersistableCustomerReview; updateCustomerReview(Long, Long, PersistableCustomerReview, MerchantStore, Language): PersistableCustomerReview; deleteById(Long); updateAddress(PersistableCustomer, MerchantStore); updateAddress(String, PersistableCustomer, MerchantStore); update(String, PersistableCustomer, MerchantStore): PersistableCustomer; passwordMatch(String, Customer): boolean; changePassword(Customer, String)
 - **facade.OrderFacadeImpl** (service class, sm-shop/src/main/java/com/salesmanager/shop/store/controller/order/facade/OrderFacadeImpl.java) : facade.OrderFacade
@@ -3062,8 +3055,14 @@ detail, so a reader can stop at any depth. Bullets and short paragraphs; at most
 Reply with exactly these parts, each starting with its marker line, nothing before the first marker:
 
 === README.md ===
-300-500 words. What the system is for and for whom, main capabilities, tech stack, how it is built and run
-(modules, profiles, config files: only what the digest shows), and a "Start here" list of 5-8 files in reading order.
+300-500 words, for an engineer's first read, in this order:
+- "**Summary.**" 2-3 lines: what the system is, for whom, and how clients use it.
+- "## What it needs to run": the entry point, the config files, and the outside systems it needs (database, storage,
+  mail, payment...), from the digest. No build commands and no config values: the repo's README covers how to run it.
+- "## Module map": one line per build module or top-level package: what it holds.
+- "## Start here": 5-8 files in reading order, each with why.
+- "## Capabilities": one line per business capability, naming the classes that implement it (controller, service, entity).
+- "## Tech stack": the frameworks and libraries that shape the code, one or two lines.
 
 === architecture.md ===
 500-900 words. Modules and packages and their roles, the request path through the layers, and the cross-cutting

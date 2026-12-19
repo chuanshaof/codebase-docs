@@ -1,28 +1,35 @@
 # Risks, unused code, open questions
 Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md) > [2-data-model](2-data-model.md) > [3-flows](3-flows.md) > [4-risks](4-risks.md) | Look up: [5-api](5-api.md) · [6-integrations](6-integrations.md)
 
-**Summary.** The biggest risks are money-path atomicity, scattered authorisation and an error handler that can crash. Several write paths are destructive or hidden.
+The largest risks sit in checkout consistency, authorization and error handling. Several admin payment actions look unimplemented. The analysis cut 119 flows and 58 data-access entries, so more may hide there.
 
-1. **Checkout atomicity.** `OrderFacadeImpl.processOrder` and `OrderServiceImpl.processOrder` write about 14 tables and likely call a payment provider. The digest shows no transaction here. A failure can leave a customer, a half order or a charge without an order (inferred).
-2. **Authorisation is manual and uneven.** `MerchantStoreApi.validateUserPermission` carries a TODO "Spring Security should be used". Product, manufacturer and tax flows show no authorise call in the static tree. Security config is not visible, so check it.
-3. **Cross-store access.** `SalesManagerEntityService.getById` and `.delete` take only an id. `ProductApi.delete`, `ProductManufacturerApi.delete` and `ProductImageApi.deleteImage` call them directly. Store ownership checks are not shown.
-4. **Error handler can fail.** `RestErrorHandler.handleServiceException(Exception)` calls `Objects.requireNonNull(exception.getCause())`. The `ServiceRuntimeException` handler reads `getCause()` without a check. An error with no cause raises a new error.
-5. **Cascading deletes.** `CategoryApi.delete` writes PRODUCT and 13 more tables. `SalesManagerEntityServiceImpl.delete` calls `repository.delete` for 25 services. One category delete can remove products, reviews and prices.
-6. **Payment secrets.** `PaymentServiceImpl.savePaymentModuleConfiguration` encrypts keys with `EncryptionImpl`. Key storage is not visible. `ConfigurationModulesLoader.loadIntegrationConfigurations` tests `integrationKeys` before reading `integrationOptions`, so options are dropped or fail when keys are absent.
-7. **GET calls that write.** `GET /api/v1/cart/{code}`, `.../total` and `.../shipping` write cart rows; shipping also writes SHIPPING_QUOTE and MERCHANT_LOG. Caches, retries and crawlers can trigger writes.
-8. **Unfinished endpoints.** `OrderPaymentApi.authorizePayment`, `capturePayment`, `refundPayment`, `ContentApi.addFolder` and `ContentApi.updatePage` (`PUT /content/{id}`) show no project calls. Refund and capture may not work. The digest cannot say.
-9. **Fragile product conversion.** `ReadableProductPopulator.populate` is about 490 lines with old commented code. It can throw on a null `getProductQuantity()`, an empty manufacturer description set, or missing option descriptions. Every error becomes `ConversionException`.
-10. **Duplicate versions and dated stack.** Two order facades, two customer facades, v1 and v2 product APIs, and two `PATCH /api/v1/private/product/{id}` mappings (`changeProductOrder`, `update`). Spring Boot 2.5.12, Java 11, springfox 2 and AWS SDK v1 are old (inferred: unsupported).
+1. **Checkout may not be atomic.** `facade.OrderFacadeImpl.processOrder` and `OrderServiceImpl.processOrder` write about 14 tables and call a payment module. No `@Transactional` is visible above `ShoppingCartServiceImpl`. A failure can leave a charged payment without an order, or the reverse (gap: depth limit).
+2. **Error handler crashes on its own input.** `RestErrorHandler.handleServiceException(Exception)` calls `Objects.requireNonNull(exception.getCause())`. The `ServiceRuntimeException` handler dereferences `getCause()` unchecked. Exceptions without a cause escape as raw errors and hide the real failure.
+3. **Error bodies leak internals.** The same handlers return the root cause message to clients. SQL or provider messages may reach the browser.
+4. **Payment admin actions look empty.** `OrderPaymentApi.capturePayment`, `refundPayment` and `authorizePayment` show no project calls. `PaymentServiceImpl.processCapturePayment` and `processRefund` exist but are not reached. An admin may believe a refund ran.
+5. **Authorization is hand-written and uneven.** `AuthorizationUtils.authorizeUser` guards orders, and `UserFacadeImpl.authorizedGroup` guards categories. `CatalogApi`, `ContentApi` and `ProductApi.create` trees show no check. Cross-store writes may depend only on the URL filter (gap: security config not visible).
+6. **A write outside the private path.** `ProductGroupApi.deleteGroup` serves `DELETE /api/v1/products/group/{code}` and writes `PRODUCT_RELATIONSHIP`. It lacks the `/private/` prefix that other admin writes use.
+7. **Lost order status updates.** `facade.OrderFacadeImpl.updateOrderStatus` catches `ServiceException` and calls `printStackTrace`. The API can report success when nothing was saved.
+8. **Cascading deletes.** `CategoryApi.delete` writes `PRODUCT`, `PRODUCT_PRICE`, `PRODUCT_REVIEW` and more. Deleting a category may delete its products. `ProductApi.delete` also removes reviews and prices.
+9. **Reads that write.** `ShoppingCartApi.getByCode`, `OrderTotalApi.calculateTotal` and the `GET` `OrderShippingApi.shipping` write cart, quote and log tables. Retries, crawlers or caches cause writes and lock contention.
+10. **Conflicting and dead routes.** `PATCH /api/v1/private/product/{id}` maps to both `ProductApi.changeProductOrder` and `ProductApi.update`. `ContentApi.addFolder` is an empty `DELETE` returning 201. `PUT /api/v1/private/content/{id}` (`ContentApi.updatePage`) calls nothing.
+
+Further points:
+- `ConfigurationModulesLoader.loadIntegrationConfigurations` reads `integrationOptions` only when `integrationKeys` is set. Options without keys are silently dropped.
+- `ImagesController.printImage` passes a null type for an unknown `imageType`. `FilesController.downloadFile` serves files without authentication.
+- `IndexProductEventListener.productOfEvent` prints to stdout and rethrows. The search index can drift from the database.
+- Two facade generations and v1 and v2 product APIs duplicate logic. A fix in one may miss the other.
+- `PayPalRestPayment.getAccessToken` and `PayPalExpressCheckoutPayment.initPaypalTransaction` have no static callers. Check whether PayPal works before relying on it.
 
 ## Questions for the previous team
-- Is checkout wrapped in one transaction, and where? What happens if payment succeeds but order save fails?
-- Which layer enforces store ownership on id-based endpoints, and where is the security configuration?
-- Which payment and shipping modules are used in production? Are the rest safe to remove?
-- Do authorize, capture and refund work? If so, where do they live?
-- How is the encryption key for module configuration stored and rotated?
-- Which Spring profiles and databases do you run? Who creates the schema?
-- Should the two `PATCH /api/v1/private/product/{id}` mappings both exist? How are they told apart?
-- Is v1 of the product and order APIs still used by clients?
+1. Are capture, refund and authorize in `OrderPaymentApi` implemented elsewhere, or still to do?
+2. Is checkout meant to run in one transaction? What happens when payment succeeds and saving fails?
+3. Which storage, mail, payment and shipping implementations run in production?
+4. Where does `EncryptionImpl` get its key, and how is it rotated?
+5. Which security rules guard `/private/`, `/auth/` and `/services/`? Is `DELETE /api/v1/products/group/{code}` meant to be public?
+6. Do clients still use the v1 product API, or can it move to v2?
+7. How is the search index rebuilt after drift? Is `SearchToolsApi` the only way?
+8. Are `/services/` controllers and the `/admin/home.html` redirect still in use?
 
 ## Possibly unused code (70 types, 91 methods)
 No static references found. Check reflection, Spring wiring, templates and config before deleting.

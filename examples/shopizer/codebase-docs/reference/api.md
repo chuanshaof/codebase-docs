@@ -6,66 +6,66 @@ Read in order: [0-overview](../0-overview.md) > [1-architecture](../1-architectu
 ## Controllers
 | controller | base path | endpoints | purpose |
 |---|---|---|---|
-| [AuthenticateCustomerApi](#authenticatecustomerapi) | `/api/v1` | 4 | shopper register, login, token refresh and password change. |
-| [AuthenticateUserApi](#authenticateuserapi) | `/api/v1` | 2 | admin user login and token refresh. |
-| [CacheApi](#cacheapi) | `/api/v1/auth/cache/store` | 1 | clears cached data for one store. |
-| [CatalogApi](#catalogapi) | `/api/v1/private` | 9 | admin management of catalogs and their entries. |
-| [CategoryApi](#categoryapi) | `/api/v1` | 10 | public category reads; admin create, update, move, hide and delete. |
-| [ConfigurationsApi](#configurationsapi) | `/api/v1/private/configurations` | 3 | lists payment and shipping configurations (no project calls found). |
-| [ContactApi](#contactapi) | `/api/v1/contact` | 1 | sends a store contact e-mail from a shopper form. |
-| [ContentAdministrationApi](#contentadministrationapi) | `/api/v1` | 6 | admin file browser: list, upload, rename, remove and download content images. |
-| [ContentApi](#contentapi) | `/api/v1` | 24 | pages and boxes: public reads, admin create, update, delete, plus file upload. |
-| [CustomerApi](#customerapi) | `/api/v1` | 10 | customer profile, address and admin customer management. |
-| [CustomerNewsletterApi](#customernewsletterapi) | `/api/v1/newsletter` | 3 | newsletter sign-up; update and delete show no project calls. |
-| [CustomerReviewApi](#customerreviewapi) | `/api/v1` | 4 | reviews written about customers. |
-| [DefaultController](#defaultcontroller) | `/` | 1 | returns application version and build time at the root. |
-| [FilesController](#filescontroller) | `/` | 2 | serves store static files and admin digital product downloads. |
-| [ImagesController](#imagescontroller) | `/static` | 4 | serves store and product images with size options. |
-| [MarketPlaceApi](#marketplaceapi) | `/api/v1` | 3 | marketplace view of a store and store signup. |
-| [MerchantStoreApi](#merchantstoreapi) | `/api/v1` | 15 | create, read, update and delete stores, child stores and logos. |
-| [OptinApi](#optinapi) | `/api/v1/private/optin` | 1 | admin creation of opt-in definitions. |
-| [OrderApi](#orderapi) | `/api/v1` | 9 | checkout, order lists, order detail and admin order updates. |
-| [OrderPaymentApi](#orderpaymentapi) | `/api/v1` | 8 | payment init, transaction history and capture, authorize, refund endpoints. |
-| [OrderShippingApi](#ordershippingapi) | `/api/v1` | 2 | shipping options for a cart. |
-| [OrderStatusHistoryApi](#orderstatushistoryapi) | `/api/v1/private/orders` | 2 | reads and adds order status history. |
-| [OrderTotalApi](#ordertotalapi) | `/api/v1` | 2 | order total for a cart including shipping and tax. |
-| [PaymentApi](#paymentapi) | `/api/v1/private/modules/payment` | 3 | admin list and configure payment modules. |
-| [ProductApi](#productapi) | `/api/v1` | 10 | v1 product reads, admin writes, category links and existence check. |
-| [ProductApiV2](#productapiv2) | `/api/v2` | 10 | v2 product API with variants and inventory. |
-| [ProductAttributeOptionApi](#productattributeoptionapi) | `/api/v1/private/product` | 20 | product options, option values and product attributes CRUD. |
-| [ProductGroupApi](#productgroupapi) | `/api/v1` | 7 | product groups such as featured items. |
-| [ProductImageApi](#productimageapi) | `/api/v1` | 5 | list, upload and delete product images. |
-| [ProductInventoryApi](#productinventoryapi) | `/api/v1/private/product` | 5 | stock records per product or SKU. |
-| [ProductManufacturerApi](#productmanufacturerapi) | `/api/v1` | 8 | manufacturer reads and admin writes. |
-| [ProductPriceApi](#productpriceapi) | `/api/v1/private/product` | 7 | prices attached to products and inventory. |
-| [ProductPropertySetApi](#productpropertysetapi) | `/api/v1/private/product/property/set` | 6 | option sets tied to product types. |
-| [ProductRelationshipApi](#productrelationshipapi) | `/api/v1/product` | 1 | related products. |
-| [ProductReviewApi](#productreviewapi) | `/api/v1` | 4 | product reviews. |
-| [ProductTypeApi](#producttypeapi) | `/api/v1/private/product` | 6 | product types CRUD. |
-| [ProductVariantApi](#productvariantapi) | `/api/v2/private/product` | 6 | variants of a product (v2). |
-| [ProductVariantGroupApi](#productvariantgroupapi) | `/api/v2/private/product` | 7 | groups of variants and their images (v2). |
-| [ProductVariationApi](#productvariationapi) | `/api/v2` | 8 | variation definitions and variant calculation (v2). |
-| [PublicConfigsApi](#publicconfigsapi) | `/api/v1/config` | 1 | public store configuration for front ends. |
-| [ReferencesApi](#referencesapi) | `/api/v1` | 5 | countries, currencies, languages, measures and zones. |
-| [ResetCustomerPasswordApi](#resetcustomerpasswordapi) | `/api/v1/customer` | 3 | customer password reset request, verify and change. |
-| [ResetUserPasswordApi](#resetuserpasswordapi) | `/api/v1/user` | 3 | admin user password reset request, verify and change. |
-| [RestErrorHandler](#resterrorhandler) | `/` | 6 | maps exceptions to JSON error replies with HTTP status codes. |
+| [AuthenticateCustomerApi](#authenticatecustomerapi) | `/api/v1` | 4 | customer register, login, token refresh and password change. |
+| [AuthenticateUserApi](#authenticateuserapi) | `/api/v1` | 2 | admin user login and JWT token refresh. |
+| [CacheApi](#cacheapi) | `/api/v1/auth/cache/store` | 1 | clear cached entries for one store. |
+| [CatalogApi](#catalogapi) | `/api/v1/private` | 9 | admin CRUD for catalogs and their category entries. |
+| [CategoryApi](#categoryapi) | `/api/v1` | 10 | public category browsing and admin create, update, move, delete. |
+| [ConfigurationsApi](#configurationsapi) | `/api/v1/private/configurations` | 3 | admin payment and shipping configuration listing; handlers call nothing. |
+| [ContactApi](#contactapi) | `/api/v1/contact` | 1 | send the store contact form by email. |
+| [ContentAdministrationApi](#contentadministrationapi) | `/api/v1` | 6 | admin file manager for content images: list, upload, rename, remove. |
+| [ContentApi](#contentapi) | `/api/v1` | 24 | content pages, boxes and files, public reads and admin writes. |
+| [CustomerApi](#customerapi) | `/api/v1` | 10 | customer profile and address for self, plus admin customer CRUD. |
+| [CustomerNewsletterApi](#customernewsletterapi) | `/api/v1/newsletter` | 3 | newsletter subscribe; update and delete handlers call nothing. |
+| [CustomerReviewApi](#customerreviewapi) | `/api/v1` | 4 | reviews written about customers: list, create, update, delete. |
+| [DefaultController](#defaultcontroller) | `/` | 1 | root endpoint returning application version and build time. |
+| [FilesController](#filescontroller) | `/` | 2 | serves static store files and protected digital product downloads. |
+| [ImagesController](#imagescontroller) | `/static` | 4 | serves product, logo and content images, with a placeholder when missing. |
+| [MarketPlaceApi](#marketplaceapi) | `/api/v1` | 3 | marketplace view and new store signup with email verification. |
+| [MerchantStoreApi](#merchantstoreapi) | `/api/v1` | 15 | admin store CRUD, child stores, branding, logo and languages. |
+| [OptinApi](#optinapi) | `/api/v1/private/optin` | 1 | admin creates opt-in definitions such as newsletters. |
+| [OrderApi](#orderapi) | `/api/v1` | 9 | checkout, customer and admin order lists, order details and status. |
+| [OrderPaymentApi](#orderpaymentapi) | `/api/v1` | 8 | payment init, transaction lists; capture, refund, authorize look empty. |
+| [OrderShippingApi](#ordershippingapi) | `/api/v1` | 2 | shipping quotes for a cart. |
+| [OrderStatusHistoryApi](#orderstatushistoryapi) | `/api/v1/private/orders` | 2 | admin reads and adds order status history. |
+| [OrderTotalApi](#ordertotalapi) | `/api/v1` | 2 | computes cart totals with shipping and tax. |
+| [PaymentApi](#paymentapi) | `/api/v1/private/modules/payment` | 3 | admin lists and configures payment modules. |
+| [ProductApi](#productapi) | `/api/v1` | 10 | v1 product CRUD, listing, friendly URL lookup, category links. |
+| [ProductApiV2](#productapiv2) | `/api/v2` | 10 | v2 product CRUD and listing built around variants. |
+| [ProductAttributeOptionApi](#productattributeoptionapi) | `/api/v1/private/product` | 20 | admin options, option values, images and product attributes. |
+| [ProductGroupApi](#productgroupapi) | `/api/v1` | 7 | product groups: create, list, add or remove products, delete. |
+| [ProductImageApi](#productimageapi) | `/api/v1` | 5 | upload, list, update and delete product images. |
+| [ProductInventoryApi](#productinventoryapi) | `/api/v1/private/product` | 5 | admin product availability and stock records. |
+| [ProductManufacturerApi](#productmanufacturerapi) | `/api/v1` | 8 | manufacturer reads and admin CRUD. |
+| [ProductPriceApi](#productpriceapi) | `/api/v1/private/product` | 7 | admin prices per product or inventory record. |
+| [ProductPropertySetApi](#productpropertysetapi) | `/api/v1/private/product/property/set` | 6 | admin option sets grouping options per product type. |
+| [ProductRelationshipApi](#productrelationshipapi) | `/api/v1/product` | 1 | lists related products. |
+| [ProductReviewApi](#productreviewapi) | `/api/v1` | 4 | product reviews: public list, admin create, update, delete. |
+| [ProductTypeApi](#producttypeapi) | `/api/v1/private/product` | 6 | admin CRUD for product types. |
+| [ProductVariantApi](#productvariantapi) | `/api/v2/private/product` | 6 | v2 admin CRUD for product variants (SKUs). |
+| [ProductVariantGroupApi](#productvariantgroupapi) | `/api/v2/private/product` | 7 | v2 variant groups and their images. |
+| [ProductVariationApi](#productvariationapi) | `/api/v2` | 8 | v2 variations (option and value pairs) and variant price calculation. |
+| [PublicConfigsApi](#publicconfigsapi) | `/api/v1/config` | 1 | public store configuration flags for front ends. |
+| [ReferencesApi](#referencesapi) | `/api/v1` | 5 | reference data: countries, zones, currencies, languages, measures. |
+| [ResetCustomerPasswordApi](#resetcustomerpasswordapi) | `/api/v1/customer` | 3 | customer password reset request, token check and change. |
+| [ResetUserPasswordApi](#resetuserpasswordapi) | `/api/v1/user` | 3 | admin user password reset request, token check and change. |
+| [RestErrorHandler](#resterrorhandler) | `/` | 6 | maps exceptions to HTTP status codes and JSON error bodies. |
 | [SearchApi](#searchapi) | `/api/v1/search` | 2 | product search and autocomplete. |
 | [SearchToolsApi](#searchtoolsapi) | `/api/v1/private/system/search/index` | 1 | admin trigger to rebuild the search index. |
 | [SecurityApi](#securityapi) | `/api/v1/sec/private` | 3 | lists security groups and permissions. |
 | [ShippingConfigurationApi](#shippingconfigurationapi) | `/api/v1/private` | 10 | shipping modules, origin and package definitions. |
 | [ShippingExpeditionApi](#shippingexpeditionapi) | `/api/v1` | 3 | shipping expedition settings and ship-to countries. |
-| [ShopErrorController](#shoperrorcontroller) | `/error` | 1 | catch-all handler for `/error`. |
-| [ShoppingCartApi](#shoppingcartapi) | `/api/v1` | 9 | create, read, change and delete carts and cart items. |
-| [StoreContactRESTController](#storecontactrestcontroller) | `/services/public` | 2 | public store details and contact form. |
-| [SystemRESTController](#systemrestcontroller) | `/services/private/system` | 4 | internal endpoints for modules and opt-ins. |
-| [TaxClassApi](#taxclassapi) | `/api/v1/private/tax/class` | 6 | tax classes CRUD. |
-| [TaxRatesApi](#taxratesapi) | `/api/v1/private/tax` | 6 | tax rates CRUD. |
-| [UserApi](#userapi) | `/api/v1/private` | 9 | admin users CRUD, enable, password and profile. |
+| [ShopErrorController](#shoperrorcontroller) | `/error` | 1 | catch-all `/error` handler. |
+| [ShoppingCartApi](#shoppingcartapi) | `/api/v1` | 9 | cart create, read, modify, promo codes, item removal. |
+| [StoreContactRESTController](#storecontactrestcontroller) | `/services/public` | 2 | legacy `/services` store info and contact form. |
+| [SystemRESTController](#systemrestcontroller) | `/services/private/system` | 4 | legacy `/services` admin endpoints for modules and opt-ins. |
+| [TaxClassApi](#taxclassapi) | `/api/v1/private/tax/class` | 6 | admin CRUD for tax classes. |
+| [TaxRatesApi](#taxratesapi) | `/api/v1/private/tax` | 6 | admin CRUD for tax rates. |
+| [UserApi](#userapi) | `/api/v1/private` | 9 | admin user CRUD, enable flag and password change. |
 
 ## AuthenticateCustomerApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/customer/AuthenticateCustomerApi.java`
-shopper register, login, token refresh and password change.
+customer register, login, token refresh and password change.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -76,7 +76,7 @@ shopper register, login, token refresh and password change.
 
 ## AuthenticateUserApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/user/AuthenticateUserApi.java` — Authenticates a User (Administration purpose)
-admin user login and token refresh.
+admin user login and JWT token refresh.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -85,7 +85,7 @@ admin user login and token refresh.
 
 ## CacheApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/configurations/CacheApi.java`
-clears cached data for one store.
+clear cached entries for one store.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -93,7 +93,7 @@ clears cached data for one store.
 
 ## CatalogApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/catalog/CatalogApi.java`
-admin management of catalogs and their entries.
+admin CRUD for catalogs and their category entries.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -109,7 +109,7 @@ admin management of catalogs and their entries.
 
 ## CategoryApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/category/CategoryApi.java`
-public category reads; admin create, update, move, hide and delete.
+public category browsing and admin create, update, move, delete.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -126,7 +126,7 @@ public category reads; admin create, update, move, hide and delete.
 
 ## ConfigurationsApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/configurations/ConfigurationsApi.java`
-lists payment and shipping configurations (no project calls found).
+admin payment and shipping configuration listing; handlers call nothing.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -136,15 +136,15 @@ lists payment and shipping configurations (no project calls found).
 
 ## ContactApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/system/ContactApi.java`
-sends a store contact e-mail from a shopper form.
+send the store contact form by email.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| POST | `/api/v1/contact` | `contact` (line 43) |  | MERCHANT_CONFIGURATION | ApplicationContext, Configuration, JavaMailSender | LanguageService, LanguageServiceImpl, EmailTemplatesUtils, EmailUtils, LabelUtils, EmailService +14 |
+| POST | `/api/v1/contact` | `contact` (line 43) |  | MERCHANT_CONFIGURATION | AmazonSimpleEmailService, ApplicationContext, Configuration +1 | LanguageService, LanguageServiceImpl, EmailTemplatesUtils, EmailUtils, LabelUtils, EmailService +14 |
 
 ## ContentAdministrationApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/content/ContentAdministrationApi.java` — Administration tool dedicated api
-admin file browser: list, upload, rename, remove and download content images.
+admin file manager for content images: list, upload, rename, remove.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -157,7 +157,7 @@ admin file browser: list, upload, rename, remove and download content images.
 
 ## ContentApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/content/ContentApi.java`
-pages and boxes: public reads, admin create, update, delete, plus file upload.
+content pages, boxes and files, public reads and admin writes.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -188,14 +188,14 @@ pages and boxes: public reads, admin create, update, delete, plus file upload.
 
 ## CustomerApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/customer/CustomerApi.java`
-customer profile, address and admin customer management.
+customer profile and address for self, plus admin customer CRUD.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
 | DELETE | `/api/v1/auth/customer` | `delete` (line 183) | CUSTOMER, CUSTOMER_ATTRIBUTE |  |  | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, CustomerRepository, CustomerAttributeService +3 |
 | PATCH | `/api/v1/auth/customer` | `update` (line 171) | CUSTOMER, CUSTOMER_ATTRIBUTE | COUNTRY, CUSTOMER_OPTION, LANGUAGE, ZONE | Cache, PasswordEncoder | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, CustomerPopulator, ReadableCustomerPopulator +13 |
 | PATCH | `/api/v1/auth/customer/address` | `updateAuthUserAddress` (line 159) | CUSTOMER, CUSTOMER_ATTRIBUTE | COUNTRY, ZONE | Cache | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, ReadableCustomerPopulator, CountryService +10 |
-| POST | `/api/v1/private/customer` | `create` (line 62) | CUSTOMER, CUSTOMER_ATTRIBUTE | COUNTRY, CUSTOMER_OPTION, LANGUAGE, SM_GROUP, ZONE | ApplicationContext, Cache, Configuration +2 | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, CustomerPopulator, SalesManagerEntityServiceImpl +36 |
+| POST | `/api/v1/private/customer` | `create` (line 62) | CUSTOMER, CUSTOMER_ATTRIBUTE | COUNTRY, CUSTOMER_OPTION, LANGUAGE, SM_GROUP, ZONE | AmazonSimpleEmailService, ApplicationContext, Cache +3 | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, CustomerPopulator, SalesManagerEntityServiceImpl +36 |
 | GET | `/api/v1/private/customer/profile` | `getAuthUser` (line 149) |  | CUSTOMER |  | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, ReadableCustomerPopulator, CustomerRepository |
 | DELETE | `/api/v1/private/customer/{id}` | `delete` (line 91) | CUSTOMER, CUSTOMER_ATTRIBUTE | LANGUAGE, USERS | Cache | UserFacade, UserFacadeImpl, CustomerFacade, CustomerFacadeImpl, LanguageService, LanguageServiceImpl +15 |
 | GET | `/api/v1/private/customer/{id}` | `get` (line 133) |  | CUSTOMER |  | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, CustomerRepository, ReadableCustomerPopulator |
@@ -205,7 +205,7 @@ customer profile, address and admin customer management.
 
 ## CustomerNewsletterApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/customer/CustomerNewsletterApi.java` — Optin a customer to newsletter
-newsletter sign-up; update and delete show no project calls.
+newsletter subscribe; update and delete handlers call nothing.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -215,7 +215,7 @@ newsletter sign-up; update and delete show no project calls.
 
 ## CustomerReviewApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/customer/CustomerReviewApi.java`
-reviews written about customers.
+reviews written about customers: list, create, update, delete.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -226,7 +226,7 @@ reviews written about customers.
 
 ## DefaultController
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/DefaultController.java`
-returns application version and build time at the root.
+root endpoint returning application version and build time.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -234,7 +234,7 @@ returns application version and build time at the root.
 
 ## FilesController
 `sm-shop/src/main/java/com/salesmanager/shop/controller/FilesController.java`
-serves store static files and admin digital product downloads.
+serves static store files and protected digital product downloads.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -243,7 +243,7 @@ serves store static files and admin digital product downloads.
 
 ## ImagesController
 `sm-shop/src/main/java/com/salesmanager/shop/controller/ImagesController.java` — When handling images and files from the application server
-serves store and product images with size options.
+serves product, logo and content images, with a placeholder when missing.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -254,7 +254,7 @@ serves store and product images with size options.
 
 ## MarketPlaceApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/marketplace/MarketPlaceApi.java`
-marketplace view of a store and store signup.
+marketplace view and new store signup with email verification.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -264,7 +264,7 @@ marketplace view of a store and store signup.
 
 ## MerchantStoreApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/store/MerchantStoreApi.java`
-create, read, update and delete stores, child stores and logos.
+admin store CRUD, child stores, branding, logo and languages.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -286,7 +286,7 @@ create, read, update and delete stores, child stores and logos.
 
 ## OptinApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/system/OptinApi.java` — Optin a customer to events such s newsletter
-admin creation of opt-in definitions.
+admin creates opt-in definitions such as newsletters.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -294,14 +294,14 @@ admin creation of opt-in definitions.
 
 ## OrderApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderApi.java`
-checkout, order lists, order detail and admin order updates.
+checkout, customer and admin order lists, order details and status.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| POST | `/api/v1/auth/cart/{code}/checkout` | `checkout` (line 343) | CUSTOMER, CUSTOMER_ATTRIBUTE, ORDERS, ORDER_ATTRIBUTE, ORDER_PRODUCT, ORDER_PRODUCT_ATTRIBUTE, ORDER_PRODUCT_DOWNLOAD, ORDER_PRODUCT_PRICE, ORDER_STATUS_HISTORY, ORDER_TOTAL, SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM, SM_TRANSACTION | COUNTRY, CURRENCY, CUSTOMER_OPTION, LANGUAGE, MERCHANT_CONFIGURATION, PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_DIGITAL, SHIPPING_QUOTE, TAX_CLASS, TAX_RATE, ZONE | ApplicationContext, Cache, Configuration +4 | CustomerService, CustomerServiceImpl, ShoppingCartService, ShoppingCartServiceImpl, OrderFacade, OrderFacadeImpl +102 |
+| POST | `/api/v1/auth/cart/{code}/checkout` | `checkout` (line 343) | CUSTOMER, CUSTOMER_ATTRIBUTE, ORDERS, ORDER_ATTRIBUTE, ORDER_PRODUCT, ORDER_PRODUCT_ATTRIBUTE, ORDER_PRODUCT_DOWNLOAD, ORDER_PRODUCT_PRICE, ORDER_STATUS_HISTORY, ORDER_TOTAL, SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM, SM_TRANSACTION | COUNTRY, CURRENCY, CUSTOMER_OPTION, LANGUAGE, MERCHANT_CONFIGURATION, PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_DIGITAL, SHIPPING_QUOTE, TAX_CLASS, TAX_RATE, ZONE | AmazonSimpleEmailService, ApplicationContext, Cache +5 | CustomerService, CustomerServiceImpl, ShoppingCartService, ShoppingCartServiceImpl, OrderFacade, OrderFacadeImpl +102 |
 | GET | `/api/v1/auth/orders` | `list` (line 165) |  | CUSTOMER, ORDERS, ZONE | Cache | CustomerService, CustomerServiceImpl, ReadableCustomerPopulator, OrderFacade, OrderFacadeImpl, CustomerRepository +28 |
 | GET | `/api/v1/auth/orders/{id}` | `getOrder` (line 292) |  | COUNTRY, CUSTOMER, LANGUAGE, ORDERS, PRODUCT, ZONE | Cache | CustomerService, CustomerServiceImpl, OrderFacade, OrderFacadeImpl, CustomerRepository, OrderService +34 |
-| POST | `/api/v1/cart/{code}/checkout` | `checkout` (line 402) | CUSTOMER, CUSTOMER_ATTRIBUTE, ORDERS, ORDER_ATTRIBUTE, ORDER_PRODUCT, ORDER_PRODUCT_ATTRIBUTE, ORDER_PRODUCT_DOWNLOAD, ORDER_PRODUCT_PRICE, ORDER_STATUS_HISTORY, ORDER_TOTAL, SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM, SM_TRANSACTION | COUNTRY, CURRENCY, CUSTOMER_OPTION, LANGUAGE, MERCHANT_CONFIGURATION, PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_DIGITAL, SHIPPING_QUOTE, TAX_CLASS, TAX_RATE, ZONE | ApplicationContext, Cache, Configuration +4 | ShoppingCartService, ShoppingCartServiceImpl, CredentialsService, CredentialsServiceImpl, CustomerFacade, CustomerFacadeImpl +104 |
+| POST | `/api/v1/cart/{code}/checkout` | `checkout` (line 402) | CUSTOMER, CUSTOMER_ATTRIBUTE, ORDERS, ORDER_ATTRIBUTE, ORDER_PRODUCT, ORDER_PRODUCT_ATTRIBUTE, ORDER_PRODUCT_DOWNLOAD, ORDER_PRODUCT_PRICE, ORDER_STATUS_HISTORY, ORDER_TOTAL, SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM, SM_TRANSACTION | COUNTRY, CURRENCY, CUSTOMER_OPTION, LANGUAGE, MERCHANT_CONFIGURATION, PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_DIGITAL, SHIPPING_QUOTE, TAX_CLASS, TAX_RATE, ZONE | AmazonSimpleEmailService, ApplicationContext, Cache +5 | ShoppingCartService, ShoppingCartServiceImpl, CredentialsService, CredentialsServiceImpl, CustomerFacade, CustomerFacadeImpl +104 |
 | GET | `/api/v1/private/orders` | `list` (line 220) |  | COUNTRY, LANGUAGE, MERCHANT_STORE, ORDERS, USERS, ZONE | Cache | AuthorizationUtils, OrderFacade, OrderFacadeImpl, UserFacade, UserFacadeImpl, OrderService +31 |
 | GET | `/api/v1/private/orders/customers/{id}` | `list` (line 112) |  | CUSTOMER, ORDERS, ZONE | Cache | CustomerService, CustomerServiceImpl, ReadableCustomerPopulator, OrderFacade, OrderFacadeImpl, CustomerRepository +28 |
 | GET | `/api/v1/private/orders/{id}` | `get` (line 263) |  | COUNTRY, CUSTOMER, LANGUAGE, MERCHANT_STORE, ORDERS, PRODUCT, USERS, ZONE | Cache | AuthorizationUtils, OrderFacade, OrderFacadeImpl, UserFacade, UserFacadeImpl, OrderService +45 |
@@ -310,7 +310,7 @@ checkout, order lists, order detail and admin order updates.
 
 ## OrderPaymentApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderPaymentApi.java`
-payment init, transaction history and capture, authorize, refund endpoints.
+payment init, transaction lists; capture, refund, authorize look empty.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -325,7 +325,7 @@ payment init, transaction history and capture, authorize, refund endpoints.
 
 ## OrderShippingApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderShippingApi.java`
-shipping options for a cart.
+shipping quotes for a cart.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -334,7 +334,7 @@ shipping options for a cart.
 
 ## OrderStatusHistoryApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderStatusHistoryApi.java`
-reads and adds order status history.
+admin reads and adds order status history.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -343,7 +343,7 @@ reads and adds order status history.
 
 ## OrderTotalApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderTotalApi.java`
-order total for a cart including shipping and tax.
+computes cart totals with shipping and tax.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -352,7 +352,7 @@ order total for a cart including shipping and tax.
 
 ## PaymentApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/payment/PaymentApi.java` — This API is for payment modules configurations. For payment of orders see order
-admin list and configure payment modules.
+admin lists and configures payment modules.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -362,7 +362,7 @@ admin list and configure payment modules.
 
 ## ProductApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductApi.java` — API to create, read, update and delete a Product API.
-v1 product reads, admin writes, category links and existence check.
+v1 product CRUD, listing, friendly URL lookup, category links.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -379,7 +379,7 @@ v1 product reads, admin writes, category links and existence check.
 
 ## ProductApiV2
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v2/product/ProductApiV2.java` — API to create, read, update and delete a Product API.
-v2 product API with variants and inventory.
+v2 product CRUD and listing built around variants.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -396,7 +396,7 @@ v2 product API with variants and inventory.
 
 ## ProductAttributeOptionApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductAttributeOptionApi.java`
-product options, option values and product attributes CRUD.
+admin options, option values, images and product attributes.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -423,7 +423,7 @@ product options, option values and product attributes CRUD.
 
 ## ProductGroupApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductGroupApi.java` — Used for product grouping such as featured items
-product groups such as featured items.
+product groups: create, list, add or remove products, delete.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -437,7 +437,7 @@ product groups such as featured items.
 
 ## ProductImageApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductImageApi.java`
-list, upload and delete product images.
+upload, list, update and delete product images.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -449,7 +449,7 @@ list, upload and delete product images.
 
 ## ProductInventoryApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductInventoryApi.java`
-stock records per product or SKU.
+admin product availability and stock records.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -461,7 +461,7 @@ stock records per product or SKU.
 
 ## ProductManufacturerApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductManufacturerApi.java` — Manufacturer management Collection, Manufacturer ...
-manufacturer reads and admin writes.
+manufacturer reads and admin CRUD.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -476,7 +476,7 @@ manufacturer reads and admin writes.
 
 ## ProductPriceApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductPriceApi.java` — Use inventory
-prices attached to products and inventory.
+admin prices per product or inventory record.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -490,7 +490,7 @@ prices attached to products and inventory.
 
 ## ProductPropertySetApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductPropertySetApi.java`
-option sets tied to product types.
+admin option sets grouping options per product type.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -503,7 +503,7 @@ option sets tied to product types.
 
 ## ProductRelationshipApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductRelationshipApi.java`
-related products.
+lists related products.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -511,7 +511,7 @@ related products.
 
 ## ProductReviewApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductReviewApi.java`
-product reviews.
+product reviews: public list, admin create, update, delete.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -522,7 +522,7 @@ product reviews.
 
 ## ProductTypeApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductTypeApi.java` — API to create, read, update and delete a Product API to create Manufacturer
-product types CRUD.
+admin CRUD for product types.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -535,7 +535,7 @@ product types CRUD.
 
 ## ProductVariantApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v2/product/ProductVariantApi.java` — Api to manage productVariant Product variant allows to specify product size, sku and options related to this product variant
-variants of a product (v2).
+v2 admin CRUD for product variants (SKUs).
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -548,7 +548,7 @@ variants of a product (v2).
 
 ## ProductVariantGroupApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v2/product/ProductVariantGroupApi.java`
-groups of variants and their images (v2).
+v2 variant groups and their images.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -562,7 +562,7 @@ groups of variants and their images (v2).
 
 ## ProductVariationApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v2/product/ProductVariationApi.java` — API to manage product variant The flow is the following - create a product definition - create a product variant
-variation definitions and variant calculation (v2).
+v2 variations (option and value pairs) and variant price calculation.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -577,7 +577,7 @@ variation definitions and variant calculation (v2).
 
 ## PublicConfigsApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/system/PublicConfigsApi.java`
-public store configuration for front ends.
+public store configuration flags for front ends.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -585,7 +585,7 @@ public store configuration for front ends.
 
 ## ReferencesApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/references/ReferencesApi.java` — Get system Language, Country and Currency objects
-countries, currencies, languages, measures and zones.
+reference data: countries, zones, currencies, languages, measures.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -597,27 +597,27 @@ countries, currencies, languages, measures and zones.
 
 ## ResetCustomerPasswordApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/customer/ResetCustomerPasswordApi.java`
-customer password reset request, verify and change.
+customer password reset request, token check and change.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| POST | `/api/v1/customer/password/reset/request` | `passwordResetRequest` (line 55) | CUSTOMER, CUSTOMER_ATTRIBUTE | MERCHANT_CONFIGURATION | ApplicationContext, Configuration, JavaMailSender | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, DateUtil, FilePathUtils +21 |
+| POST | `/api/v1/customer/password/reset/request` | `passwordResetRequest` (line 55) | CUSTOMER, CUSTOMER_ATTRIBUTE | MERCHANT_CONFIGURATION | AmazonSimpleEmailService, ApplicationContext, Configuration +1 | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, DateUtil, FilePathUtils +21 |
 | POST | `/api/v1/customer/{store}/password/{token}` | `changePassword` (line 105) | CUSTOMER, CUSTOMER_ATTRIBUTE |  | PasswordEncoder | CustomerFacade, CustomerFacadeImpl, CustomerService, SalesManagerEntityServiceImpl, CustomerServiceImpl, DateUtil +1 |
 | GET | `/api/v1/customer/{store}/reset/{token}` | `passwordResetVerify` (line 75) |  | CUSTOMER |  | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, DateUtil, CustomerRepository |
 
 ## ResetUserPasswordApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/user/ResetUserPasswordApi.java`
-admin user password reset request, verify and change.
+admin user password reset request, token check and change.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| POST | `/api/v1/user/password/reset/request` | `passwordResetRequest` (line 57) | USERS | MERCHANT_CONFIGURATION | ApplicationContext, Configuration, JavaMailSender | UserFacade, UserFacadeImpl, UserService, UserServiceImpl, DateUtil, FilePathUtils +20 |
+| POST | `/api/v1/user/password/reset/request` | `passwordResetRequest` (line 57) | USERS | MERCHANT_CONFIGURATION | AmazonSimpleEmailService, ApplicationContext, Configuration +1 | UserFacade, UserFacadeImpl, UserService, UserServiceImpl, DateUtil, FilePathUtils +20 |
 | POST | `/api/v1/user/{store}/password/{token}` | `changePassword` (line 109) | USERS |  | PasswordEncoder | UserFacade, UserFacadeImpl, UserService, SalesManagerEntityServiceImpl, UserServiceImpl, DateUtil +1 |
 | GET | `/api/v1/user/{store}/reset/{token}` | `passwordResetVerify` (line 80) |  | USERS |  | UserFacade, UserFacadeImpl, UserService, UserServiceImpl, DateUtil, UserRepository |
 
 ## RestErrorHandler
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/exception/RestErrorHandler.java`
-maps exceptions to JSON error replies with HTTP status codes.
+maps exceptions to HTTP status codes and JSON error bodies.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -684,7 +684,7 @@ shipping expedition settings and ship-to countries.
 
 ## ShopErrorController
 `sm-shop/src/main/java/com/salesmanager/shop/store/controller/error/ShopErrorController.java`
-catch-all handler for `/error`.
+catch-all `/error` handler.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -692,7 +692,7 @@ catch-all handler for `/error`.
 
 ## ShoppingCartApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/shoppingCart/ShoppingCartApi.java`
-create, read, change and delete carts and cart items.
+cart create, read, modify, promo codes, item removal.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -708,16 +708,16 @@ create, read, change and delete carts and cart items.
 
 ## StoreContactRESTController
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v0/store/StoreContactRESTController.java` — Rest services for sending contact
-public store details and contact form.
+legacy `/services` store info and contact form.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
 | GET | `/services/public/{store}` | `store` (line 61) |  | LANGUAGE, MERCHANT_STORE | Cache | MerchantStoreService, MerchantStoreServiceImpl, LanguageService, MerchantRepository, CacheUtils, SalesManagerEntityServiceImpl |
-| POST | `/services/public/{store}/contact` | `contact` (line 107) |  | LANGUAGE, MERCHANT_CONFIGURATION, MERCHANT_STORE | ApplicationContext, Cache, Configuration +1 | MerchantStoreService, MerchantStoreServiceImpl, LanguageService, LocaleUtils, EmailTemplatesUtils, MerchantRepository +19 |
+| POST | `/services/public/{store}/contact` | `contact` (line 107) |  | LANGUAGE, MERCHANT_CONFIGURATION, MERCHANT_STORE | AmazonSimpleEmailService, ApplicationContext, Cache +2 | MerchantStoreService, MerchantStoreServiceImpl, LanguageService, LocaleUtils, EmailTemplatesUtils, MerchantRepository +19 |
 
 ## SystemRESTController
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v0/system/SystemRESTController.java` — Rest services for the system configuration
-internal endpoints for modules and opt-ins.
+legacy `/services` admin endpoints for modules and opt-ins.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -728,7 +728,7 @@ internal endpoints for modules and opt-ins.
 
 ## TaxClassApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/tax/TaxClassApi.java` — Tax class management
-tax classes CRUD.
+admin CRUD for tax classes.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -741,7 +741,7 @@ tax classes CRUD.
 
 ## TaxRatesApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/tax/TaxRatesApi.java` — Tax class management
-tax rates CRUD.
+admin CRUD for tax rates.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
@@ -754,7 +754,7 @@ tax rates CRUD.
 
 ## UserApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/user/UserApi.java` — Api for managing admin users
-admin users CRUD, enable, password and profile.
+admin user CRUD, enable flag and password change.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|

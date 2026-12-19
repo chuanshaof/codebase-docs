@@ -1,47 +1,60 @@
 # shopizer
 Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md) > [2-data-model](2-data-model.md) > [3-flows](3-flows.md) > [4-risks](4-risks.md) | Look up: [5-api](5-api.md) · [6-integrations](6-integrations.md)
 
-**Summary.** A Java 11, Spring Boot 2.5.12 e-commerce backend with a REST API. One deployment serves several merchant stores. Storefronts and admin consoles call it over JSON.
+**Summary.** Shopizer is a multi-store e-commerce backend in Java 11 and Spring Boot 2.5.12. It serves catalog, cart, checkout, orders, customers and content. Shops and admin front ends call its JSON REST API under `/api/v1` and `/api/v2`. Public calls are anonymous. Customer and admin calls use JWT tokens.
 
-## What it is for
-- Merchants manage catalog, content, tax, shipping, payment modules and users through `/api/v1/private/**` (not found in code) and `/api/v2/private/**` (not found in code).
-- Shoppers browse, search, fill carts, register and check out through public and `/api/v1/auth/**` (not found in code) endpoints.
-- (inferred) Front ends live elsewhere. This repo serves JSON, images and files. A leftover redirect to `/admin/home.html` (not found in code) exists in `UserAuthenticationSuccessHandler`.
+## What it needs to run
+- Entry point: `ShopApplication.main` in sm-shop. It calls `SpringApplication.run`.
+- Config: `sm-shop/src/main/resources/application.properties`. Tests use `sm-shop/src/test/resources/application-test.properties` and `sm-core/src/test/resources/application.properties`.
+- Database: a relational database through Spring Data JPA. The dependencies include `mysql-connector-java` and `h2`.
+- File storage: one of S3 (`S3StaticContentAssetsManagerImpl`), Google Cloud Storage (`GCPStaticContentAssetsManagerImpl`), Infinispan or local files. The analysis cannot show which one is wired.
+- Mail: `DefaultEmailSenderImpl` (`JavaMailSender`) or `SESEmailSenderImpl` (Amazon SES), with Freemarker templates.
+- Payment providers: `PaymentModule` has 7 implementations, among them `BraintreePayment`, `Stripe3Payment`, `PayPalRestPayment` and `BeanStreamPayment`.
+- Shipping providers: `UPSShippingQuote`, `USPSShippingQuote`, the Canada Post starter and rule-based modules.
+- Search: an OpenSearch starter behind `SearchModule`, used by `SearchServiceImpl`.
+- GeoIP: a MaxMind `DatabaseReader` in `GeoLocationImpl`.
 
-## Main capabilities
-- Catalog: categories, products, variants, options, inventory, prices, manufacturers, reviews, product groups.
-- Cart, checkout, orders and order status history.
-- Payments through `PaymentModule` (7 implementations, including Stripe, Braintree, PayPal) and shipping through `ShippingQuoteModule` (6 implementations, including UPS, USPS, store pickup).
-- Content pages, boxes and files, stored on local disk, Infinispan, S3 or Google Cloud Storage.
-- Customers, admin users, groups, permissions, JWT login, password reset, newsletter opt-in.
-- Product search through `SearchServiceImpl`; e-mail through SMTP or SES.
-
-## Tech stack
-- Java 11, Spring Boot 2.5.12: web MVC, data JPA, security, AOP, actuator.
-- MySQL driver and H2; Ehcache and Infinispan; Drools/KIE rules; Freemarker mail templates; MapStruct; springfox Swagger; jjwt.
-
-## Build and run
-- Maven multi-module. Parent `shopizer` 3.2.5 has `sm-core-model`, `sm-core`, `sm-core-modules`, `sm-shop-model` and `sm-shop`.
-- `ShopApplication.main` in `sm-shop` starts Spring Boot.
-- Main config: `sm-shop/src/main/resources/application.properties` (port, Hibernate schema, upload limits, actuator exposure). The digest omits values.
-- Tests use `application-test.properties` in `sm-shop` and `application.properties` in `sm-core`.
-- Spring profiles, database URL and schema creation are not visible in the digest. Check them first.
+## Module map
+- `sm-core-model`: JPA entities (`Product`, `Order`, `Customer`, `MerchantStore`) and shared model types.
+- `sm-core`: services, repositories, CMS storage, payment and shipping modules, email, caching.
+- `sm-core-modules`: module contracts and constants shared by integration modules.
+- `sm-shop-model`: API request and response objects (`Persistable*`, `Readable*`).
+- `sm-shop`: the Spring Boot application, REST controllers, facades, mappers, populators and security.
 
 ## Start here
-1. `sm-shop/.../application/ShopApplication.java`: the entry point.
-2. `sm-shop/.../store/api/exception/RestErrorHandler.java`: how errors reach clients.
-3. `sm-shop/.../utils/AuthorizationUtils.java`: how admin calls are authorised.
-4. `sm-shop/.../store/controller/shoppingCart/facade/ShoppingCartFacadeImpl.java`: a typical facade.
-5. `sm-shop/.../store/controller/order/facade/OrderFacadeImpl.java`: checkout logic.
-6. `sm-core/.../services/common/generic/SalesManagerEntityServiceImpl.java`: the base of most services.
-7. `sm-core/.../services/payments/PaymentServiceImpl.java`: how integration modules plug in.
-8. `sm-core-model/.../catalog/product/Product.java`: the central entity.
+1. `ShopApplication`: the boot class. Shows where the application starts.
+2. `RestErrorHandler`: how every exception becomes an HTTP status and error body.
+3. `ShoppingCartApi` and `facade.ShoppingCartFacadeImpl`: the cart, the most used public flow.
+4. `OrderApi` and `facade.OrderFacadeImpl.processOrder`: checkout, the largest write path.
+5. `SalesManagerEntityServiceImpl`: the generic base of all services; save, delete and lookup by id.
+6. `PaymentServiceImpl`: how payment modules are configured and called.
+7. `UserFacadeImpl` and `AuthorizationUtils`: how admin permission and store access are checked.
+8. `ProductCommonFacadeImpl` and `ProductApiV2`: the two generations of product management.
+
+## Capabilities
+- Catalog: `ProductApi`, `ProductApiV2`, `CategoryApi`, `CatalogApi`; `ProductServiceImpl`, `CategoryServiceImpl`; `Product`, `Category`.
+- Variants and options: `ProductVariantApi`, `ProductVariationApi`, `ProductAttributeOptionApi`; `ProductVariant`, `ProductOption`.
+- Inventory and prices: `ProductInventoryApi`, `ProductPriceApi`; `ProductAvailability`, `ProductPrice`.
+- Cart: `ShoppingCartApi`; `ShoppingCartServiceImpl`; `ShoppingCart`, `ShoppingCartItem`.
+- Checkout and orders: `OrderApi`, `OrderTotalApi`, `OrderShippingApi`; `OrderServiceImpl`; `Order`.
+- Payments: `OrderPaymentApi`, `PaymentApi`; `PaymentServiceImpl`; `Transaction`.
+- Shipping: `ShippingConfigurationApi`, `ShippingExpeditionApi`; `ShippingServiceImpl`; `ShippingOrigin`.
+- Customers: `CustomerApi`, `AuthenticateCustomerApi`, `ResetCustomerPasswordApi`; `facade.CustomerFacadeImpl`; `Customer`.
+- Admin users and security: `UserApi`, `AuthenticateUserApi`, `SecurityApi`; `UserFacadeImpl`; `User`, `Group`, `Permission`.
+- Stores: `MerchantStoreApi`, `MarketPlaceApi`; `StoreFacadeImpl`; `MerchantStore`.
+- Content: `ContentApi`, `ContentAdministrationApi`; `ContentServiceImpl`; `Content`.
+- Tax: `TaxClassApi`, `TaxRatesApi`; `TaxClass`, `TaxRate`.
+- Search: `SearchApi`, `SearchToolsApi`; `SearchServiceImpl`.
+
+## Tech stack
+- Spring Boot 2.5 (web MVC, Data JPA, Security, AOP, Actuator), Hibernate with Ehcache, Infinispan.
+- JWT via `jjwt`, MapStruct, Drools (KIE), Freemarker, Springfox Swagger, Jackson, AWS SDK, Google Cloud Storage.
 
 ## Facts from the code
 - Analysed: commit 6a4a0a65a340 on HEAD (2025-03-23). Versions: Java 11, Spring Boot 2.5.12.
-- 1204 source files (Java and Kotlin), 114489 lines, 1193 types (tests excluded).
-- 313 HTTP endpoints in 56 controllers, 2 other entry points (listeners, jobs, main): see [api](5-api.md).
-- 92 entities (JPA and DynamoDB): see [data-model](2-data-model.md).
-- Modules: `shopizer` 3.2.5 (pom.xml); `sm-core`  (sm-core/pom.xml); `sm-core-model`  (sm-core-model/pom.xml); `sm-core-modules`  (sm-core-modules/pom.xml); `sm-shop`  (sm-shop/pom.xml); `sm-shop-model`  (sm-shop-model/pom.xml)
-- Main dependencies: antisamy, aws-java-sdk-s3, aws-java-sdk-ses, braintree-java, commons-collections, commons-collections4, commons-fileupload, commons-io, commons-lang3, commons-rng-simple, commons-validator, drools-compiler, drools-core, drools-decisiontables, ehcache, freemarker, geoip2, google-cloud-storage, google-maps-services, guava, h2, hibernate-ehcache, httpclient, infinispan-core, infinispan-tree, jackson-annotations, jackson-core, jackson-databind, javax.annotation-api, javax.inject, javax.mail-api, jjwt, json, json-simple, junit-vintage-engine, kie-ci, kie-spring, mail, mapstruct, merchantsdk, mysql-connector-java, passay, shipping-canadapost-spring-boot-starter, shopizer-commons, shopizer-search-opensearch-spring-boot-starter, sm-core, sm-core-model, sm-core-modules, sm-shop-model, spring-boot-starter-actuator, spring-boot-starter-aop, spring-boot-starter-data-jpa, spring-boot-starter-security, spring-boot-starter-test, spring-boot-starter-tomcat, spring-context-support, spring-core, spring-security-test, spring-webmvc, springfox-swagger-ui, springfox-swagger2, stripe-java, tomcat-embed-jasper, validation-api
+- 1204 source files (Java), 114489 lines, 1193 types (tests excluded).
+- 313 HTTP endpoints in 56 controllers, 2 other entry points (1 event, 1 main): see [api](5-api.md).
+- 92 entities (JPA): see [data-model](2-data-model.md).
+- 6 build modules and 64 dependencies: see [integrations](6-integrations.md#build).
 - Config files: `sm-shop/src/test/resources/application-test.properties`, `sm-shop/src/main/resources/application.properties`, `sm-core/src/test/resources/application.properties` (keys in [integrations](6-integrations.md))
+- How to build and run: `README.md`

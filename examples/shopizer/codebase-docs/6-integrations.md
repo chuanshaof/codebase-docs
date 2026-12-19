@@ -7,6 +7,9 @@ Outside systems the code calls, found from library calls on fields. Config value
 | library class | methods | called from |
 |---|---|---|
 | `ThreadLocal` | get, remove, set | UserContext |
+| `com.amazonaws.services.s3.AmazonS3` | createBucket, deleteObject, doesBucketExistV2, getObject, listBuckets, listObjectsV2, putObject | S3ProductContentFileManager, S3StaticContentAssetsManagerImpl |
+| `com.amazonaws.services.s3.model.AmazonS3Exception` | getErrorMessage | S3ProductContentFileManager, S3StaticContentAssetsManagerImpl |
+| `com.amazonaws.services.simpleemail.AmazonSimpleEmailService` | sendEmail | SESEmailSenderImpl |
 | `com.maxmind.geoip2.DatabaseReader` | city | GeoLocationImpl |
 | `freemarker.template.Configuration` | getTemplate, setClassForTemplateLoading | DefaultEmailSenderImpl, SESEmailSenderImpl |
 | `modules.commons.search.SearchModule` | configure, delete, getDocument, index, searchKeywords, searchProducts | SearchServiceImpl |
@@ -63,3 +66,15 @@ Outside systems the code calls, found from library calls on fields. Config value
 | `JWTTokenUtil` | `jwt.secret`, `jwt.expiration` |  |
 | `CustomAuthenticationManager` | `authToken.header` |  |
 | `CaptchaRequestUtils` | `config.recaptcha.secretKey` |  |
+
+## Build
+| module | version | file |
+|---|---|---|
+| `shopizer` | 3.2.5 | `pom.xml` |
+| `sm-core` | (inherited) | `sm-core/pom.xml` |
+| `sm-core-model` | (inherited) | `sm-core-model/pom.xml` |
+| `sm-core-modules` | (inherited) | `sm-core-modules/pom.xml` |
+| `sm-shop` | (inherited) | `sm-shop/pom.xml` |
+| `sm-shop-model` | (inherited) | `sm-shop-model/pom.xml` |
+
+Dependencies: antisamy, aws-java-sdk-s3, aws-java-sdk-ses, braintree-java, commons-collections, commons-collections4, commons-fileupload, commons-io, commons-lang3, commons-rng-simple, commons-validator, drools-compiler, drools-core, drools-decisiontables, ehcache, freemarker, geoip2, google-cloud-storage, google-maps-services, guava, h2, hibernate-ehcache, httpclient, infinispan-core, infinispan-tree, jackson-annotations, jackson-core, jackson-databind, javax.annotation-api, javax.inject, javax.mail-api, jjwt, json, json-simple, junit-vintage-engine, kie-ci, kie-spring, mail, mapstruct, merchantsdk, mysql-connector-java, passay, shipping-canadapost-spring-boot-starter, shopizer-commons, shopizer-search-opensearch-spring-boot-starter, sm-core, sm-core-model, sm-core-modules, sm-shop-model, spring-boot-starter-actuator, spring-boot-starter-aop, spring-boot-starter-data-jpa, spring-boot-starter-security, spring-boot-starter-test, spring-boot-starter-tomcat, spring-context-support, spring-core, spring-security-test, spring-webmvc, springfox-swagger-ui, springfox-swagger2, stripe-java, tomcat-embed-jasper, validation-api
