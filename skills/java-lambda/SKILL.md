@@ -19,9 +19,11 @@ non-Java runtimes (`Runtime: python3.12`, `nodejs20.x`) or the repo has no `.jav
 this skill reads Java and Kotlin only.
 
 **Output folder:** `-o` if given, else `<first repo>/codebase-docs/`. Everything the run writes goes in that one folder:
-the docs in `docs/`, and the working files (`graph.json`, `prompt.md`, `answer.md`, ...) next to it. Write nothing else
-in the repo. A new folder gets its own `.gitignore` (step 2), so nothing in it is committed by accident: `prompt.md`
-holds source excerpts.
+the docs for people straight in it (`0-overview.md` ... `6-integrations.md`, `reference/`), and the working files
+(`graph.json`, digest, `prompt.md`, `answer.md`, `citations.md`) out of sight in `<out>/.work/`. Write nothing else in
+the repo. A new folder gets its own `.gitignore` (step 2), so nothing in it is committed by accident: `prompt.md` holds
+source excerpts. If `<out>` holds a `docs/` folder or a `graph.json` from an older version of this skill, tell the user
+they are stale and ask before deleting them.
 
 Run these steps in order. Tell the user one line per step. Stop and report on any ERROR line.
 Never edit, commit or push the plugin's own files (`${CLAUDE_PLUGIN_ROOT}`): if the tool looks wrong (a crash, a real
@@ -41,8 +43,8 @@ leading `/c/` as `C:/`).
 
 ```sh
 [ -d "<out>" ] || { mkdir -p "<out>" && printf '*\n' > "<out>/.gitignore"; }   # new folder: git ignores all of it
-"$PY" -I "$J/java_lambda/extract.py" <repo> [<repo2> ...] -o "<out>/graph.json"
-"$PY" -I "$J/core/ask.py" "<out>/graph.json" --repo <first repo>      # dry run: writes <out>/prompt.md, sends nothing
+"$PY" -I "$J/java_lambda/extract.py" <repo> [<repo2> ...] -o "<out>/.work/graph.json"
+"$PY" -I "$J/core/ask.py" "<out>/.work/graph.json" --repo <first repo>      # dry run: writes <out>/.work/prompt.md, sends nothing
 ```
 Relay what extract prints: files, types, entry points, call resolution rate. Warn loudly if it finds no entry points
 or the resolution rate is under 80%: the docs will be thin. If it warns that classes are defined more than once, the
@@ -58,14 +60,14 @@ everything.
 
 ## 3. Write the explanations (one subagent)
 
-Tell the user first: `<out>/prompt.md` holds a digest and source excerpts of their code, and the subagent sends it to
+Tell the user first: `<out>/.work/prompt.md` holds a digest and source excerpts of their code, and the subagent sends it to
 the model, as any Claude Code session reading that code would.
 
 Start one subagent (Agent tool, `general-purpose`, no `model` argument: it runs on this session's model), with only
 this prompt:
 
-> Read `<out>/prompt.md` in full. It has a system part and a user part. Follow them exactly and write your whole reply,
-> in the requested format starting with the first `===` marker line, to `<out>/answer.md`. Read no other file. Reply
+> Read `<out>/.work/prompt.md` in full. It has a system part and a user part. Follow them exactly and write your whole reply,
+> in the requested format starting with the first `===` marker line, to `<out>/.work/answer.md`. Read no other file. Reply
 > with one line: done, or what went wrong.
 
 Do not add your own summary of the code to that prompt: the subagent must work from `prompt.md` alone.
@@ -73,17 +75,17 @@ Do not add your own summary of the code to that prompt: the subagent must work f
 ## 4. Build the docs (free, local)
 
 ```sh
-"$PY" -I "$J/core/docs.py" "<out>/graph.json" --answer "<out>/answer.md"
+"$PY" -I "$J/core/docs.py" "<out>/.work/graph.json" --answer "<out>/.work/answer.md" -o "<out>"
 ```
 Relay the `answer parts found` and `citations` lines. Names the model cited that are not in the code are marked
-"(not found in code)" in the docs and listed in `<out>/citations.md`: name them to the user.
+"(not found in code)" in the docs and listed in `<out>/.work/citations.md`: name them to the user.
 
 ## 5. Report
 
 Give the user:
-- `<out>/docs/0-overview.md`: start there. Read 0-4 in order (overview, architecture, data model, flows, risks); look
-  up in 5-api, 6-integrations and `docs/reference/`.
-- The folder is ignored by git. To commit the docs on purpose: `git add -f <out>/docs` (only the docs), or delete
+- `<out>/0-overview.md`: start there. Read 0-4 in order (overview, architecture, data model, flows, risks); look
+  up in 5-api, 6-integrations and `reference/`. `.work/` holds the tool's working files, not for reading.
+- The folder is ignored by git. To commit the docs on purpose: `git add -f <out>/*.md <out>/reference` (only the docs), or delete
   `<out>/.gitignore` (everything). An existing folder is never given a new `.gitignore`, so that choice stays.
 - Diagrams are Mermaid: GitHub and GitLab draw them; VS Code needs a Mermaid preview extension.
 - What the analysis cannot see: event sources and IAM wired outside the repo, environment variable values (names of

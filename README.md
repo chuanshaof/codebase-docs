@@ -14,9 +14,9 @@ Serverless, Terraform or CDK deploy config). To add a stack or change the tool, 
 [Shopizer](https://github.com/shopizer-ecommerce/shopizer) is an open-source Spring Boot e-commerce
 platform (1,204 Java files, 315 entry points). Its docs were made by `/codebase-docs:spring`, and the
 folder it wrote is copied here: **[examples/shopizer/codebase-docs/](examples/shopizer/codebase-docs/)**
-(start at [docs/0-overview.md](examples/shopizer/codebase-docs/docs/0-overview.md); the upstream commit is in
-[SOURCE](examples/shopizer/SOURCE)). The whole folder is kept, so the working files (`graph.json`,
-`prompt.md`, the model's `answer.md`, `citations.md`) can be inspected too. See [examples/](examples/).
+(start at [0-overview.md](examples/shopizer/codebase-docs/0-overview.md); the upstream commit is in
+[SOURCE](examples/shopizer/SOURCE)). The whole folder is kept, so the working files in its `.work/` folder
+(`graph.json`, `prompt.md`, the model's `answer.md`, `citations.md`) can be inspected too. See [examples/](examples/).
 The model saw a cut digest (about 62k tokens, see the skill's step 2), so the explanations cover the
 main flows. The tables list all endpoints and entities. Of the 202 names the model cited, 197 were found in
 the code; the 5 not found are URL patterns from the security config.
@@ -27,7 +27,7 @@ the code; the 5 not found are URL patterns from the security config.
 four Java Lambda functions (GraalVM native images) behind API Gateway, storing items in DynamoDB through the
 low-level client, deployed with CDK. Its docs were made by `/codebase-docs:java-lambda`, and the folder it wrote is
 copied here: **[examples/serverless-graalvm-demo/codebase-docs/](examples/serverless-graalvm-demo/codebase-docs/)**
-(start at [docs/0-overview.md](examples/serverless-graalvm-demo/codebase-docs/docs/0-overview.md); the upstream
+(start at [0-overview.md](examples/serverless-graalvm-demo/codebase-docs/0-overview.md); the upstream
 commit is in [SOURCE](examples/serverless-graalvm-demo/SOURCE)).
 The table's key and attributes are inferred from the code's writes (no entity class exists). Of the 142 names the
 model cited, 140 were found in the code; the 2 not found are a DynamoDB API term and a build output path.
@@ -40,7 +40,8 @@ model cited, 140 were found in the code; the 2 not found are a DynamoDB API term
 
 Then `/codebase-docs:spring <path-to-repo>`, or `/codebase-docs:java-lambda <path-to-repo>` for a repo of Lambda
 functions (several paths for one system, `-o <folder>` for the output; default
-`<repo>/codebase-docs/`, which git ignores: read `docs/0-overview.md` in it). It sets up its own Python packages on first run (tree-sitter only, about 20 MB, needs
+`<repo>/codebase-docs/`, which git ignores: read `0-overview.md` in it; the working files are out of sight in its
+`.work/` folder). It sets up its own Python packages on first run (tree-sitter only, about 20 MB, needs
 Python 3.9+ on PATH), runs stages 1-4 below, and makes the one model call through a fresh Claude Code subagent,
 on the session's model, instead of an API key. The marketplace repo is private: teammates need read access to it.
 
@@ -55,7 +56,8 @@ Java repo ──(1) extract.py──> graph.json ──(2) report.py──> dige
 Stages 1, 2 and 4 run locally and cost no tokens. Stage 3 is the only paid step. Two local checks
 follow: `docs.py` checks every name the model cites against the graph (`citations.md`), and
 `deskcheck.py` tests whether a fresh reader can answer real questions from `docs/` alone.
-**What you read is `docs/`.** `graph.json`, `digest.md` and `prompt.md` are inputs for the model.
+**What you read is `docs/`.** `graph.json`, `digest.md` and `prompt.md` are inputs for the model. The skills put
+the docs straight in the output folder and these working files in its `.work/` folder, out of sight.
 
 ## Layout
 
@@ -175,7 +177,7 @@ Without `--answer` it still writes every file: the tables are complete, the expl
 With `--answer`, every name the model writes in backticks (class, method, path, table, config key,
 file) is checked against the graph (`codebase_docs/core/cite.py`), including names the code holds only as text:
 short string literals without spaces (deploy ids, environment variable names, routes) and library constants. Names not in the code are marked
-"(not found in code)" in the docs and listed in `citations.md` next to `docs/` (not inside it).
+"(not found in code)" in the docs and listed in `citations.md` next to `graph.json` (never inside the docs).
 
 ### Check: `codebase_docs/core/deskcheck.py`: can someone learn the system from the docs?
 

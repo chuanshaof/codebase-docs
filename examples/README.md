@@ -5,14 +5,14 @@ here is a copy of that output for a public repo, so you can see what you get wit
 
 | Example | Skill | Start at |
 |---|---|---|
-| [shopizer](shopizer/) | `/codebase-docs:spring` | [docs/0-overview.md](shopizer/codebase-docs/docs/0-overview.md) |
-| [serverless-graalvm-demo](serverless-graalvm-demo/) | `/codebase-docs:java-lambda` | [docs/0-overview.md](serverless-graalvm-demo/codebase-docs/docs/0-overview.md) |
+| [shopizer](shopizer/) | `/codebase-docs:spring` | [0-overview.md](shopizer/codebase-docs/0-overview.md) |
+| [serverless-graalvm-demo](serverless-graalvm-demo/) | `/codebase-docs:java-lambda` | [0-overview.md](serverless-graalvm-demo/codebase-docs/0-overview.md) |
 
 Each `SOURCE` file names the upstream repo and the commit the docs were made from. Citations such as
 `Foo.java:42` refer to that commit.
 
-The whole folder is kept, not only `docs/`: `graph.json`, the digest, `prompt.md`, the model's
-`answer.md` and `citations.md` show each stage.
+The whole folder is kept, not only the docs: its `.work/` folder holds `graph.json`, the digest,
+`prompt.md`, the model's `answer.md` and `citations.md`, which show each stage.
 
 ## Updating an example
 
