@@ -7,18 +7,23 @@ goes, how to add a stack, and what every change must keep true.
 ## Rules every change keeps
 
 - **Local first, one model call.** Parsing, the graph, the digest and the docs are made by scripts,
-  locally, for free. The model is called once per run, with a budgeted prompt. No agent loops, no
-  tool calls from the model, no second call to "fix up" the first.
+  locally, for free. The model is called once per run, with a budgeted prompt: in a skill, by one
+  subagent that reads only `prompt.md`; from the command line, by `ask.py --send`. No agent loops, no
+  exploring the code, no second call to "fix up" the first.
 - **Nothing is built or run.** Analysis reads source files only. A repo that does not compile must
   still give a (partial) graph.
 - **Config values are never read**, only key names. Secrets must not be able to reach the prompt. The one exception
   is a Lambda `handler` value in deploy config, matched against the classes in the code; only a match is kept.
-- **Facts come from the graph, prose from the model.** Tables, lists and diagrams in `docs/` are
+- **Facts come from the graph, prose from the model.** Tables, lists and diagrams in the docs are
   made from `graph.json`. The model writes explanations only, and every name it cites is checked
   against the graph (`core/cite.py`).
 - **Say what was missed.** A script reports what it found and what it could not read (parse errors,
   unresolved calls, missing entry points), and warns loudly when the result will be thin.
-- **`docs/` is generated.** Never edit it by hand. Change the scripts or the task text, then rerun.
+- **Readers see only the docs.** A skill writes the pages straight into its output folder (default
+  `<repo>/codebase-docs/`) and every working file (`graph.json`, the digest, `prompt.md`, `answer.md`,
+  `citations.md`) into `.work/` inside it. A script writes its working files next to `graph.json`, never
+  relative to the docs folder.
+- **The docs are generated.** Never edit them by hand. Change the scripts or the task text, then rerun.
 
 ## Layout
 
@@ -26,18 +31,20 @@ goes, how to add a stack, and what every change must keep true.
 codebase_docs/core/      graph.json -> digest, prompt, docs, checks. Shared by every stack.
   report.py              stage 2: flows and the token-budgeted digest
   ask.py                 stage 3: the prompt and the one model call (dry run by default)
-  docs.py                stage 4: docs/ from graph.json and the model's answer
+  docs.py                stage 4: the docs from graph.json and the model's answer
   cite.py, diagrams.py   name checks and Mermaid diagrams, used by docs.py
-  deskcheck.py           can a fresh reader answer real questions from docs/ alone?
+  deskcheck.py           can a fresh reader answer real questions from the docs alone?
 codebase_docs/<stack>/   stage 1 for one stack: repo -> graph.json
   spring/extract.py      Java and Spring (also Maven/Gradle builds, AWS Lambda handlers in Java)
   spring/kotlin.py       the Kotlin front end, called by extract.py
   spring/rules.py        what the core needs to know about Spring: annotations, JPA, conventions, wording
   java_lambda/           Java Lambda: extract.py runs spring/extract.py as stack java_lambda; rules.py takes the
                          spring rules and changes the wording. A stack on the same language reuses its front end.
-skills/<stack>/          the skill: SKILL.md (steps the agent follows) and setup.sh (Python env)
+skills/<stack>/          the skill: SKILL.md (steps the agent follows)
+  spring/setup.sh        the Python env, shared: every skill runs this one
 tests/<stack>/           selfcheck.py and the mock repos it runs on
-examples/<name>/         a skill's whole output for a public repo, copied; SOURCE names the upstream commit.
+examples/<name>/         a skill's whole output for a public repo, copied (docs on top, working files in .work/);
+                         SOURCE names the upstream commit.
                          Generated: refresh it as examples/README.md says, never edit it by hand
 .claude-plugin/          plugin.json and marketplace.json
 requirements.txt         parsers for every stack, plus the API SDK for ask.py --send
@@ -74,8 +81,10 @@ of the framework (`fastapi`), not the language, unless the language alone decide
    knowledge: `tests/spring/selfcheck.py` fails if a Spring name appears in a `core/` string.
 3. **Skill.** Add `skills/<stack>/SKILL.md`, copied from `skills/spring/SKILL.md` and changed where
    the stack differs: the `name`, the description (when to use it, what it reads), how to detect a
-   repo of this stack, and the extractor path. Keep the steps, the one subagent call and the
-   warnings. Reuse `setup.sh`: if it must change, change it for every stack.
+   repo of this stack, the extractor path, and the setup line: outside `skills/spring/` it runs
+   `${CLAUDE_PLUGIN_ROOT}/skills/spring/setup.sh`, as `skills/java-lambda/SKILL.md` does. Keep the
+   steps, the one subagent call, the output layout and the warnings. Reuse `setup.sh`: if it must
+   change, change it for every stack.
 4. **Parser.** Add the stack's tree-sitter grammar to `requirements.txt`, and to the import check at
    the end of `setup.sh`.
 5. **Tests.** Add `tests/<stack>/` with a small mock repo that has one of each thing the extractor
@@ -92,26 +101,36 @@ The core reads only this file. Field names below are what the core uses today; l
 with `codebase_docs/spring/extract.py tests/spring/mock-project -o out/graph.json`.
 
 - **`meta`**: `stack` (the folder under `codebase_docs/` that holds `rules.py`), `root`, `files`,
-  `loc`, `parse_errors`, `calls`, `call_resolution_rate`, `unresolved_top`, `imported_names`, `mentions` (names the
+  `loc`, `parse_errors`, `call_resolution_rate`, `unresolved_top`, `imported_names`, `mentions` (names the
   code holds only as text, such as short string literals and library constants: for the citation check, never sent
   to the model).
-- **`repos`**: one entry per analysed repo: `name`, `prefix` (path prefix of its files), `files`,
-  `loc`, `source` (commit, branch, date, dirty, hotspots).
-- **`build`**: `modules`, `dependencies`. **`source`**: the analysed commit.
-  **`config_keys`**: config file -> key names (never values).
+- **`source`**: the analysed commit: `commit`, `branch`, `date`, `dirty`, `hotspots` (`file`, `commits`,
+  `fixes`, `last`), `recent` (`date`, `subject`). Outside a git checkout, only a `warning`.
+- **`repos`**: one entry per analysed repo: `name`, `prefix` (path prefix of its files), `source`.
+- **`build`**: `modules` (`file`, `artifact`, `version`, and the version keys named in the stack's
+  `VERSIONS`), `dependencies` (`group:artifact`). **`config_keys`**: config file -> key names (never values).
 - **`nodes`**, by `kind`:
-  - `type`: `id`, `name`, `package`, `file`, `line`, `role` (`controller`, `service`, `repository`,
-    `entity`, `client`, `config`, `component`, `other`), `annotations`, `fields`, `table`, ...
-  - `method`: `id`, `type` (owner id), `name`, `params`, `returns`, `line`, `annotations`, `entry`
-    (`{kind, detail}` when it is an entry point; `kind` is `http`, `schedule`, a listener kind,
-    `lambda` (detail: event type, and `function <name>` when the deploy config names it), `main`, ...), `sql`, ...
+  - `type`: `id`, `name`, `package`, `outer` (enclosing type or null), `file`, `line`, `end_line`, `type_kind`
+    (`class`, `interface`, `enum`, `record`, `annotation`), `role` (`controller`, `service`, `repository`,
+    `entity`, `client`, `config`, `component`, `other`), `test`, `abstract`, `annotations` (`[{name, args}]`),
+    `fields` (`{name: {type, type_raw, static, annotations}}`), `constants` (enum values), `type_params`,
+    `supers_raw` (supertypes as written), `config_keys` (keys it reads), `doc`. For data: `table`, `keys`
+    (key role -> attribute, such as a DynamoDB partition key), and on a repository `repo_entity` (what it stores).
+  - `method`: `id`, `type` (owner id), `name`, `params` (`[[name, type]]`), `returns`, `line`, `end_line` (the
+    source excerpts are cut by these), `annotations`, `public`, `static`, `abstract`, `synthetic` (an implicit
+    accessor, such as a record component's), `overrides`, `doc`, `sql` (`[{op, tables}]`), `entry`
+    (`{kind, detail}` when it is an entry point, plus `verb` and `path` for `http`; `kind` is `http`,
+    `schedule`, a listener kind, `lambda` (detail: event type, and `function <name>` when the deploy config
+    names it), `framework`, `main`, ...).
   - `inherited` (a framework method such as `save` from a repository base) and `external` (a
-    collaborator outside the code, such as an HTTP or messaging client).
+    collaborator outside the code, such as an HTTP or messaging client): `id`, `name`, `type`.
 - **`edges`**: `src`, `dst`, `kind` (`extends`, `implements`, `has_field`, `calls`, `instantiates`,
-  `overrides`, `remote`), plus `line` and call details.
+  `overrides`, `remote`), `line`. On calls: `detail` (the argument text), `recv` (the receiver type) and
+  `exact` (a `super.` call: no dynamic dispatch). On `extends` and `implements`: `args` (type arguments).
 - **`item_shapes`**: for a table with no entity class, what the code writes to it: `{table: {keys: [...],
   attributes: {name: type}}}`. Inferred from writes; optional.
-- **`links`**: calls between repos or services: `kind` (`http`, `message`), `via`, `from`, `to`.
+- **`links`**: calls between repos or services: `kind` (`http`, `message`), `via`, `from`, `to`,
+  `cross_repo`.
 
 A stack that cannot fill a field leaves it out or empty. It must not guess. If the core needs a
 concept the new stack does not have, change the core to cope with it missing, and add a check.
@@ -130,7 +149,7 @@ python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # bin/ o
   check itself is wrong, and say why in the commit message.
 - Mock repos are fixtures: checks pin their exact contents. Adding to a mock is fine; changing or
   removing something in it means updating the checks that depend on it, on purpose.
-- For a change to the docs, look at the output too (`docs/` for the mock and one real repo), not
+- For a change to the docs, look at the output too (the docs for the mock and one real repo), not
   only the check results.
 
 ## Commits and releases

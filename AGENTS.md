@@ -6,15 +6,20 @@ and the `graph.json` contract. This file only adds what an agent tends to get wr
 - **Check:** `.venv/Scripts/python tests/spring/selfcheck.py` (and every other `tests/*/selfcheck.py`)
   must print only PASS lines and exit 0. Set up `.venv` from `requirements.txt` if it is missing. It
   needs no API key.
-- **Never call the model API from a check or while testing.** `core/ask.py` is a dry run unless
-  given `--send`. Do not pass `--send`: it costs money and sends source code out.
+- **Never make the model call from a check or while testing.** Do not pass `--send` to `core/ask.py`
+  (a dry run without it), and do not run a skill's subagent step: both cost money and send source code
+  out. Test with a hand-written `answer.md`, as the selfchecks do.
 - **Keep the core stack-free.** Stack-specific knowledge (annotations, frameworks, file types) goes in
   `codebase_docs/<stack>/` (`rules.py` for what the core reads), not in `codebase_docs/core/`. The
   selfcheck fails on Spring names in core strings.
 - **Do not edit expected values in a selfcheck to make it pass** unless the check itself is wrong;
   say why in the commit message. A new check must be seen failing without the fix.
-- **Do not edit generated output** (`docs/`, `out/`, `examples/*/codebase-docs/`). Change the scripts and
-  rerun. To refresh an example, follow `examples/README.md`; it makes a paid model call, so only when asked.
+- **Do not edit generated output** (`out/`, `examples/*/codebase-docs/`, any folder `docs.py` writes).
+  Change the scripts and rerun. To refresh an example, follow `examples/README.md`; it makes a paid
+  model call, so only when asked.
+- **Working files go next to `graph.json`.** A skill writes the docs straight into its output folder, so
+  a path built from the docs folder's parent lands in the user's repo. Only pages for people go in the
+  docs folder; the selfcheck checks where `citations.md` lands.
 - **Skills are instructions for another agent.** In `skills/<stack>/SKILL.md`, keep the steps
   explicit, the single subagent call, and the warnings to relay to the user.
 - **Keep examples generic.** Code, tests and docs here are read by others: use the mock repos and
