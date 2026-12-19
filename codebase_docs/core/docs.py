@@ -33,6 +33,12 @@ LLM_PARTS = ['README.md', 'architecture.md', 'flows.md', 'risks.md', 'controller
 NO_ANSWER = '_(No LLM answer yet: run `ask.py --send`, then `docs.py --answer`. The tables below are complete without it.)_'
 
 
+def ours(p):
+    """A page docs.py wrote: line 2 is its nav line (before the files were numbered: its link bar)."""
+    lines = p.read_text('utf-8', 'replace').splitlines()[:2] if p.is_file() else []
+    return len(lines) == 2 and lines[1].startswith(('Read in order: ', '[README](README.md) | '))
+
+
 def parse_answer(text):
     """Split the answer on '=== name ===' lines into {name: body}."""
     parts, cur = {}, None
@@ -330,6 +336,10 @@ def main():
     G = Graph(g, include_tests=False)
     out = Path(a.out or Path(a.graph).with_name('docs'))
     out.mkdir(parents=True, exist_ok=True)
+    theirs = [p for p in [out / f for f in FILES.values()] + [out / f for f in REF_FILES.values()] if p.exists() and not ours(p)]
+    if theirs:  # -o can name a folder of hand-written docs: never overwrite them
+        sys.exit(f"[docs] ERROR: {out} holds files docs.py did not write: "
+                 f"{', '.join(p.relative_to(out).as_posix() for p in theirs)}. Move them, or pass another -o.")
 
     ans = parse_answer(Path(a.answer).read_text('utf-8')) if a.answer else {}
     if a.answer:
@@ -551,8 +561,9 @@ def main():
            f"- Most common unresolved calls: {', '.join(f'`{k}` x{v}' for k, v in meta['unresolved_top'][:8])}"]
     written['risks.md'] = rk
 
-    for old in list(FILES) + sorted(p.name for p in out.glob('[0-9]-*.md')):  # files from an earlier layout, order or run
-        (out / old).unlink(missing_ok=True)
+    for old in [out / f for f in FILES] + sorted(out.glob('[0-9]-*.md')):  # pages from an earlier layout, order or run
+        if ours(old):  # only pages docs.py wrote: the folder can hold the user's own
+            old.unlink()
     (out / 'reference').mkdir(exist_ok=True)
     for k, f in REF_FILES.items():
         text = '\n'.join(written[k])

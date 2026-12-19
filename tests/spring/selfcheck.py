@@ -105,14 +105,34 @@ def flow_diagram_case(graph):
 
 
 def stale_left():
-    """Run docs.py into a folder holding a page from an older numbering; True if it is still there."""
+    """Run docs.py into a folder holding a page it wrote under an older numbering; True if that page is still there."""
     with tempfile.TemporaryDirectory() as tmp:
-        (Path(tmp) / 'docs').mkdir()
-        (Path(tmp) / 'docs' / '9-old-page.md').write_text('old', 'utf-8')
         (Path(tmp) / 'graph.json').write_text(json.dumps(mg), 'utf-8')  # the checks run after the main temp folder is gone
-        subprocess.run([sys.executable, '-I', str(CORE / 'docs.py'), 'graph.json', '-o', 'docs'],  # relative, as people type it
-                       check=True, capture_output=True, text=True, cwd=tmp)
+        run = lambda: subprocess.run([sys.executable, '-I', str(CORE / 'docs.py'), 'graph.json', '-o', 'docs'],  # relative, as people type it
+                                     check=True, capture_output=True, text=True, cwd=tmp)
+        run()
+        (Path(tmp) / 'docs' / '1-architecture.md').rename(Path(tmp) / 'docs' / '9-old-page.md')  # a real page, old number
+        run()
         return (Path(tmp) / 'docs' / '9-old-page.md').exists()
+
+
+def own_files_kept():
+    """Run docs.py into a folder that holds someone's own pages: which survive intact, and does a run that would
+    overwrite one stop with an ERROR instead (exit codes of both runs, the ERROR, the page intact)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        d, own = Path(tmp) / 'docs', {'README.md': '# My project\nmine\n', 'api.md': '# API\nmine\n', '1-setup.md': '# Setup\nmine\n'}
+        d.mkdir()
+        for name, text in own.items():
+            (d / name).write_text(text, 'utf-8')
+        (Path(tmp) / 'graph.json').write_text(json.dumps(mg), 'utf-8')
+        run = lambda: subprocess.run([sys.executable, '-I', str(CORE / 'docs.py'), 'graph.json', '-o', 'docs'],
+                                     capture_output=True, text=True, cwd=tmp)
+        first = run()
+        kept = sorted(n for n, t in own.items() if (d / n).exists() and (d / n).read_text('utf-8') == t)
+        (d / '0-overview.md').write_text('# Start here\nmine\n', 'utf-8')  # a page of theirs with a name docs.py writes
+        second = run()
+        return (kept, first.returncode, second.returncode, 'ERROR' in second.stdout + second.stderr,
+                (d / '0-overview.md').read_text('utf-8') == '# Start here\nmine\n')
 
 
 def citations_place(answer_text):
@@ -216,6 +236,8 @@ checks = {
         in docs['overview.md'] and '[data-model](2-data-model.md)' in docs['flows.md']
         and mnames == ['0-overview.md', '1-architecture.md', '2-data-model.md', '3-flows.md', '4-risks.md', '5-api.md', '6-integrations.md'],
     'docs: a page from an earlier numbering is removed on the next run': not stale_left(),
+    'docs: files docs.py did not write are never deleted or overwritten': own_files_kept() == (
+        ['1-setup.md', 'README.md', 'api.md'], 0, 1, True, True),
     'docs: lambda reaches DynamoDB tables; keys in data model': '| lambda | SQSEvent | `PointsAwardHandler.handleRequest`' in docs['api.md']
         and 'loyalty_accounts, loyalty_audit' in docs['api.md'] and 'DynamoDB keys: partition `customerId`, sort `program`' in docs['data-model.md'],
     'source pinned: commit and versions': len(g.get('source', {}).get('commit') or '') == 40 and g['build']['modules'][0]['java'] == '17'
