@@ -85,8 +85,9 @@ Relay the `answer parts found` and `citations` lines. Names the model cited that
 Give the user:
 - `<out>/0-overview.md`: start there. Read 0-4 in order (overview, architecture, data model, flows, risks); look
   up in 5-api, 6-integrations and `reference/`. `.work/` holds the tool's working files, not for reading.
-- The folder is ignored by git. To commit the docs on purpose: `git add -f <out>/*.md <out>/reference` (only the docs), or delete
-  `<out>/.gitignore` (everything). An existing folder is never given a new `.gitignore`, so that choice stays.
+- The folder is ignored by git. To commit the docs on purpose: `git add -f "<out>/[0-9]-*.md" "<out>/reference"` (only
+  the pages, in any shell), or delete `<out>/.gitignore` (everything, working files included). An existing folder is never
+  given a new `.gitignore`, so that choice stays.
 - Diagrams are Mermaid: GitHub and GitLab draw them; VS Code needs a Mermaid preview extension.
 - What the analysis cannot see: event sources and IAM wired outside the repo, environment variable values (names of
   queues, buckets, topics set at deploy time), reflection, and functions in other repos. Tables can miss these.
