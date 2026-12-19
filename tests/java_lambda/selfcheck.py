@@ -2,6 +2,7 @@
 """Run every stage on mock-lambda (Java AWS Lambda functions, no Spring) and assert what a reader needs. Exit 1 on failure."""
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -18,7 +19,8 @@ H = 'com.acme.orders.handler.'
 
 
 def run(*a):
-    return subprocess.run([sys.executable, '-I', *map(str, a)], check=True, capture_output=True, text=True)
+    env = {k: v for k, v in os.environ.items() if k not in ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN')}  # never reach the API
+    return subprocess.run([sys.executable, '-I', *map(str, a)], check=True, capture_output=True, text=True, env=env)
 
 
 def deploy_cases():
