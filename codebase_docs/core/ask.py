@@ -51,8 +51,14 @@ detail, so a reader can stop at any depth. Bullets and short paragraphs; at most
 Reply with exactly these parts, each starting with its marker line, nothing before the first marker:
 
 === README.md ===
-300-500 words. What the system is for and for whom, main capabilities, tech stack, how it is built and run
-(modules, profiles, config files: only what the digest shows), and a "Start here" list of 5-8 files in reading order.
+300-500 words, for an engineer's first read, in this order:
+- "**Summary.**" 2-3 lines: what the system is, for whom, and how clients use it.
+- "## What it needs to run": the entry point, the config files, and the outside systems it needs (database, storage,
+  mail, payment...), from the digest. No build commands and no config values: the repo's README covers how to run it.
+- "## Module map": one line per build module or top-level package: what it holds.
+- "## Start here": 5-8 files in reading order, each with why.
+- "## Capabilities": one line per business capability, naming the classes that implement it (controller, service, entity).
+- "## Tech stack": the frameworks and libraries that shape the code, one or two lines.
 
 === architecture.md ===
 500-900 words. Modules and packages and their roles, the request path through the layers, and the cross-cutting

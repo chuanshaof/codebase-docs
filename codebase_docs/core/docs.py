@@ -322,6 +322,12 @@ def short(items, n=4):
     return ', '.join(items[:n]) + (f' +{len(items) - n}' if len(items) > n else '') if items else ''
 
 
+def linked(path, out):
+    """A repo file as `path`, linked when the docs sit inside the repo (out is <repo>/codebase-docs or one level deeper)."""
+    rel = next((up + path for up in ('../', '../../') if (out / up / path).is_file()), None)
+    return f'[`{path}`]({rel})' if rel else f'`{path}`'
+
+
 def full_paths(text, files, out):
     """`sm-shop/.../Foo.java` -> the full path, linked when the docs sit inside the repo; left alone unless one file matches."""
     def full(m):
@@ -329,8 +335,7 @@ def full_paths(text, files, out):
         hits = [f for f in files if all(p in f for p in pieces) and f.endswith(pieces[-1])]
         if len(hits) != 1:
             return m.group(0)
-        rel = next((up + hits[0] for up in ('../', '../../') if (out / up / hits[0]).is_file()), None)
-        return f'[`{hits[0]}`]({rel})' if rel else f'`{hits[0]}`'
+        return linked(hits[0], out)
     return re.sub(r'`([^`\n]*\.\.\./[^`\n]*)`', full, text)
 
 
@@ -406,6 +411,8 @@ def main():
          f"- {len(b['modules'])} build modules and {len(b['dependencies'])} dependencies: see [integrations](integrations.md#build).",
          '- Config files: ' + (', '.join(f'`{f}`' for f in g['config_keys']) + ' (keys in [integrations](integrations.md))'
                                if g['config_keys'] else 'none found')]
+    readmes = [r['readme'] for r in g.get('repos', []) if r.get('readme')]
+    r.append('- How to build and run: ' + (', '.join(linked(x, out) for x in readmes) if readmes else 'no README in the repo root'))
     written['README.md'] = r
 
     lay = diagrams.layers(G)

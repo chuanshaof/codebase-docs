@@ -1006,7 +1006,9 @@ def main():
         loc += rloc
         nfiles += len(files) + len(kotlin)
         repos.append({'name': root.name, 'prefix': prefix, 'files': len(files), 'loc': rloc, 'kotlin_files': len(kotlin),
-                      'source': git_info(root), 'build': build_info(root, prefix), 'config_keys': config_keys(root, prefix)})
+                      'source': git_info(root), 'build': build_info(root, prefix), 'config_keys': config_keys(root, prefix),
+                      # how to build and run is the README's job: the docs link it, never restate it
+                      'readme': next((prefix + p.name for p in sorted(root.iterdir()) if p.is_file() and p.name.lower().startswith('readme')), None)})
     print(f'[extract] parsed {loc} lines, {len(types)} types; files with syntax errors: {len(parse_errors)}')
     if duplicates:
         folders = Counter(tuple(sorted((kept.split('/src/')[0], dropped.split('/src/')[0]))) for _, kept, dropped in duplicates)

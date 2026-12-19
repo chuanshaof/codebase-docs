@@ -232,6 +232,8 @@ checks = {
     'docs: only the languages and entity kinds the code uses': 'source files (Java), ' in docs['overview.md']
         and '4 entities (DynamoDB and JPA):' in docs['overview.md'] and 'source files (Java and Kotlin), ' in mpages['overview.md'],
     'docs: other entry points counted by the kinds the code has': '- 6 HTTP endpoints in 3 controllers, 7 other entry points (1 framework, 1 kafka, 1 lambda, 1 main, 3 schedule): see [api](5-api.md).' in docs['overview.md'],
+    'docs: the repo README is pointed to for build and run, not restated': '- How to build and run: `README.md`' in docs['overview.md']
+        and '## What it needs to run' in prompt and 'No build commands' in prompt,
     'docs: controller and entity notes placed': '| [OrderController](#ordercontroller) | `/api/orders` | 4 | CTRL-NOTE |' in docs['api.md']
         and 'ENT-NOTE' in docs['data-model.md'],
     'docs: endpoint reaches tables through interface and inherited repo calls': '| GET | `/api/orders/{id}` | `get` (line 20) |  | orders |' in docs['api.md']
