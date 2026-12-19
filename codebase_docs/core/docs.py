@@ -389,7 +389,7 @@ def main():
          f"- {len(entities)} entities ({G.rules.ENTITY_KINDS})"
          + (f", {len(g.get('item_shapes', {}))} tables with no entity class (item structure inferred from writes)"
             if g.get('item_shapes') else '') + ": see [data-model](data-model.md).",
-         '- Modules: ' + '; '.join(f"`{m['artifact']}` {m.get('version') or ''} ({m['file']})" for m in b['modules']),
+         '- Modules: ' + '; '.join(f"`{m['artifact']}`{' ' + m['version'] if m.get('version') else ''} ({m['file']})" for m in b['modules']),
          '- Main dependencies: ' + ', '.join(sorted({d.split(':')[1] if ':' in d else d for d in b['dependencies']})),
          '- Config files: ' + (', '.join(f'`{f}`' for f in g['config_keys']) + ' (keys in [integrations](integrations.md))'
                                if g['config_keys'] else 'none found')]

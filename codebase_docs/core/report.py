@@ -218,7 +218,7 @@ def main():
         f"# Code digest: {meta['root']}",
         f"{meta['files']} source files ({G.rules.LANGUAGES}), {meta['loc']} lines, {len(G.types)} types. "
         f"Call resolution {meta['call_resolution_rate']:.0%} (static analysis; reflection/DI wiring not visible).",
-        'Modules: ' + '; '.join(f"{m['artifact']} {m.get('version', '')} (parent {m.get('parent') or '-'})" for m in b['modules']),
+        'Modules: ' + '; '.join(f"{m['artifact']}{' ' + m['version'] if m.get('version') else ''} (parent {m.get('parent') or '-'})" for m in b['modules']),
         'Dependencies: ' + ', '.join(d.split(':')[1] if ':' in d else d for d in b['dependencies']),
         source_line(g),
         'Config keys (values omitted): ' + '; '.join(f"{f}: {', '.join(ks)}" for f, ks in g['config_keys'].items()),
