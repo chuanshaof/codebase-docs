@@ -1,0 +1,4 @@
+repo: https://github.com/aws-samples/serverless-graalvm-demo
+commit: 8146742a52f9aa749afd42e2af7909e158329641
+skill: /codebase-docs:java-lambda
+license: MIT-0 (the excerpts in prompt.md and digest-*.md are the sample's code)

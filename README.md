@@ -12,11 +12,11 @@ Serverless, Terraform or CDK deploy config). To add a stack or change the tool, 
 ## Example: Shopizer
 
 [Shopizer](https://github.com/shopizer-ecommerce/shopizer) is an open-source Spring Boot e-commerce
-platform (1,204 Java files, 315 entry points). Its docs were made by `/codebase-docs:spring` and
-committed to a public fork: **[chuanshaof/shopizer → codebase-docs/](https://github.com/chuanshaof/shopizer/tree/3.2.7/codebase-docs)**
-(start at [docs/0-overview.md](https://github.com/chuanshaof/shopizer/blob/3.2.7/codebase-docs/docs/0-overview.md)).
-Normally that folder is gitignored; here it is committed whole, so the working files (`graph.json`,
-`prompt.md`, the model's `answer.md`, `citations.md`) can be inspected too.
+platform (1,204 Java files, 315 entry points). Its docs were made by `/codebase-docs:spring`, and the
+folder it wrote is copied here: **[examples/shopizer/codebase-docs/](examples/shopizer/codebase-docs/)**
+(start at [docs/0-overview.md](examples/shopizer/codebase-docs/docs/0-overview.md); the upstream commit is in
+[SOURCE](examples/shopizer/SOURCE)). The whole folder is kept, so the working files (`graph.json`,
+`prompt.md`, the model's `answer.md`, `citations.md`) can be inspected too. See [examples/](examples/).
 The model saw a cut digest (about 62k tokens, see the skill's step 2), so the explanations cover the
 main flows. The tables list all endpoints and entities. Of the 202 names the model cited, 197 were found in
 the code; the 5 not found are URL patterns from the security config.
@@ -25,9 +25,10 @@ the code; the 5 not found are URL patterns from the security config.
 
 [serverless-graalvm-demo](https://github.com/aws-samples/serverless-graalvm-demo) is an AWS sample: a product API of
 four Java Lambda functions (GraalVM native images) behind API Gateway, storing items in DynamoDB through the
-low-level client, deployed with CDK. Its docs were made by `/codebase-docs:java-lambda` and committed to a public fork:
-**[chuanshaof/serverless-graalvm-demo → codebase-docs/](https://github.com/chuanshaof/serverless-graalvm-demo/tree/main/codebase-docs)**
-(start at [docs/0-overview.md](https://github.com/chuanshaof/serverless-graalvm-demo/blob/main/codebase-docs/docs/0-overview.md)).
+low-level client, deployed with CDK. Its docs were made by `/codebase-docs:java-lambda`, and the folder it wrote is
+copied here: **[examples/serverless-graalvm-demo/codebase-docs/](examples/serverless-graalvm-demo/codebase-docs/)**
+(start at [docs/0-overview.md](examples/serverless-graalvm-demo/codebase-docs/docs/0-overview.md); the upstream
+commit is in [SOURCE](examples/serverless-graalvm-demo/SOURCE)).
 The table's key and attributes are inferred from the code's writes (no entity class exists). Of the 142 names the
 model cited, 140 were found in the code; the 2 not found are a DynamoDB API term and a build output path.
 

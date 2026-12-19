@@ -37,6 +37,8 @@ codebase_docs/<stack>/   stage 1 for one stack: repo -> graph.json
                          spring rules and changes the wording. A stack on the same language reuses its front end.
 skills/<stack>/          the skill: SKILL.md (steps the agent follows) and setup.sh (Python env)
 tests/<stack>/           selfcheck.py and the mock repos it runs on
+examples/<name>/         a skill's whole output for a public repo, copied; SOURCE names the upstream commit.
+                         Generated: refresh it as examples/README.md says, never edit it by hand
 .claude-plugin/          plugin.json and marketplace.json
 requirements.txt         parsers for every stack, plus the API SDK for ask.py --send
 ```

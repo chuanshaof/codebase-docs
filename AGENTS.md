@@ -13,7 +13,8 @@ and the `graph.json` contract. This file only adds what an agent tends to get wr
   selfcheck fails on Spring names in core strings.
 - **Do not edit expected values in a selfcheck to make it pass** unless the check itself is wrong;
   say why in the commit message. A new check must be seen failing without the fix.
-- **Do not edit generated output** (`docs/`, `out/`). Change the scripts and rerun.
+- **Do not edit generated output** (`docs/`, `out/`, `examples/*/codebase-docs/`). Change the scripts and
+  rerun. To refresh an example, follow `examples/README.md`; it makes a paid model call, so only when asked.
 - **Skills are instructions for another agent.** In `skills/<stack>/SKILL.md`, keep the steps
   explicit, the single subagent call, and the warnings to relay to the user.
 - **Keep examples generic.** Code, tests and docs here are read by others: use the mock repos and

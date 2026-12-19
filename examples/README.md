@@ -1,0 +1,27 @@
+# Examples
+
+Run on a repo, a skill writes its output into `<repo>/codebase-docs/`, next to the code. Each folder
+here is a copy of that output for a public repo, so you can see what you get without running it.
+
+| Example | Skill | Start at |
+|---|---|---|
+| [shopizer](shopizer/) | `/codebase-docs:spring` | [docs/0-overview.md](shopizer/codebase-docs/docs/0-overview.md) |
+| [serverless-graalvm-demo](serverless-graalvm-demo/) | `/codebase-docs:java-lambda` | [docs/0-overview.md](serverless-graalvm-demo/codebase-docs/docs/0-overview.md) |
+
+Each `SOURCE` file names the upstream repo and the commit the docs were made from. Citations such as
+`Foo.java:42` refer to that commit.
+
+The whole folder is kept, not only `docs/`: `graph.json`, the digest, `prompt.md`, the model's
+`answer.md` and `citations.md` show each stage.
+
+## Updating an example
+
+The output is generated: never edit it by hand. A run makes one paid model call, so do it on purpose,
+not in CI.
+
+1. Clone the upstream repo into a folder with the example's name (the folder name becomes the docs
+   title), and check out the commit in `SOURCE`, or a newer one.
+2. Run the skill in that clone.
+3. Replace `examples/<name>/codebase-docs/` with the clone's `codebase-docs/`, and update `commit:`
+   in `SOURCE` if you used a newer one.
+4. Update the example's numbers in the top-level README if they changed.

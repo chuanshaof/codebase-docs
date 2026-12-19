@@ -1,0 +1,2541 @@
+{
+ "meta": {
+  "stack": "java_lambda",
+  "root": "serverless-graalvm-demo",
+  "files": 17,
+  "loc": 1120,
+  "parse_errors": [],
+  "calls": {
+   "calls_total": 419,
+   "calls_ignored": 389,
+   "calls_unresolved": 6,
+   "calls_project": 17,
+   "calls_external": 7,
+   "test_calls_total": 81,
+   "test_calls_ignored": 72,
+   "test_calls_project": 9
+  },
+  "call_resolution_rate": 0.986,
+  "unresolved_top": [
+   [
+    "f.getFunctionName",
+    3
+   ],
+   [
+    "f.metricDuration",
+    2
+   ],
+   [
+    "f.metric",
+    1
+   ]
+  ],
+  "mentions": [
+   ".",
+   "../software/",
+   "/",
+   "/.m2/",
+   "/root/.m2/",
+   "/{id}",
+   "ApiUrl",
+   "Architecture.ARM_64",
+   "AttributeType.STRING",
+   "Average",
+   "BillingMode.PAY_PER_REQUEST",
+   "BundlingOutput.ARCHIVED",
+   "CDK_DEFAULT_ACCOUNT",
+   "CDK_DEFAULT_REGION",
+   "ConcurrentExecutions",
+   "DeleteProductFunction",
+   "GetAllProductFunction",
+   "GetProductFunction",
+   "GraalVMDashboard",
+   "GraalVMPerfTestStack",
+   "GraphWidgetView.TIME_SERIES",
+   "Header.CONTENT_TYPE",
+   "HttpApiGatewayDeleteProductFunction",
+   "HttpApiGatewayGetAllProductsFunction",
+   "HttpApiGatewayGetProductFunction",
+   "HttpApiGatewayPutProductFunction",
+   "HttpMethod.DELETE",
+   "HttpMethod.GET",
+   "HttpMethod.PUT",
+   "PK",
+   "PRODUCT_TABLE_NAME",
+   "Products",
+   "ProductsApi",
+   "ProductsDashboard",
+   "Product{",
+   "PutProductFunction",
+   "RetentionDays.ONE_WEEK",
+   "RoundingMode.HALF_UP",
+   "Runtime.PROVIDED_AL2023",
+   "SdkSystemSetting.AWS_REGION",
+   "Tracing.ACTIVE",
+   "application/json",
+   "errors",
+   "id",
+   "invocations",
+   "name",
+   "p50",
+   "p90",
+   "price",
+   "root",
+   "user.home"
+  ],
+  "imported_names": [
+   "APIGatewayV2HTTPEvent",
+   "APIGatewayV2HTTPResponse",
+   "AddRoutesOptions",
+   "App",
+   "ArrayList",
+   "Assertions",
+   "AssetOptions",
+   "Attribute",
+   "AttributeType",
+   "AttributeValue",
+   "AwsCrtAsyncHttpClient",
+   "BigDecimal",
+   "BillingMode",
+   "ClientContext",
+   "ClientOverrideConfiguration",
+   "Code",
+   "CognitoIdentity",
+   "Collections",
+   "Collectors",
+   "Construct",
+   "Context",
+   "Dashboard",
+   "DeleteItemRequest",
+   "Duration",
+   "DynamoDbAsyncClient",
+   "Environment",
+   "EnvironmentVariableCredentialsProvider",
+   "ExecutionException",
+   "Function",
+   "GetItemRequest",
+   "GetItemResponse",
+   "GraphWidget",
+   "GraphWidgetView",
+   "HashMap",
+   "HttpApi",
+   "HttpLambdaIntegration",
+   "HttpMethod",
+   "IMetric",
+   "IOException",
+   "IWidget",
+   "JSONAssert",
+   "JSONCompareMode",
+   "JSONException",
+   "JsonProcessingException",
+   "LambdaLogger",
+   "List",
+   "Logger",
+   "LoggerFactory",
+   "Map",
+   "MathExpression",
+   "MetricOptions",
+   "ObjectMapper",
+   "Optional",
+   "PutItemRequest",
+   "Region",
+   "RequestHandler",
+   "RetentionDays",
+   "RoundingMode",
+   "Runtime",
+   "ScanRequest",
+   "ScanResponse",
+   "SdkSystemSetting",
+   "Stack",
+   "StackProps",
+   "Table",
+   "Test",
+   "Tracing",
+   "TracingInterceptor"
+  ]
+ },
+ "build": {
+  "modules": [
+   {
+    "file": "infrastructure/pom.xml",
+    "artifact": "infrastructure",
+    "version": "0.1",
+    "parent": "",
+    "java": "",
+    "spring_boot": "",
+    "kotlin": ""
+   },
+   {
+    "file": "pom.xml",
+    "artifact": "serverless-graalvm-demo",
+    "version": "1.0",
+    "parent": "",
+    "java": "",
+    "spring_boot": "",
+    "kotlin": ""
+   },
+   {
+    "file": "software/products/pom.xml",
+    "artifact": "products",
+    "version": "1.0",
+    "parent": "",
+    "java": "17",
+    "spring_boot": "",
+    "kotlin": ""
+   }
+  ],
+  "dependencies": [
+   "com.amazonaws:aws-lambda-java-core",
+   "com.amazonaws:aws-lambda-java-events",
+   "com.amazonaws:aws-lambda-java-runtime-interface-client",
+   "com.amazonaws:aws-xray-recorder-sdk-apache-http",
+   "com.amazonaws:aws-xray-recorder-sdk-aws-sdk",
+   "com.amazonaws:aws-xray-recorder-sdk-aws-sdk-instrumentor",
+   "com.amazonaws:aws-xray-recorder-sdk-aws-sdk-v2",
+   "com.amazonaws:aws-xray-recorder-sdk-core",
+   "org.assertj:assertj-core",
+   "org.graalvm.sdk:nativeimage",
+   "org.junit.jupiter:junit-jupiter",
+   "org.mockito:mockito-core",
+   "org.skyscreamer:jsonassert",
+   "org.slf4j:slf4j-simple",
+   "software.amazon.awscdk:aws-cdk-lib",
+   "software.amazon.awssdk:aws-crt-client",
+   "software.amazon.awssdk:dynamodb",
+   "software.constructs:constructs"
+  ]
+ },
+ "source": {
+  "commit": "8146742a52f9aa749afd42e2af7909e158329641",
+  "branch": "main",
+  "date": "2024-09-27",
+  "dirty": false,
+  "commits": 38,
+  "months": 12,
+  "hotspots": [],
+  "recent": []
+ },
+ "repos": [
+  {
+   "name": "serverless-graalvm-demo",
+   "prefix": "",
+   "files": 17,
+   "loc": 1120,
+   "kotlin_files": 0,
+   "source": {
+    "commit": "8146742a52f9aa749afd42e2af7909e158329641",
+    "branch": "main",
+    "date": "2024-09-27",
+    "dirty": false,
+    "commits": 38,
+    "months": 12,
+    "hotspots": [],
+    "recent": []
+   }
+  }
+ ],
+ "config_keys": {},
+ "links": [],
+ "item_shapes": {
+  "${PRODUCT_TABLE_NAME}": {
+   "keys": [
+    "PK"
+   ],
+   "attributes": {
+    "PK": "string",
+    "name": "string",
+    "price": "number"
+   }
+  }
+ },
+ "nodes": [
+  {
+   "id": "software.amazonaws.example.infrastructure.DashboardStack",
+   "kind": "type",
+   "type_kind": "class",
+   "name": "DashboardStack",
+   "package": "software.amazonaws.example.infrastructure",
+   "outer": null,
+   "file": "infrastructure/src/main/java/software/amazonaws/example/infrastructure/DashboardStack.java",
+   "line": 25,
+   "end_line": 100,
+   "test": false,
+   "abstract": false,
+   "annotations": [],
+   "doc": null,
+   "fields": {},
+   "external_supers": [
+    "Stack"
+   ],
+   "role": "other",
+   "supers_raw": [
+    "Stack"
+   ]
+  },
+  {
+   "id": "software.amazonaws.example.infrastructure.InfrastructureApp",
+   "kind": "type",
+   "type_kind": "class",
+   "name": "InfrastructureApp",
+   "package": "software.amazonaws.example.infrastructure",
+   "outer": null,
+   "file": "infrastructure/src/main/java/software/amazonaws/example/infrastructure/InfrastructureApp.java",
+   "line": 13,
+   "end_line": 36,
+   "test": false,
+   "abstract": false,
+   "annotations": [],
+   "doc": null,
+   "fields": {},
+   "external_supers": [],
+   "role": "other",
+   "supers_raw": []
+  },
+  {
+   "id": "software.amazonaws.example.infrastructure.InfrastructureStack",
+   "kind": "type",
+   "type_kind": "class",
+   "name": "InfrastructureStack",
+   "package": "software.amazonaws.example.infrastructure",
+   "outer": null,
+   "file": "infrastructure/src/main/java/software/amazonaws/example/infrastructure/InfrastructureStack.java",
+   "line": 29,
+   "end_line": 172,
+   "test": false,
+   "abstract": false,
+   "annotations": [],
+   "doc": null,
+   "fields": {
+    "functions": {
+     "type_raw": "List<Function>",
+     "static": false,
+     "annotations": [],
+     "type": "java.util.List"
+    }
+   },
+   "external_supers": [
+    "Stack"
+   ],
+   "role": "other",
+   "supers_raw": [
+    "Stack"
+   ]
+  },
+  {
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayDeleteProductRequestHandler",
+   "kind": "type",
+   "type_kind": "class",
+   "name": "ApiGatewayDeleteProductRequestHandler",
+   "package": "software.amazonaws.example.product.entrypoints",
+   "outer": null,
+   "file": "software/products/src/main/java/software/amazonaws/example/product/entrypoints/ApiGatewayDeleteProductRequestHandler.java",
+   "line": 19,
+   "end_line": 53,
+   "test": false,
+   "abstract": false,
+   "annotations": [],
+   "doc": null,
+   "fields": {
+    "logger": {
+     "type_raw": "Logger",
+     "static": true,
+     "annotations": [],
+     "type": "org.slf4j.Logger"
+    },
+    "productStore": {
+     "type_raw": "ProductStore",
+     "static": false,
+     "annotations": [],
+     "type": "software.amazonaws.example.product.store.ProductStore"
+    }
+   },
+   "external_supers": [
+    "RequestHandler<APIGatewayV2HTTPEvent, APIGatewayV2HTTPResponse>"
+   ],
+   "role": "other",
+   "supers_raw": [
+    "RequestHandler<APIGatewayV2HTTPEvent, APIGatewayV2HTTPResponse>"
+   ]
+  },
+  {
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandler",
+   "kind": "type",
+   "type_kind": "class",
+   "name": "ApiGatewayGetAllProductRequestHandler",
+   "package": "software.amazonaws.example.product.entrypoints",
+   "outer": null,
+   "file": "software/products/src/main/java/software/amazonaws/example/product/entrypoints/ApiGatewayGetAllProductRequestHandler.java",
+   "line": 22,
+   "end_line": 63,
+   "test": false,
+   "abstract": false,
+   "annotations": [],
+   "doc": null,
+   "fields": {
+    "logger": {
+     "type_raw": "Logger",
+     "static": true,
+     "annotations": [],
+     "type": "org.slf4j.Logger"
+    },
+    "objectMapper": {
+     "type_raw": "ObjectMapper",
+     "static": false,
+     "annotations": [],
+     "type": "com.fasterxml.jackson.databind.ObjectMapper"
+    },
+    "productStore": {
+     "type_raw": "ProductStore",
+     "static": false,
+     "annotations": [],
+     "type": "software.amazonaws.example.product.store.ProductStore"
+    }
+   },
+   "external_supers": [
+    "RequestHandler<APIGatewayV2HTTPEvent, APIGatewayV2HTTPResponse>"
+   ],
+   "role": "other",
+   "supers_raw": [
+    "RequestHandler<APIGatewayV2HTTPEvent, APIGatewayV2HTTPResponse>"
+   ]
+  },
+  {
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandler",
+   "kind": "type",
+   "type_kind": "class",
+   "name": "ApiGatewayGetProductRequestHandler",
+   "package": "software.amazonaws.example.product.entrypoints",
+   "outer": null,
+   "file": "software/products/src/main/java/software/amazonaws/example/product/entrypoints/ApiGatewayGetProductRequestHandler.java",
+   "line": 23,
+   "end_line": 74,
+   "test": false,
+   "abstract": false,
+   "annotations": [],
+   "doc": null,
+   "fields": {
+    "logger": {
+     "type_raw": "Logger",
+     "static": true,
+     "annotations": [],
+     "type": "org.slf4j.Logger"
+    },
+    "objectMapper": {
+     "type_raw": "ObjectMapper",
+     "static": false,
+     "annotations": [],
+     "type": "com.fasterxml.jackson.databind.ObjectMapper"
+    },
+    "productStore": {
+     "type_raw": "ProductStore",
+     "static": false,
+     "annotations": [],
+     "type": "software.amazonaws.example.product.store.ProductStore"
+    }
+   },
+   "external_supers": [
+    "RequestHandler<APIGatewayV2HTTPEvent, APIGatewayV2HTTPResponse>"
+   ],
+   "role": "other",
+   "supers_raw": [
+    "RequestHandler<APIGatewayV2HTTPEvent, APIGatewayV2HTTPResponse>"
+   ]
+  },
+  {
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler",
+   "kind": "type",
+   "type_kind": "class",
+   "name": "ApiGatewayPutProductRequestHandler",
+   "package": "software.amazonaws.example.product.entrypoints",
+   "outer": null,
+   "file": "software/products/src/main/java/software/amazonaws/example/product/entrypoints/ApiGatewayPutProductRequestHandler.java",
+   "line": 22,
+   "end_line": 93,
+   "test": false,
+   "abstract": false,
+   "annotations": [],
+   "doc": null,
+   "fields": {
+    "logger": {
+     "type_raw": "Logger",
+     "static": true,
+     "annotations": [],
+     "type": "org.slf4j.Logger"
+    },
+    "objectMapper": {
+     "type_raw": "ObjectMapper",
+     "static": false,
+     "annotations": [],
+     "type": "com.fasterxml.jackson.databind.ObjectMapper"
+    },
+    "productStore": {
+     "type_raw": "ProductStore",
+     "static": false,
+     "annotations": [],
+     "type": "software.amazonaws.example.product.store.ProductStore"
+    }
+   },
+   "external_supers": [
+    "RequestHandler<APIGatewayV2HTTPEvent, APIGatewayV2HTTPResponse>"
+   ],
+   "role": "other",
+   "supers_raw": [
+    "RequestHandler<APIGatewayV2HTTPEvent, APIGatewayV2HTTPResponse>"
+   ]
+  },
+  {
+   "id": "software.amazonaws.example.product.model.Product",
+   "kind": "type",
+   "type_kind": "class",
+   "name": "Product",
+   "package": "software.amazonaws.example.product.model",
+   "outer": null,
+   "file": "software/products/src/main/java/software/amazonaws/example/product/model/Product.java",
+   "line": 9,
+   "end_line": 56,
+   "test": false,
+   "abstract": false,
+   "annotations": [],
+   "doc": null,
+   "fields": {
+    "id": {
+     "type_raw": "String",
+     "static": false,
+     "annotations": [],
+     "type": "String"
+    },
+    "name": {
+     "type_raw": "String",
+     "static": false,
+     "annotations": [],
+     "type": "String"
+    },
+    "price": {
+     "type_raw": "BigDecimal",
+     "static": false,
+     "annotations": [],
+     "type": "java.math.BigDecimal"
+    }
+   },
+   "external_supers": [],
+   "role": "other",
+   "supers_raw": []
+  },
+  {
+   "id": "software.amazonaws.example.product.model.Products",
+   "kind": "type",
+   "type_kind": "class",
+   "name": "Products",
+   "package": "software.amazonaws.example.product.model",
+   "outer": null,
+   "file": "software/products/src/main/java/software/amazonaws/example/product/model/Products.java",
+   "line": 8,
+   "end_line": 26,
+   "test": false,
+   "abstract": false,
+   "annotations": [],
+   "doc": null,
+   "fields": {
+    "products": {
+     "type_raw": "List<Product>",
+     "static": false,
+     "annotations": [],
+     "type": "java.util.List"
+    }
+   },
+   "external_supers": [],
+   "role": "other",
+   "supers_raw": []
+  },
+  {
+   "id": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore",
+   "kind": "type",
+   "type_kind": "class",
+   "name": "DynamoDbProductStore",
+   "package": "software.amazonaws.example.product.store.dynamodb",
+   "outer": null,
+   "file": "software/products/src/main/java/software/amazonaws/example/product/store/dynamodb/DynamoDbProductStore.java",
+   "line": 33,
+   "end_line": 113,
+   "test": false,
+   "abstract": false,
+   "annotations": [],
+   "doc": null,
+   "fields": {
+    "logger": {
+     "type_raw": "Logger",
+     "static": true,
+     "annotations": [],
+     "type": "org.slf4j.Logger"
+    },
+    "PRODUCT_TABLE_NAME": {
+     "type_raw": "String",
+     "static": true,
+     "annotations": [],
+     "env": "PRODUCT_TABLE_NAME",
+     "type": "String"
+    },
+    "dynamoDbClient": {
+     "type_raw": "DynamoDbAsyncClient",
+     "static": false,
+     "annotations": [],
+     "type": "software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient"
+    }
+   },
+   "external_supers": [],
+   "role": "other",
+   "supers_raw": [
+    "ProductStore"
+   ]
+  },
+  {
+   "id": "software.amazonaws.example.product.store.dynamodb.ProductMapper",
+   "kind": "type",
+   "type_kind": "class",
+   "name": "ProductMapper",
+   "package": "software.amazonaws.example.product.store.dynamodb",
+   "outer": null,
+   "file": "software/products/src/main/java/software/amazonaws/example/product/store/dynamodb/ProductMapper.java",
+   "line": 13,
+   "end_line": 36,
+   "test": false,
+   "abstract": false,
+   "annotations": [],
+   "doc": null,
+   "fields": {
+    "PK": {
+     "type_raw": "String",
+     "static": true,
+     "annotations": [],
+     "value": "PK",
+     "type": "String"
+    },
+    "NAME": {
+     "type_raw": "String",
+     "static": true,
+     "annotations": [],
+     "value": "name",
+     "type": "String"
+    },
+    "PRICE": {
+     "type_raw": "String",
+     "static": true,
+     "annotations": [],
+     "value": "price",
+     "type": "String"
+    }
+   },
+   "external_supers": [],
+   "role": "other",
+   "supers_raw": []
+  },
+  {
+   "id": "software.amazonaws.example.product.store.ProductStore",
+   "kind": "type",
+   "type_kind": "interface",
+   "name": "ProductStore",
+   "package": "software.amazonaws.example.product.store",
+   "outer": null,
+   "file": "software/products/src/main/java/software/amazonaws/example/product/store/ProductStore.java",
+   "line": 11,
+   "end_line": 20,
+   "test": false,
+   "abstract": false,
+   "annotations": [],
+   "doc": null,
+   "fields": {},
+   "external_supers": [],
+   "role": "other",
+   "supers_raw": []
+  },
+  {
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandlerTest",
+   "kind": "type",
+   "type_kind": "class",
+   "name": "ApiGatewayGetAllProductRequestHandlerTest",
+   "package": "software.amazonaws.example.product.entrypoints",
+   "outer": null,
+   "file": "software/products/src/test/java/software/amazonaws/example/product/entrypoints/ApiGatewayGetAllProductRequestHandlerTest.java",
+   "line": 22,
+   "end_line": 51,
+   "test": true,
+   "abstract": false,
+   "annotations": [],
+   "doc": null,
+   "fields": {
+    "handler": {
+     "type_raw": "ApiGatewayGetAllProductRequestHandler",
+     "static": false,
+     "annotations": [],
+     "type": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandler"
+    },
+    "mockProductStore": {
+     "type_raw": "ProductStore",
+     "static": false,
+     "annotations": [],
+     "type": "software.amazonaws.example.product.store.ProductStore"
+    }
+   },
+   "external_supers": [],
+   "role": "other",
+   "supers_raw": []
+  },
+  {
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandlerTest",
+   "kind": "type",
+   "type_kind": "class",
+   "name": "ApiGatewayGetProductRequestHandlerTest",
+   "package": "software.amazonaws.example.product.entrypoints",
+   "outer": null,
+   "file": "software/products/src/test/java/software/amazonaws/example/product/entrypoints/ApiGatewayGetProductRequestHandlerTest.java",
+   "line": 22,
+   "end_line": 71,
+   "test": true,
+   "abstract": false,
+   "annotations": [],
+   "doc": null,
+   "fields": {
+    "handler": {
+     "type_raw": "ApiGatewayGetProductRequestHandler",
+     "static": false,
+     "annotations": [],
+     "type": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandler"
+    }
+   },
+   "external_supers": [],
+   "role": "other",
+   "supers_raw": []
+  },
+  {
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandlerTest",
+   "kind": "type",
+   "type_kind": "class",
+   "name": "ApiGatewayPutProductRequestHandlerTest",
+   "package": "software.amazonaws.example.product.entrypoints",
+   "outer": null,
+   "file": "software/products/src/test/java/software/amazonaws/example/product/entrypoints/ApiGatewayPutProductRequestHandlerTest.java",
+   "line": 17,
+   "end_line": 68,
+   "test": true,
+   "abstract": false,
+   "annotations": [],
+   "doc": null,
+   "fields": {
+    "handler": {
+     "type_raw": "ApiGatewayPutProductRequestHandler",
+     "static": false,
+     "annotations": [],
+     "type": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler"
+    },
+    "mockProductStore": {
+     "type_raw": "ProductStore",
+     "static": false,
+     "annotations": [],
+     "type": "software.amazonaws.example.product.store.ProductStore"
+    }
+   },
+   "external_supers": [],
+   "role": "other",
+   "supers_raw": []
+  },
+  {
+   "id": "software.amazonaws.example.product.entrypoints.StandardOutLambdaLogger",
+   "kind": "type",
+   "type_kind": "class",
+   "name": "StandardOutLambdaLogger",
+   "package": "software.amazonaws.example.product.entrypoints",
+   "outer": null,
+   "file": "software/products/src/test/java/software/amazonaws/example/product/entrypoints/StandardOutLambdaLogger.java",
+   "line": 8,
+   "end_line": 18,
+   "test": true,
+   "abstract": false,
+   "annotations": [],
+   "doc": null,
+   "fields": {},
+   "external_supers": [
+    "LambdaLogger"
+   ],
+   "role": "other",
+   "supers_raw": [
+    "LambdaLogger"
+   ]
+  },
+  {
+   "id": "software.amazonaws.example.product.entrypoints.TestContext",
+   "kind": "type",
+   "type_kind": "class",
+   "name": "TestContext",
+   "package": "software.amazonaws.example.product.entrypoints",
+   "outer": null,
+   "file": "software/products/src/test/java/software/amazonaws/example/product/entrypoints/TestContext.java",
+   "line": 11,
+   "end_line": 69,
+   "test": true,
+   "abstract": false,
+   "annotations": [],
+   "doc": null,
+   "fields": {
+    "lambdaLogger": {
+     "type_raw": "StandardOutLambdaLogger",
+     "static": false,
+     "annotations": [],
+     "type": "software.amazonaws.example.product.entrypoints.StandardOutLambdaLogger"
+    }
+   },
+   "external_supers": [
+    "Context"
+   ],
+   "role": "other",
+   "supers_raw": [
+    "Context"
+   ]
+  },
+  {
+   "name": "<init>",
+   "params": [
+    [
+     "parent",
+     "Construct"
+    ],
+    [
+     "id",
+     "String"
+    ],
+    [
+     "functions",
+     "List<Function>"
+    ]
+   ],
+   "returns": null,
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 27,
+   "end_line": 29,
+   "doc": null,
+   "id": "software.amazonaws.example.infrastructure.DashboardStack#<init>(Construct,String,List)",
+   "kind": "method",
+   "type": "software.amazonaws.example.infrastructure.DashboardStack"
+  },
+  {
+   "name": "<init>",
+   "params": [
+    [
+     "parent",
+     "Construct"
+    ],
+    [
+     "id",
+     "String"
+    ],
+    [
+     "props",
+     "StackProps"
+    ],
+    [
+     "functions",
+     "List<Function>"
+    ]
+   ],
+   "returns": null,
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 31,
+   "end_line": 99,
+   "doc": null,
+   "id": "software.amazonaws.example.infrastructure.DashboardStack#<init>(Construct,String,StackProps,List)",
+   "kind": "method",
+   "type": "software.amazonaws.example.infrastructure.DashboardStack"
+  },
+  {
+   "name": "main",
+   "params": [
+    [
+     "args",
+     "String[]"
+    ]
+   ],
+   "returns": "void",
+   "annotations": [],
+   "static": true,
+   "abstract": false,
+   "public": true,
+   "line": 14,
+   "end_line": 35,
+   "doc": null,
+   "id": "software.amazonaws.example.infrastructure.InfrastructureApp#main(String)",
+   "kind": "method",
+   "type": "software.amazonaws.example.infrastructure.InfrastructureApp",
+   "entry": {
+    "kind": "main"
+   }
+  },
+  {
+   "name": "<init>",
+   "params": [
+    [
+     "parent",
+     "Construct"
+    ],
+    [
+     "id",
+     "String"
+    ]
+   ],
+   "returns": null,
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 33,
+   "end_line": 35,
+   "doc": null,
+   "id": "software.amazonaws.example.infrastructure.InfrastructureStack#<init>(Construct,String)",
+   "kind": "method",
+   "type": "software.amazonaws.example.infrastructure.InfrastructureStack"
+  },
+  {
+   "name": "<init>",
+   "params": [
+    [
+     "parent",
+     "Construct"
+    ],
+    [
+     "id",
+     "String"
+    ],
+    [
+     "props",
+     "StackProps"
+    ]
+   ],
+   "returns": null,
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 37,
+   "end_line": 167,
+   "doc": null,
+   "id": "software.amazonaws.example.infrastructure.InfrastructureStack#<init>(Construct,String,StackProps)",
+   "kind": "method",
+   "type": "software.amazonaws.example.infrastructure.InfrastructureStack"
+  },
+  {
+   "name": "getFunctions",
+   "params": [],
+   "returns": "List<Function>",
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 169,
+   "end_line": 171,
+   "doc": null,
+   "id": "software.amazonaws.example.infrastructure.InfrastructureStack#getFunctions()",
+   "kind": "method",
+   "type": "software.amazonaws.example.infrastructure.InfrastructureStack"
+  },
+  {
+   "name": "handleRequest",
+   "params": [
+    [
+     "event",
+     "APIGatewayV2HTTPEvent"
+    ],
+    [
+     "context",
+     "Context"
+    ]
+   ],
+   "returns": "APIGatewayV2HTTPResponse",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 24,
+   "end_line": 52,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayDeleteProductRequestHandler#handleRequest(APIGatewayV2HTTPEvent,Context)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.ApiGatewayDeleteProductRequestHandler",
+   "entry": {
+    "kind": "lambda",
+    "detail": "APIGatewayV2HTTPEvent"
+   }
+  },
+  {
+   "name": "<init>",
+   "params": [],
+   "returns": null,
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 28,
+   "end_line": 30,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandler#<init>()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandler"
+  },
+  {
+   "name": "<init>",
+   "params": [
+    [
+     "productStore",
+     "ProductStore"
+    ]
+   ],
+   "returns": null,
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 32,
+   "end_line": 34,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandler#<init>(ProductStore)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandler"
+  },
+  {
+   "name": "handleRequest",
+   "params": [
+    [
+     "event",
+     "APIGatewayV2HTTPEvent"
+    ],
+    [
+     "context",
+     "Context"
+    ]
+   ],
+   "returns": "APIGatewayV2HTTPResponse",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 36,
+   "end_line": 62,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandler#handleRequest(APIGatewayV2HTTPEvent,Context)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandler",
+   "entry": {
+    "kind": "lambda",
+    "detail": "APIGatewayV2HTTPEvent"
+   }
+  },
+  {
+   "name": "<init>",
+   "params": [],
+   "returns": null,
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 29,
+   "end_line": 31,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandler#<init>()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandler"
+  },
+  {
+   "name": "<init>",
+   "params": [
+    [
+     "productStore",
+     "ProductStore"
+    ]
+   ],
+   "returns": null,
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 33,
+   "end_line": 35,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandler#<init>(ProductStore)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandler"
+  },
+  {
+   "name": "handleRequest",
+   "params": [
+    [
+     "event",
+     "APIGatewayV2HTTPEvent"
+    ],
+    [
+     "context",
+     "Context"
+    ]
+   ],
+   "returns": "APIGatewayV2HTTPResponse",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 37,
+   "end_line": 73,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandler#handleRequest(APIGatewayV2HTTPEvent,Context)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandler",
+   "entry": {
+    "kind": "lambda",
+    "detail": "APIGatewayV2HTTPEvent"
+   }
+  },
+  {
+   "name": "<init>",
+   "params": [],
+   "returns": null,
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 28,
+   "end_line": 30,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler#<init>()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler"
+  },
+  {
+   "name": "<init>",
+   "params": [
+    [
+     "productStore",
+     "ProductStore"
+    ]
+   ],
+   "returns": null,
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 32,
+   "end_line": 34,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler#<init>(ProductStore)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler"
+  },
+  {
+   "name": "handleRequest",
+   "params": [
+    [
+     "event",
+     "APIGatewayV2HTTPEvent"
+    ],
+    [
+     "context",
+     "Context"
+    ]
+   ],
+   "returns": "APIGatewayV2HTTPResponse",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 36,
+   "end_line": 92,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler#handleRequest(APIGatewayV2HTTPEvent,Context)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler",
+   "entry": {
+    "kind": "lambda",
+    "detail": "APIGatewayV2HTTPEvent"
+   }
+  },
+  {
+   "name": "<init>",
+   "params": [],
+   "returns": null,
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 15,
+   "end_line": 16,
+   "doc": null,
+   "id": "software.amazonaws.example.product.model.Product#<init>()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.model.Product"
+  },
+  {
+   "name": "<init>",
+   "params": [
+    [
+     "id",
+     "String"
+    ],
+    [
+     "name",
+     "String"
+    ],
+    [
+     "price",
+     "BigDecimal"
+    ]
+   ],
+   "returns": null,
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 18,
+   "end_line": 22,
+   "doc": null,
+   "id": "software.amazonaws.example.product.model.Product#<init>(String,String,BigDecimal)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.model.Product"
+  },
+  {
+   "name": "getId",
+   "params": [],
+   "returns": "String",
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 24,
+   "end_line": 26,
+   "doc": null,
+   "id": "software.amazonaws.example.product.model.Product#getId()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.model.Product"
+  },
+  {
+   "name": "setId",
+   "params": [
+    [
+     "id",
+     "String"
+    ]
+   ],
+   "returns": "void",
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 28,
+   "end_line": 30,
+   "doc": null,
+   "id": "software.amazonaws.example.product.model.Product#setId(String)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.model.Product"
+  },
+  {
+   "name": "getName",
+   "params": [],
+   "returns": "String",
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 32,
+   "end_line": 34,
+   "doc": null,
+   "id": "software.amazonaws.example.product.model.Product#getName()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.model.Product"
+  },
+  {
+   "name": "setName",
+   "params": [
+    [
+     "name",
+     "String"
+    ]
+   ],
+   "returns": "void",
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 36,
+   "end_line": 38,
+   "doc": null,
+   "id": "software.amazonaws.example.product.model.Product#setName(String)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.model.Product"
+  },
+  {
+   "name": "getPrice",
+   "params": [],
+   "returns": "BigDecimal",
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 40,
+   "end_line": 42,
+   "doc": null,
+   "id": "software.amazonaws.example.product.model.Product#getPrice()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.model.Product"
+  },
+  {
+   "name": "setPrice",
+   "params": [
+    [
+     "price",
+     "BigDecimal"
+    ]
+   ],
+   "returns": "void",
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 44,
+   "end_line": 46,
+   "doc": null,
+   "id": "software.amazonaws.example.product.model.Product#setPrice(BigDecimal)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.model.Product"
+  },
+  {
+   "name": "toString",
+   "params": [],
+   "returns": "String",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 48,
+   "end_line": 55,
+   "doc": null,
+   "id": "software.amazonaws.example.product.model.Product#toString()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.model.Product"
+  },
+  {
+   "name": "<init>",
+   "params": [],
+   "returns": null,
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 12,
+   "end_line": 13,
+   "doc": null,
+   "id": "software.amazonaws.example.product.model.Products#<init>()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.model.Products"
+  },
+  {
+   "name": "<init>",
+   "params": [
+    [
+     "products",
+     "List<Product>"
+    ]
+   ],
+   "returns": null,
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 15,
+   "end_line": 17,
+   "doc": null,
+   "id": "software.amazonaws.example.product.model.Products#<init>(List)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.model.Products"
+  },
+  {
+   "name": "getProducts",
+   "params": [],
+   "returns": "List<Product>",
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 19,
+   "end_line": 21,
+   "doc": null,
+   "id": "software.amazonaws.example.product.model.Products#getProducts()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.model.Products"
+  },
+  {
+   "name": "setProducts",
+   "params": [
+    [
+     "products",
+     "List<Product>"
+    ]
+   ],
+   "returns": "void",
+   "annotations": [],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 23,
+   "end_line": 25,
+   "doc": null,
+   "id": "software.amazonaws.example.product.model.Products#setProducts(List)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.model.Products"
+  },
+  {
+   "name": "getProduct",
+   "params": [
+    [
+     "id",
+     "String"
+    ]
+   ],
+   "returns": "Optional<Product>",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 47,
+   "end_line": 64,
+   "doc": null,
+   "id": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore#getProduct(String)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore",
+   "overrides": true,
+   "sql": [
+    {
+     "op": "DYNAMODB READ",
+     "tables": [
+      "${PRODUCT_TABLE_NAME}"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "putProduct",
+   "params": [
+    [
+     "product",
+     "Product"
+    ]
+   ],
+   "returns": "void",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 66,
+   "end_line": 76,
+   "doc": null,
+   "id": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore#putProduct(Product)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore",
+   "overrides": true,
+   "sql": [
+    {
+     "op": "DYNAMODB WRITE",
+     "tables": [
+      "${PRODUCT_TABLE_NAME}"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "deleteProduct",
+   "params": [
+    [
+     "id",
+     "String"
+    ]
+   ],
+   "returns": "void",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 78,
+   "end_line": 88,
+   "doc": null,
+   "id": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore#deleteProduct(String)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore",
+   "overrides": true,
+   "sql": [
+    {
+     "op": "DYNAMODB WRITE",
+     "tables": [
+      "${PRODUCT_TABLE_NAME}"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "getAllProduct",
+   "params": [],
+   "returns": "Products",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 90,
+   "end_line": 112,
+   "doc": null,
+   "id": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore#getAllProduct()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore",
+   "overrides": true,
+   "sql": [
+    {
+     "op": "DYNAMODB READ",
+     "tables": [
+      "${PRODUCT_TABLE_NAME}"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "productFromDynamoDB",
+   "params": [
+    [
+     "items",
+     "Map<String, AttributeValue>"
+    ]
+   ],
+   "returns": "Product",
+   "annotations": [],
+   "static": true,
+   "abstract": false,
+   "public": true,
+   "line": 19,
+   "end_line": 26,
+   "doc": null,
+   "id": "software.amazonaws.example.product.store.dynamodb.ProductMapper#productFromDynamoDB(Map)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.store.dynamodb.ProductMapper"
+  },
+  {
+   "name": "productToDynamoDb",
+   "params": [
+    [
+     "product",
+     "Product"
+    ]
+   ],
+   "returns": "Map<String, AttributeValue>",
+   "annotations": [],
+   "static": true,
+   "abstract": false,
+   "public": true,
+   "line": 28,
+   "end_line": 35,
+   "doc": null,
+   "id": "software.amazonaws.example.product.store.dynamodb.ProductMapper#productToDynamoDb(Product)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.store.dynamodb.ProductMapper"
+  },
+  {
+   "name": "getProduct",
+   "params": [
+    [
+     "id",
+     "String"
+    ]
+   ],
+   "returns": "Optional<Product>",
+   "annotations": [],
+   "static": false,
+   "abstract": true,
+   "public": true,
+   "line": 13,
+   "end_line": 13,
+   "doc": null,
+   "id": "software.amazonaws.example.product.store.ProductStore#getProduct(String)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.store.ProductStore"
+  },
+  {
+   "name": "putProduct",
+   "params": [
+    [
+     "product",
+     "Product"
+    ]
+   ],
+   "returns": "void",
+   "annotations": [],
+   "static": false,
+   "abstract": true,
+   "public": true,
+   "line": 15,
+   "end_line": 15,
+   "doc": null,
+   "id": "software.amazonaws.example.product.store.ProductStore#putProduct(Product)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.store.ProductStore"
+  },
+  {
+   "name": "deleteProduct",
+   "params": [
+    [
+     "id",
+     "String"
+    ]
+   ],
+   "returns": "void",
+   "annotations": [],
+   "static": false,
+   "abstract": true,
+   "public": true,
+   "line": 17,
+   "end_line": 17,
+   "doc": null,
+   "id": "software.amazonaws.example.product.store.ProductStore#deleteProduct(String)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.store.ProductStore"
+  },
+  {
+   "name": "getAllProduct",
+   "params": [],
+   "returns": "Products",
+   "annotations": [],
+   "static": false,
+   "abstract": true,
+   "public": true,
+   "line": 19,
+   "end_line": 19,
+   "doc": null,
+   "id": "software.amazonaws.example.product.store.ProductStore#getAllProduct()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.store.ProductStore"
+  },
+  {
+   "name": "test",
+   "params": [],
+   "returns": "void",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 28,
+   "end_line": 50,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandlerTest#test()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandlerTest"
+  },
+  {
+   "name": "testGetForExistingProduct",
+   "params": [],
+   "returns": "void",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 26,
+   "end_line": 49,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandlerTest#testGetForExistingProduct()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandlerTest"
+  },
+  {
+   "name": "testGetForNonExistingProduct",
+   "params": [],
+   "returns": "void",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 51,
+   "end_line": 70,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandlerTest#testGetForNonExistingProduct()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandlerTest"
+  },
+  {
+   "name": "testValidRequest",
+   "params": [],
+   "returns": "void",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 23,
+   "end_line": 42,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandlerTest#testValidRequest()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandlerTest"
+  },
+  {
+   "name": "testRequestBodyNull",
+   "params": [],
+   "returns": "void",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 44,
+   "end_line": 54,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandlerTest#testRequestBodyNull()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandlerTest"
+  },
+  {
+   "name": "testRequestBodyEmpty",
+   "params": [],
+   "returns": "void",
+   "annotations": [
+    {
+     "name": "Test",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 56,
+   "end_line": 67,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandlerTest#testRequestBodyEmpty()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandlerTest"
+  },
+  {
+   "name": "log",
+   "params": [
+    [
+     "s",
+     "String"
+    ]
+   ],
+   "returns": "void",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 9,
+   "end_line": 12,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.StandardOutLambdaLogger#log(String)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.StandardOutLambdaLogger"
+  },
+  {
+   "name": "log",
+   "params": [
+    [
+     "bytes",
+     "byte[]"
+    ]
+   ],
+   "returns": "void",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 14,
+   "end_line": 17,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.StandardOutLambdaLogger#log(byte)",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.StandardOutLambdaLogger"
+  },
+  {
+   "name": "getAwsRequestId",
+   "params": [],
+   "returns": "String",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 15,
+   "end_line": 18,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.TestContext#getAwsRequestId()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.TestContext"
+  },
+  {
+   "name": "getLogGroupName",
+   "params": [],
+   "returns": "String",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 20,
+   "end_line": 23,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.TestContext#getLogGroupName()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.TestContext"
+  },
+  {
+   "name": "getLogStreamName",
+   "params": [],
+   "returns": "String",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 25,
+   "end_line": 28,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.TestContext#getLogStreamName()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.TestContext"
+  },
+  {
+   "name": "getFunctionName",
+   "params": [],
+   "returns": "String",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 30,
+   "end_line": 33,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.TestContext#getFunctionName()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.TestContext"
+  },
+  {
+   "name": "getFunctionVersion",
+   "params": [],
+   "returns": "String",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 35,
+   "end_line": 38,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.TestContext#getFunctionVersion()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.TestContext"
+  },
+  {
+   "name": "getInvokedFunctionArn",
+   "params": [],
+   "returns": "String",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 40,
+   "end_line": 43,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.TestContext#getInvokedFunctionArn()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.TestContext"
+  },
+  {
+   "name": "getIdentity",
+   "params": [],
+   "returns": "CognitoIdentity",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 45,
+   "end_line": 48,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.TestContext#getIdentity()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.TestContext"
+  },
+  {
+   "name": "getClientContext",
+   "params": [],
+   "returns": "ClientContext",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 50,
+   "end_line": 53,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.TestContext#getClientContext()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.TestContext"
+  },
+  {
+   "name": "getRemainingTimeInMillis",
+   "params": [],
+   "returns": "int",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 55,
+   "end_line": 58,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.TestContext#getRemainingTimeInMillis()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.TestContext"
+  },
+  {
+   "name": "getMemoryLimitInMB",
+   "params": [],
+   "returns": "int",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 60,
+   "end_line": 63,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.TestContext#getMemoryLimitInMB()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.TestContext"
+  },
+  {
+   "name": "getLogger",
+   "params": [],
+   "returns": "LambdaLogger",
+   "annotations": [
+    {
+     "name": "Override",
+     "args": {}
+    }
+   ],
+   "static": false,
+   "abstract": false,
+   "public": true,
+   "line": 65,
+   "end_line": 68,
+   "doc": null,
+   "id": "software.amazonaws.example.product.entrypoints.TestContext#getLogger()",
+   "kind": "method",
+   "type": "software.amazonaws.example.product.entrypoints.TestContext"
+  },
+  {
+   "id": "ext:com.fasterxml.jackson.databind.ObjectMapper#writeValueAsString",
+   "kind": "external",
+   "name": "writeValueAsString",
+   "type": "com.fasterxml.jackson.databind.ObjectMapper"
+  },
+  {
+   "id": "ext:com.fasterxml.jackson.databind.ObjectMapper#readValue",
+   "kind": "external",
+   "name": "readValue",
+   "type": "com.fasterxml.jackson.databind.ObjectMapper"
+  },
+  {
+   "id": "ext:software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient#getItem",
+   "kind": "external",
+   "name": "getItem",
+   "type": "software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient"
+  },
+  {
+   "id": "ext:software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient#putItem",
+   "kind": "external",
+   "name": "putItem",
+   "type": "software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient"
+  },
+  {
+   "id": "ext:software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient#deleteItem",
+   "kind": "external",
+   "name": "deleteItem",
+   "type": "software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient"
+  },
+  {
+   "id": "ext:software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient#scan",
+   "kind": "external",
+   "name": "scan",
+   "type": "software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient"
+  }
+ ],
+ "edges": [
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore",
+   "dst": "software.amazonaws.example.product.store.ProductStore",
+   "kind": "implements"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayDeleteProductRequestHandler",
+   "dst": "software.amazonaws.example.product.store.ProductStore",
+   "kind": "has_field",
+   "detail": "productStore"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandler",
+   "dst": "software.amazonaws.example.product.store.ProductStore",
+   "kind": "has_field",
+   "detail": "productStore"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandler",
+   "dst": "software.amazonaws.example.product.store.ProductStore",
+   "kind": "has_field",
+   "detail": "productStore"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler",
+   "dst": "software.amazonaws.example.product.store.ProductStore",
+   "kind": "has_field",
+   "detail": "productStore"
+  },
+  {
+   "src": "software.amazonaws.example.product.model.Products",
+   "dst": "software.amazonaws.example.product.model.Product",
+   "kind": "has_field",
+   "detail": "products"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandlerTest",
+   "dst": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandler",
+   "kind": "has_field",
+   "detail": "handler"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandlerTest",
+   "dst": "software.amazonaws.example.product.store.ProductStore",
+   "kind": "has_field",
+   "detail": "mockProductStore"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandlerTest",
+   "dst": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandler",
+   "kind": "has_field",
+   "detail": "handler"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandlerTest",
+   "dst": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler",
+   "kind": "has_field",
+   "detail": "handler"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandlerTest",
+   "dst": "software.amazonaws.example.product.store.ProductStore",
+   "kind": "has_field",
+   "detail": "mockProductStore"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.TestContext",
+   "dst": "software.amazonaws.example.product.entrypoints.StandardOutLambdaLogger",
+   "kind": "has_field",
+   "detail": "lambdaLogger"
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore#getProduct(String)",
+   "dst": "software.amazonaws.example.product.store.ProductStore#getProduct(String)",
+   "kind": "overrides"
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore#putProduct(Product)",
+   "dst": "software.amazonaws.example.product.store.ProductStore#putProduct(Product)",
+   "kind": "overrides"
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore#deleteProduct(String)",
+   "dst": "software.amazonaws.example.product.store.ProductStore#deleteProduct(String)",
+   "kind": "overrides"
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore#getAllProduct()",
+   "dst": "software.amazonaws.example.product.store.ProductStore#getAllProduct()",
+   "kind": "overrides"
+  },
+  {
+   "src": "software.amazonaws.example.infrastructure.InfrastructureApp#main(String)",
+   "dst": "software.amazonaws.example.infrastructure.InfrastructureStack",
+   "kind": "instantiates",
+   "line": 17
+  },
+  {
+   "src": "software.amazonaws.example.infrastructure.InfrastructureApp#main(String)",
+   "dst": "software.amazonaws.example.infrastructure.InfrastructureStack#getFunctions()",
+   "kind": "calls",
+   "line": 24,
+   "detail": "()"
+  },
+  {
+   "src": "software.amazonaws.example.infrastructure.InfrastructureApp#main(String)",
+   "dst": "software.amazonaws.example.infrastructure.DashboardStack",
+   "kind": "instantiates",
+   "line": 26
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayDeleteProductRequestHandler#handleRequest(APIGatewayV2HTTPEvent,Context)",
+   "dst": "software.amazonaws.example.product.store.ProductStore#deleteProduct(String)",
+   "kind": "calls",
+   "line": 37,
+   "detail": "(id)"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandler#<init>()",
+   "dst": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore",
+   "kind": "instantiates",
+   "line": 29
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandler#handleRequest(APIGatewayV2HTTPEvent,Context)",
+   "dst": "software.amazonaws.example.product.store.ProductStore#getAllProduct()",
+   "kind": "calls",
+   "line": 40,
+   "detail": "()"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandler#handleRequest(APIGatewayV2HTTPEvent,Context)",
+   "dst": "ext:com.fasterxml.jackson.databind.ObjectMapper#writeValueAsString",
+   "kind": "calls",
+   "line": 54,
+   "detail": "(products)"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandler#<init>()",
+   "dst": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore",
+   "kind": "instantiates",
+   "line": 30
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandler#handleRequest(APIGatewayV2HTTPEvent,Context)",
+   "dst": "software.amazonaws.example.product.store.ProductStore#getProduct(String)",
+   "kind": "calls",
+   "line": 51,
+   "detail": "(id)"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandler#handleRequest(APIGatewayV2HTTPEvent,Context)",
+   "dst": "ext:com.fasterxml.jackson.databind.ObjectMapper#writeValueAsString",
+   "kind": "calls",
+   "line": 66,
+   "detail": "(product.get())"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler#<init>()",
+   "dst": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore",
+   "kind": "instantiates",
+   "line": 29
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler#handleRequest(APIGatewayV2HTTPEvent,Context)",
+   "dst": "ext:com.fasterxml.jackson.databind.ObjectMapper#readValue",
+   "kind": "calls",
+   "line": 59,
+   "detail": "(event.getBody(), Product.class)"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler#handleRequest(APIGatewayV2HTTPEvent,Context)",
+   "dst": "software.amazonaws.example.product.model.Product#getId()",
+   "kind": "calls",
+   "line": 68,
+   "detail": "()"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler#handleRequest(APIGatewayV2HTTPEvent,Context)",
+   "dst": "software.amazonaws.example.product.store.ProductStore#putProduct(Product)",
+   "kind": "calls",
+   "line": 79,
+   "detail": "(product)"
+  },
+  {
+   "src": "software.amazonaws.example.product.model.Product#<init>(String,String,BigDecimal)",
+   "dst": "software.amazonaws.example.product.model.Product#setPrice(BigDecimal)",
+   "kind": "calls",
+   "line": 21,
+   "detail": "(this.price = price)"
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore#getProduct(String)",
+   "dst": "ext:software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient#getItem",
+   "kind": "calls",
+   "line": 50,
+   "detail": "(GetItemRequest.builder() .key(Map.of(\"PK\", AttributeValue.builder().s(id).build())) .tableName(PROD"
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore#getProduct(String)",
+   "dst": "software.amazonaws.example.product.store.dynamodb.ProductMapper#productFromDynamoDB(Map)",
+   "kind": "calls",
+   "line": 56,
+   "detail": "(getItemResponse.item())"
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore#putProduct(Product)",
+   "dst": "ext:software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient#putItem",
+   "kind": "calls",
+   "line": 69,
+   "detail": "(PutItemRequest.builder() .tableName(PRODUCT_TABLE_NAME) .item(ProductMapper.productToDynamoDb(produ"
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore#putProduct(Product)",
+   "dst": "software.amazonaws.example.product.store.dynamodb.ProductMapper#productToDynamoDb(Product)",
+   "kind": "calls",
+   "line": 71,
+   "detail": "(product)"
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore#deleteProduct(String)",
+   "dst": "ext:software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient#deleteItem",
+   "kind": "calls",
+   "line": 81,
+   "detail": "(DeleteItemRequest.builder() .tableName(PRODUCT_TABLE_NAME) .key(Map.of(\"PK\", AttributeValue.builder"
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore#getAllProduct()",
+   "dst": "ext:software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient#scan",
+   "kind": "calls",
+   "line": 93,
+   "detail": "(ScanRequest.builder() .tableName(PRODUCT_TABLE_NAME) .limit(20) .build())"
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore#getAllProduct()",
+   "dst": "software.amazonaws.example.product.store.dynamodb.ProductMapper#productFromDynamoDB(Map)",
+   "kind": "calls",
+   "line": 104,
+   "detail": "(item)"
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.DynamoDbProductStore#getAllProduct()",
+   "dst": "software.amazonaws.example.product.model.Products",
+   "kind": "instantiates",
+   "line": 107
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.ProductMapper#productFromDynamoDB(Map)",
+   "dst": "software.amazonaws.example.product.model.Product",
+   "kind": "instantiates",
+   "line": 20
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.ProductMapper#productFromDynamoDB(Map)",
+   "dst": "software.amazonaws.example.product.model.Product#setId(String)",
+   "kind": "calls",
+   "line": 21,
+   "detail": "(items.get(PK).s())"
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.ProductMapper#productFromDynamoDB(Map)",
+   "dst": "software.amazonaws.example.product.model.Product#setName(String)",
+   "kind": "calls",
+   "line": 22,
+   "detail": "(items.get(NAME).s())"
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.ProductMapper#productFromDynamoDB(Map)",
+   "dst": "software.amazonaws.example.product.model.Product#setPrice(BigDecimal)",
+   "kind": "calls",
+   "line": 23,
+   "detail": "(new BigDecimal(items.get(PRICE).n()))"
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.ProductMapper#productToDynamoDb(Product)",
+   "dst": "software.amazonaws.example.product.model.Product#getId()",
+   "kind": "calls",
+   "line": 30,
+   "detail": "()"
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.ProductMapper#productToDynamoDb(Product)",
+   "dst": "software.amazonaws.example.product.model.Product#getName()",
+   "kind": "calls",
+   "line": 31,
+   "detail": "()"
+  },
+  {
+   "src": "software.amazonaws.example.product.store.dynamodb.ProductMapper#productToDynamoDb(Product)",
+   "dst": "software.amazonaws.example.product.model.Product#getPrice()",
+   "kind": "calls",
+   "line": 32,
+   "detail": "()"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandlerTest#test()",
+   "dst": "software.amazonaws.example.product.model.Product",
+   "kind": "instantiates",
+   "line": 30
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandlerTest#test()",
+   "dst": "software.amazonaws.example.product.store.ProductStore#getAllProduct()",
+   "kind": "calls",
+   "line": 32,
+   "detail": "()"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandlerTest#test()",
+   "dst": "software.amazonaws.example.product.model.Products",
+   "kind": "instantiates",
+   "line": 32
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandlerTest#test()",
+   "dst": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandler",
+   "kind": "instantiates",
+   "line": 34
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandlerTest#test()",
+   "dst": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandler#handleRequest(APIGatewayV2HTTPEvent,Context)",
+   "kind": "calls",
+   "line": 37,
+   "detail": "(event, new TestContext())"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetAllProductRequestHandlerTest#test()",
+   "dst": "software.amazonaws.example.product.entrypoints.TestContext",
+   "kind": "instantiates",
+   "line": 37
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandlerTest#testGetForExistingProduct()",
+   "dst": "software.amazonaws.example.product.model.Product",
+   "kind": "instantiates",
+   "line": 29
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandlerTest#testGetForExistingProduct()",
+   "dst": "software.amazonaws.example.product.store.ProductStore#getProduct(String)",
+   "kind": "calls",
+   "line": 31,
+   "detail": "(\"3d22f23b-1e74-4291-a6e9-4ab53c15cd77\")"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandlerTest#testGetForExistingProduct()",
+   "dst": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandler",
+   "kind": "instantiates",
+   "line": 33
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandlerTest#testGetForExistingProduct()",
+   "dst": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandler#handleRequest(APIGatewayV2HTTPEvent,Context)",
+   "kind": "calls",
+   "line": 38,
+   "detail": "(event, new TestContext())"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandlerTest#testGetForExistingProduct()",
+   "dst": "software.amazonaws.example.product.entrypoints.TestContext",
+   "kind": "instantiates",
+   "line": 38
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandlerTest#testGetForNonExistingProduct()",
+   "dst": "software.amazonaws.example.product.store.ProductStore#getProduct(String)",
+   "kind": "calls",
+   "line": 54,
+   "detail": "(\"3d22f23b-1e74-4291-a6e9-4ab53c15cd77\")"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandlerTest#testGetForNonExistingProduct()",
+   "dst": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandler",
+   "kind": "instantiates",
+   "line": 56
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandlerTest#testGetForNonExistingProduct()",
+   "dst": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandler#handleRequest(APIGatewayV2HTTPEvent,Context)",
+   "kind": "calls",
+   "line": 61,
+   "detail": "(event, new TestContext())"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayGetProductRequestHandlerTest#testGetForNonExistingProduct()",
+   "dst": "software.amazonaws.example.product.entrypoints.TestContext",
+   "kind": "instantiates",
+   "line": 61
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandlerTest#testValidRequest()",
+   "dst": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler",
+   "kind": "instantiates",
+   "line": 27
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandlerTest#testValidRequest()",
+   "dst": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler#handleRequest(APIGatewayV2HTTPEvent,Context)",
+   "kind": "calls",
+   "line": 38,
+   "detail": "(event, new TestContext())"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandlerTest#testValidRequest()",
+   "dst": "software.amazonaws.example.product.entrypoints.TestContext",
+   "kind": "instantiates",
+   "line": 38
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandlerTest#testRequestBodyNull()",
+   "dst": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler",
+   "kind": "instantiates",
+   "line": 46
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandlerTest#testRequestBodyNull()",
+   "dst": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler#handleRequest(APIGatewayV2HTTPEvent,Context)",
+   "kind": "calls",
+   "line": 51,
+   "detail": "(event, new TestContext())"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandlerTest#testRequestBodyNull()",
+   "dst": "software.amazonaws.example.product.entrypoints.TestContext",
+   "kind": "instantiates",
+   "line": 51
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandlerTest#testRequestBodyEmpty()",
+   "dst": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler",
+   "kind": "instantiates",
+   "line": 58
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandlerTest#testRequestBodyEmpty()",
+   "dst": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandler#handleRequest(APIGatewayV2HTTPEvent,Context)",
+   "kind": "calls",
+   "line": 64,
+   "detail": "(event, new TestContext())"
+  },
+  {
+   "src": "software.amazonaws.example.product.entrypoints.ApiGatewayPutProductRequestHandlerTest#testRequestBodyEmpty()",
+   "dst": "software.amazonaws.example.product.entrypoints.TestContext",
+   "kind": "instantiates",
+   "line": 64
+  }
+ ]
+}

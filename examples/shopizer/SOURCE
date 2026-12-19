@@ -1,0 +1,4 @@
+repo: https://github.com/shopizer-ecommerce/shopizer
+commit: 6a4a0a65a3408ee8f62597b51d1b3aac24b77dee
+skill: /codebase-docs:spring
+license: Apache-2.0 (the excerpts in prompt.md and digest-*.md are Shopizer's code)
