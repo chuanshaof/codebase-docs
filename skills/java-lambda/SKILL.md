@@ -22,8 +22,8 @@ this skill reads Java and Kotlin only.
 the docs for people straight in it (`0-overview.md` ... `6-integrations.md`, `reference/`), and the working files
 (`graph.json`, digest, `prompt.md`, `answer.md`, `citations.md`) out of sight in `<out>/.work/`. Write nothing else in
 the repo. A new folder gets its own `.gitignore` (step 2), so nothing in it is committed by accident: `prompt.md` holds
-source excerpts. If `<out>` holds a `docs/` folder or a `graph.json` from an older version of this skill, tell the user
-they are stale and ask before deleting them.
+source excerpts. If the top of `<out>` holds files from an older version of this skill (a `docs/` folder, `graph.json`,
+`digest-*.md`, `prompt.md`, `answer.md`, `citations.md`), name them to the user as stale and ask before deleting them.
 
 Run these steps in order. Tell the user one line per step. Stop and report on any ERROR line.
 Never edit, commit or push the plugin's own files (`${CLAUDE_PLUGIN_ROOT}`): if the tool looks wrong (a crash, a real
