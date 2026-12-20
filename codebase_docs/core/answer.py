@@ -21,6 +21,8 @@ FIELDS = [
     ('overview.uses', 'pairs', 8, '"- <Database, Payments, Mail, Files, Search...>: <the products, when the digest shows them>", '
                                   'one line per thing it uses.'),
     ('overview.features', 'list', 8, 'Main features, a few words each, plain words.'),
+    ('overview.terms', 'pairs', 8, '"- <term>: what it means here, in plain words". Words a newcomer meets in this code and '
+                                   'these pages that are specific to the business or to this codebase (its own layer names).'),
     ('overview.modules', 'pairs', 10, '"- <build module or top-level package>: what it holds".'),
     ('overview.start_files', 'pairs', 4, '"- <full file path>: why open it first, in a few words".'),
     ('architecture.summary', 'text', 60, 'How the code is organised and how a request moves through it.'),
