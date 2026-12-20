@@ -1,20 +1,28 @@
 # Integrations and configuration
 Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md) > [2-data-model](2-data-model.md) > [3-flows](3-flows.md) > [4-risks](4-risks.md) | Look up: [5-api](5-api.md) · [6-integrations](6-integrations.md)
 
+**On this page:**
+1. [Outside calls](#outside-calls): the outside systems the code talks to, and which classes call them
+2. [Messaging, schedules, startup](#messaging-schedules-startup): code that runs without an HTTP request
+3. [Configuration keys by file](#configuration-keys-by-file): which settings each config file sets, grouped by their first word
+4. [Classes that read config](#classes-that-read-config): which class uses which setting
+5. [Classes that run only under a profile or setting](#classes-that-run-only-under-a-profile-or-setting): classes that are on or off depending on the profile or a setting
+6. [Build](#build): modules, versions and libraries
+
 Outside systems the code calls, found from library calls on fields. Config values are never read, only key names.
 
 ## Outside calls
-| library class | methods | called from |
-|---|---|---|
-| `com.amazonaws.services.s3.AmazonS3` | createBucket, deleteObject, doesBucketExistV2, getObject, listBuckets, listObjectsV2, putObject | S3ProductContentFileManager, S3StaticContentAssetsManagerImpl |
-| `com.amazonaws.services.s3.model.AmazonS3Exception` | getErrorMessage | S3ProductContentFileManager, S3StaticContentAssetsManagerImpl |
-| `com.amazonaws.services.simpleemail.AmazonSimpleEmailService` | sendEmail | SESEmailSenderImpl |
-| `com.maxmind.geoip2.DatabaseReader` | city | GeoLocationImpl |
-| `freemarker.template.Configuration` | getTemplate, setClassForTemplateLoading | DefaultEmailSenderImpl, SESEmailSenderImpl |
-| `modules.commons.search.SearchModule` | configure, delete, getDocument, index, searchKeywords, searchProducts | SearchServiceImpl |
-| `org.kie.api.KieServices` | getRepository, newKieBuilder, newKieContainer, newKieFileSystem | DroolsBeanFactory |
-| `org.springframework.data.jpa.repository.JpaRepository` | count, delete, findAll, flush, getOne, saveAll, saveAndFlush | SalesManagerEntityServiceImpl |
-| `org.springframework.mail.javamail.JavaMailSender` | send | DefaultEmailSenderImpl |
+| library class | package | methods | called from |
+|---|---|---|---|
+| `AmazonS3` | com.amazonaws.services.s3 | createBucket, deleteObject, doesBucketExistV2, getObject, listBuckets, listObjectsV2, putObject | S3ProductContentFileManager, S3StaticContentAssetsManagerImpl |
+| `AmazonS3Exception` | com.amazonaws.services.s3.model | getErrorMessage | S3ProductContentFileManager, S3StaticContentAssetsManagerImpl |
+| `AmazonSimpleEmailService` | com.amazonaws.services.simpleemail | sendEmail | SESEmailSenderImpl |
+| `Configuration` | freemarker.template | getTemplate, setClassForTemplateLoading | DefaultEmailSenderImpl, SESEmailSenderImpl |
+| `DatabaseReader` | com.maxmind.geoip2 | city | GeoLocationImpl |
+| `JavaMailSender` | org.springframework.mail.javamail | send | DefaultEmailSenderImpl |
+| `JpaRepository` | org.springframework.data.jpa.repository | count, delete, findAll, flush, getOne, saveAll, saveAndFlush | SalesManagerEntityServiceImpl |
+| `KieServices` | org.kie.api | getRepository, newKieBuilder, newKieContainer, newKieFileSystem | DroolsBeanFactory |
+| `SearchModule` | modules.commons.search | configure, delete, getDocument, index, searchKeywords, searchProducts | SearchServiceImpl |
 
 Not listed, because they run inside the application (framework and JDK): `ThreadLocal`, `Cache`, `ApplicationContext`, `ApplicationEventPublisher`, `Environment`, `ResourcePatternResolver`, `AuthenticationManager`, `UserDetailsService`, `PasswordEncoder`, `RedirectStrategy`, `RequestCache`.
 
@@ -25,38 +33,64 @@ Not listed, because they run inside the application (framework and JDK): `Thread
 | main |  | `ShopApplication.main` |
 
 ## Configuration keys by file
-### `sm-shop/src/test/resources/application-test.properties`
-`server.port`, `spring.jpa.properties.hibernate.default_schema`, `logging.level.org.hibernate.SQL`, `logging.level.com.zaxxer.hikari.HikariConfig`, `logging.level.org.hibernate.type.descriptor.sql.BasicBinder`, `logging.level.org.springframework`, `logging.level.com.shopizer`, `logging.level.org.hibernate`, `logging.level.org.apache.http`, `server.error.whitelabel.enabled`, `spring.servlet.multipart.max-file-size`, `spring.servlet.multipart.max-request-size`, `spring.main.allow-bean-definition-overriding`, `management.endpoints.enabled-by-default`, `management.endpoint.info.enabled`, `management.endpoint.health.enabled`, `management.endpoint.health.sensitive`, `management.endpoint.health.show-details`, `management.health.probes.enabled`, `management.endpoint.health.group.global.include`, `management.security.enabled`
-### `sm-shop/src/main/resources/application.properties`
-`server.port`, `spring.jpa.properties.hibernate.default_schema`, `logging.level.org.hibernate.SQL`, `logging.level.com.zaxxer.hikari.HikariConfig`, `logging.level.org.hibernate.type.descriptor.sql.BasicBinder`, `logging.level.org.springframework`, `logging.level.com.shopizer`, `logging.level.org.hibernate`, `logging.level.org.apache.http`, `server.error.whitelabel.enabled`, `spring.servlet.multipart.max-file-size`, `spring.servlet.multipart.max-request-size`, `spring.jpa.hibernate.use-new-id-generator-mappings`, `spring.main.allow-bean-definition-overriding`, `application-description`, `application-version`, `build.timestamp`, `management.endpoints.web.exposure.include`, `management.endpoint.health.show-details`, `management.endpoint.health.show-components`, `management.health.elasticsearch.enabled`, `management.health.mail.enabled`, `management.health.ping.enabled`
-### `sm-core/src/test/resources/application.properties`
-`spring.jpa.hibernate.use-new-id-generator-mappings`, `spring.main.allow-bean-definition-overriding`, `logging.level.org.springframework.web`, `logging.level.org.springframework.security`, `logging.level.com.shopizer`, `logging.level.org.hibernate`, `logging.level.org.apache.http.headers`, `logging.level.org.apache.http.client`, `logging.level.org.apache.http.impl`, `logging.level.org.apache.http.wire`, `logging.level.com.salesmanager`, `spring.jpa.properties.hibernate.default_schema`, `shopizer.test`
 
-## Classes that read config or switch on profiles
-| class | keys | condition |
-|---|---|---|
-| `ApplicationSearchConfiguration` | `search.*` |  |
-| `DataConfiguration` | `db.driverClass`, `db.jdbcUrl`, `db.user`, `db.password`, `hibernate.hbm2ddl.auto`, `hibernate.dialect`, `db.show.sql`, `db.preferredTestQuery`, `db.schema`, `db.preferredTestQuery`, `db.minPoolSize`, `db.maxPoolSize` |  |
-| `DroolsBeanFactory` | `config.shipping.rule.priceByDistance`, `config.shipping.rule.shippingModuleDecision` |  |
-| `IndexProductEventListener` | `search.noindex` |  |
-| `GCPCacheManagerImpl` | `config.cms.gcp.bucket` |  |
-| `EmailComponent` | `config.emailSender` |  |
-| `SESEmailSenderImpl` | `config.emailSender.region` |  |
-| `ShippingDistancePreProcessorImpl` | `config.shippingDistancePreProcessor.apiKey`, `config.shippingDistancePreProcessor.acceptedZones` |  |
-| `SearchServiceImpl` | `search.noindex` |  |
-| `LocationImageConfig` | `config.cms.contentUrl`, `config.cms.method`, `config.cms.static.path` |  |
-| `InitializationLoader` | `db.init.data` |  |
-| `AuthenticateCustomerApi` | `authToken.header` |  |
-| `AuthenticateUserApi` | `authToken.header` |  |
-| `MerchantConfigurationFacadeImpl` | `config.displayShipping` |  |
-| `ProductDefinitionFacadeImpl` |  | @Profile({ "default", "cloud", "gcp", "aws", "mysql", "local" }) |
-| `ProductFacadeImpl` |  | @Profile({ "default", "cloud", "gcp", "aws", "mysql" , "local" }) |
-| `ProductFacadeV2Impl` |  | @Profile({ "default", "cloud", "gcp", "aws", "mysql" , "local" }) |
-| `ProductInventoryFacadeImpl` |  | @Profile({ "default", "cloud", "gcp", "aws", "mysql", "local" }) |
-| `AuthenticationTokenFilter` | `authToken.header` |  |
-| `JWTTokenUtil` | `jwt.secret`, `jwt.expiration` |  |
-| `CustomAuthenticationManager` | `authToken.header` |  |
-| `CaptchaRequestUtils` | `config.recaptcha.secretKey` |  |
+### `sm-shop/src/main/resources/application.properties`
+
+| group | keys |
+|---|---|
+| `-` | `application-description`, `application-version` |
+| `build` | `timestamp` |
+| `logging` | `level.org.hibernate.SQL`, `level.com.zaxxer.hikari.HikariConfig`, `level.org.hibernate.type.descriptor.sql.BasicBinder`, `level.org.springframework`, `level.com.shopizer`, `level.org.hibernate`, `level.org.apache.http` |
+| `management` | `endpoints.web.exposure.include`, `endpoint.health.show-details`, `endpoint.health.show-components`, `health.elasticsearch.enabled`, `health.mail.enabled`, `health.ping.enabled` |
+| `server` | `port`, `error.whitelabel.enabled` |
+| `spring` | `jpa.properties.hibernate.default_schema`, `servlet.multipart.max-file-size`, `servlet.multipart.max-request-size`, `jpa.hibernate.use-new-id-generator-mappings`, `main.allow-bean-definition-overriding` |
+
+### `sm-core/src/test/resources/application.properties` (tests only)
+
+| group | keys |
+|---|---|
+| `logging` | `level.org.springframework.web`, `level.org.springframework.security`, `level.com.shopizer`, `level.org.hibernate`, `level.org.apache.http.headers`, `level.org.apache.http.client`, `level.org.apache.http.impl`, `level.org.apache.http.wire`, `level.com.salesmanager` |
+| `shopizer` | `test` |
+| `spring` | `jpa.hibernate.use-new-id-generator-mappings`, `main.allow-bean-definition-overriding`, `jpa.properties.hibernate.default_schema` |
+
+### `sm-shop/src/test/resources/application-test.properties` (tests only)
+
+| group | keys |
+|---|---|
+| `logging` | `level.org.hibernate.SQL`, `level.com.zaxxer.hikari.HikariConfig`, `level.org.hibernate.type.descriptor.sql.BasicBinder`, `level.org.springframework`, `level.com.shopizer`, `level.org.hibernate`, `level.org.apache.http` |
+| `management` | `endpoints.enabled-by-default`, `endpoint.info.enabled`, `endpoint.health.enabled`, `endpoint.health.sensitive`, `endpoint.health.show-details`, `health.probes.enabled`, `endpoint.health.group.global.include`, `security.enabled` |
+| `server` | `port`, `error.whitelabel.enabled` |
+| `spring` | `jpa.properties.hibernate.default_schema`, `servlet.multipart.max-file-size`, `servlet.multipart.max-request-size`, `main.allow-bean-definition-overriding` |
+
+## Classes that read config
+| class | keys |
+|---|---|
+| `ApplicationSearchConfiguration` | `search.*` |
+| `AuthenticateCustomerApi` | `authToken.header` |
+| `AuthenticateUserApi` | `authToken.header` |
+| `AuthenticationTokenFilter` | `authToken.header` |
+| `CaptchaRequestUtils` | `config.recaptcha.secretKey` |
+| `CustomAuthenticationManager` | `authToken.header` |
+| `DataConfiguration` | `db.driverClass`, `db.jdbcUrl`, `db.user`, `db.password`, `hibernate.hbm2ddl.auto`, `hibernate.dialect`, `db.show.sql`, `db.preferredTestQuery`, `db.schema`, `db.minPoolSize`, `db.maxPoolSize` |
+| `DroolsBeanFactory` | `config.shipping.rule.priceByDistance`, `config.shipping.rule.shippingModuleDecision` |
+| `EmailComponent` | `config.emailSender` |
+| `GCPCacheManagerImpl` | `config.cms.gcp.bucket` |
+| `IndexProductEventListener` | `search.noindex` |
+| `InitializationLoader` | `db.init.data` |
+| `JWTTokenUtil` | `jwt.secret`, `jwt.expiration` |
+| `LocationImageConfig` | `config.cms.contentUrl`, `config.cms.method`, `config.cms.static.path` |
+| `MerchantConfigurationFacadeImpl` | `config.displayShipping` |
+| `SESEmailSenderImpl` | `config.emailSender.region` |
+| `SearchServiceImpl` | `search.noindex` |
+| `ShippingDistancePreProcessorImpl` | `config.shippingDistancePreProcessor.apiKey`, `config.shippingDistancePreProcessor.acceptedZones` |
+
+## Classes that run only under a profile or setting
+| class | condition |
+|---|---|
+| `ProductDefinitionFacadeImpl` | `@Profile({ "default", "cloud", "gcp", "aws", "mysql", "local" })` |
+| `ProductFacadeImpl` | `@Profile({ "default", "cloud", "gcp", "aws", "mysql" , "local" })` |
+| `ProductFacadeV2Impl` | `@Profile({ "default", "cloud", "gcp", "aws", "mysql" , "local" })` |
+| `ProductInventoryFacadeImpl` | `@Profile({ "default", "cloud", "gcp", "aws", "mysql", "local" })` |
 
 ## Build
 | module | version | file |

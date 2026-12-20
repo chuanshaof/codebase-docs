@@ -564,6 +564,24 @@ def unused_md(G, dead_t, dead_m):
     return out[:-1]
 
 
+INT_PARTS = {'Outside calls': 'the outside systems the code talks to, and which classes call them',
+             'Messaging, schedules, startup': 'code that runs without an HTTP request',
+             'Links between services': 'calls between the services, matched by path or topic',
+             'Configuration keys by file': 'which settings each config file sets, grouped by their first word',
+             'Classes that read config': 'which class uses which setting',
+             'Classes that run only under a profile': 'classes that are on or off depending on the profile or a setting',
+             'Build': 'modules, versions and libraries'}
+
+
+def keys_table(keys):
+    """Config keys grouped by their first word: one row per group, the rest of each key listed."""
+    groups = defaultdict(list)
+    for k in dict.fromkeys(keys):
+        head, _, rest = k.partition('.')
+        groups[head if rest else '-'].append(rest or head)  # a one-word key: in one row with the others
+    return ['| group | keys |', '|---|---|'] + [f"| `{h}` | {', '.join(f'`{r}`' for r in rs)} |" for h, rs in sorted(groups.items())]
+
+
 def anchor(title):
     """The link target GitHub and GitLab give a heading."""
     return re.sub(r'[^\w\- ]', '', title.lower()).replace(' ', '-')
@@ -937,11 +955,12 @@ def main():
                 if e['src'] in G.methods:
                     ext[m['type']][m['name']].add(G.tname(G.methods[e['src']]['type']))
     it = ['# Integrations and configuration', nav, '', 'Outside systems the code calls, found from library calls on fields. '
-          'Config values are never read, only key names.', '', '## Outside calls', '| library class | methods | called from |', '|---|---|---|']
+          'Config values are never read, only key names.', '', '## Outside calls', '| library class | package | methods | called from |', '|---|---|---|---|']
     inside = sorted(typ for typ in ext if G.rules.IN_PROCESS.match(typ))  # framework and JDK: they never leave the process
-    for typ, ms in sorted(ext.items()):
+    for typ, ms in sorted(ext.items(), key=lambda x: x[0].rsplit('.', 1)[-1]):
         if typ not in inside:
-            it.append(f"| `{typ}` | {', '.join(sorted(ms))} | {short(sorted(set().union(*ms.values())), 6)} |")
+            pkg, _, name = typ.rpartition('.')
+            it.append(f"| `{name}` | {pkg} | {', '.join(sorted(ms))} | {short(sorted(set().union(*ms.values())), 6)} |")
     if inside:
         it += ['', 'Not listed, because they run inside the application (framework and JDK): '
                + ', '.join(f"`{typ.rsplit('.', 1)[-1]}`" for typ in inside) + '.']
@@ -956,17 +975,23 @@ def main():
         it += [f"| {x['kind']} | `{x['via']}` | {name(x['from'])} | {name(x['to'])} | {'yes' if x['cross_repo'] else ''} |" for x in links]
     keyed = [t for t in G.types.values() if t.get('config_keys') or any(G.rules.CONDITION.match(x['name']) for x in t['annotations'])]
     it += ['', '## Configuration keys by file']
-    for f, ks in g['config_keys'].items():
-        it += [f'### `{f}`', ', '.join(f'`{k}`' for k in ks)]
-    if keyed:
-        it += ['', '## Classes that read config or switch on profiles', '| class | keys | condition |', '|---|---|---|']
-        for t in sorted(keyed, key=lambda t: t['id']):
-            cond = ' '.join(f"@{x['name']}({', '.join(x['args'].values())})" for x in t['annotations'] if G.rules.CONDITION.match(x['name']))
-            it.append(f"| `{G.tname(t['id'])}` | {', '.join(f'`{k}`' for k in t.get('config_keys') or [])} | {cond} |")
+    for f, ks in sorted(g['config_keys'].items(), key=lambda x: (bool(G.rules.TEST_FILE.search(x[0])), x[0])):  # the tests' config last
+        it += ['', f"### `{f}`" + (' (tests only)' if G.rules.TEST_FILE.search(f) else ''), ''] + keys_table(ks)
+    reads = sorted((t for t in keyed if t.get('config_keys')), key=lambda t: G.tname(t['id']))
+    if reads:
+        it += ['', '## Classes that read config', '| class | keys |', '|---|---|']
+        it += [f"| `{G.tname(t['id'])}` | {', '.join(f'`{k}`' for k in dict.fromkeys(t['config_keys']))} |" for t in reads]
+    conds = [(G.tname(t['id']), ' '.join(f"@{x['name']}({', '.join(x['args'].values())})" for x in t['annotations'] if G.rules.CONDITION.match(x['name'])))
+             for t in keyed]
+    conds = sorted(c for c in conds if c[1])
+    if conds:
+        it += ['', '## Classes that run only under a profile or setting', '| class | condition |', '|---|---|']
+        it += [f"| `{n}` | `{c}` |" for n, c in conds]
     it += ['', '## Build', '| module | version | file |', '|---|---|---|']
     it += [f"| `{m['artifact']}` | {m.get('version') or '(inherited)'} | `{m['file']}` |" for m in b['modules']]
     it += ['', 'Dependencies: ' + ', '.join(sorted({d.split(':')[1] if ':' in d else d for d in b['dependencies']}))]
-    written['integrations.md'] = it
+    it = '\n'.join(it).split('\n')
+    written['integrations.md'] = it[:3] + contents(it, INT_PARTS) + it[3:]
 
     # risks: LLM findings, then the unused-code list from the graph
     dead_t, dead_m, _ = dead_code(G)

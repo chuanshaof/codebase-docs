@@ -31,6 +31,7 @@ SETTER = re.compile(r'^set[A-Z]')
 CONST_ARGS = re.compile(r'^\((?:[A-Z]\w*\.[A-Z][A-Z0-9_]*|true|false|null|-?[\d.]+[LlFfDd]?|"[^"]*")\)$')
 SOURCE_EXTS = ('java', 'kt', 'kts')  # source and build-script files; a cited `Name` may be Name.java
 PACKAGE_PREFIX = 2  # package parts before the business area: com.company
+TEST_FILE = re.compile(r'(^|/)src/test/')  # a file only the tests use, such as their config
 MODULE_DIR = '/src/'  # a module's files sit under <module>/src/
 
 # --- annotations

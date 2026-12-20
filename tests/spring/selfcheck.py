@@ -217,6 +217,10 @@ def area_case(page='2-data-model.md'):
             (Path(tmp) / 'repo' / 'src' / 'main' / 'java' / 'com' / 'acme' / f).parent.mkdir(parents=True, exist_ok=True)
             (Path(tmp) / 'repo' / 'src' / 'main' / 'java' / 'com' / 'acme' / f).write_text(text, 'utf-8')
         (Path(tmp) / 'repo' / 'pom.xml').write_text('<project><artifactId>repo</artifactId></project>', 'utf-8')
+        for f, text in {'src/test/resources/application.properties': 'mail.url=x\n',
+                        'src/main/resources/application.properties': 'mail.url=x\nmail.from=y\nport=1\n'}.items():
+            (Path(tmp) / 'repo' / f).parent.mkdir(parents=True, exist_ok=True)
+            (Path(tmp) / 'repo' / f).write_text(text, 'utf-8')
         subprocess.run([sys.executable, str(STACK / 'extract.py'), str(Path(tmp) / 'repo'), '-o', str(Path(tmp) / 'graph.json')],
                        check=True, capture_output=True)
         subprocess.run([sys.executable, str(CORE / 'docs.py'), str(Path(tmp) / 'graph.json'), '-o', str(Path(tmp) / 'docs')],
@@ -583,9 +587,17 @@ checks = {
         and '## Areas' not in docs['data-model.md'].split('# Data model reference')[0]  # no links between the areas: no map
         and '## Tables with no entity class (3)\n' in docs['data-model.md'] and '| `stock` | - |' in docs['data-model.md'],
     'docs: outside calls leave out framework and JDK classes, and name them once below':
-        '| `org.springframework.web.client.RestTemplate` | postForObject | Mailer |' in (ic := area_case('6-integrations.md'))
-        and '| `org.springframework.core.env.Environment`' not in ic
+        '| `RestTemplate` | org.springframework.web.client | postForObject | Mailer |' in (ic := area_case('6-integrations.md'))
+        and '| `Environment`' not in ic
         and 'Not listed, because they run inside the application (framework and JDK): `Environment`.' in ic,
+    'docs: integrations open with their sections; config keys grouped by first word, the tests\' config last; '
+    'key readers and profile switches in separate tables':
+        '**On this page:**\n1. [Outside calls](#outside-calls): ' in ic
+        and '### `src/main/resources/application.properties`\n\n| group | keys |\n|---|---|\n| `-` | `port` |\n| `mail` | `url`, `from` |\n\n'
+            '### `src/test/resources/application.properties` (tests only)\n\n| group | keys |\n|---|---|\n| `mail` | `url` |' in ic
+        and '## Classes that read config\n| class | keys |\n|---|---|\n| `OrderServiceImpl` | `orders.expiry-minutes` |' in docs['integrations.md']
+        and '## Classes that run only under a profile or setting\n| class | condition |\n|---|---|\n| `SmsNotificationService` | `@Profile("sms")` |'
+            in docs['integrations.md'],
     'docs: the area map links areas; a link table is drawn as the many-to-many link it is; an embedded class says which tables hold it':
         '## Areas\n' in (ac := area_case()) and 'A_sales -->|1| A_people' in ac
         and 'Person }o--o{ Team : "PERSON_TEAM"' in ac and 'Join tables: `PERSON_TEAM` links `Person` and `Team`.' in ac
