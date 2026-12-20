@@ -9,6 +9,7 @@ answer written by ask.py. Without --answer the docs still get written, with the 
 """
 import argparse
 import json
+import os
 import re
 from collections import Counter, defaultdict
 from itertools import takewhile
@@ -534,6 +535,26 @@ def contents(lines, parts):
                                     for i, h in enumerate(heads, 1)] + [''] if len(heads) > 2 else []
 
 
+def all_tables(tabled, bare, notes, shape_note):
+    """Every table, one small table per business area (the package level below what all entities share), biggest
+    area first, with links to jump to each; tables only queries name (no entity class) last."""
+    pk = [t.get('package', '').split('.') for t in tabled]
+    cut = len(os.path.commonprefix(pk)) if len(tabled) > 1 else 0
+    area = lambda t: (t.get('package', '').split('.')[cut:] or [''])[0]
+    groups = defaultdict(list)
+    for t in tabled:
+        groups[area(t)].append(t)
+    head, row = ['| table | entity | meaning |', '|---|---|---|'], lambda t: (
+        f"| `{t['table']}` | [{t['name']}](reference/data-model.md#{t['name'].lower()}) | {notes.get(t['name'], t.get('doc') or '')} |")
+    parts = [(f"{k.capitalize() if k else 'Other'} ({len(v)})", [row(t) for t in sorted(v, key=lambda t: t['table'])])
+             for k, v in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0]))]
+    parts += [(f'No entity class ({len(bare)})', [f"| `{tb}` | - | {shape_note(tb)} |" for tb in bare])] if bare else []
+    if len(parts) == 1:
+        return ['## All tables'] + head + parts[0][1]
+    return (['## All tables', 'By area, from the packages the entities sit in: ' + ' · '.join(f'[{h}](#{anchor(h)})' for h, _ in parts), '']
+            + [x for h, rows in parts for x in [f'### {h}'] + head + rows + ['']])
+
+
 def pair_table(pairs, head):
     """Labelled lines as a two-column table: the labels make a column to scan down."""
     return [f'| {head[0]} | {head[1]} |', '|---|---|'] + [f'| {k} | {v[:1].upper() + v[1:].replace("|", "/")} |' for k, v in pairs] if pairs else []
@@ -800,10 +821,7 @@ def main():
         f"{len(entities)} entities, {len(tabled)} with their own table. Fields, relations, enum values and repository "
         'queries per entity: [reference/data-model](reference/data-model.md).'] + (
         ['', '## Core entities', 'The most connected entities and how they relate (one-to-many: `||--o{`).', ''] + erd if erd else []) + [
-        '', '## All tables', '| table | entity | meaning |', '|---|---|---|'] + [
-        f"| `{t['table']}` | [{t['name']}](reference/data-model.md#{t['name'].lower()}) | {ent_notes.get(t['name'], t.get('doc') or '')} |"
-        for t in sorted(tabled, key=lambda t: t['table'])] + [  # tables only the queries name: no entity class
-        f"| `{tb}` | - | {shape_note(tb)} |" for tb in sorted(set(sqlt) - tabled_names)]
+        ''] + all_tables(tabled, sorted(set(sqlt) - tabled_names), ent_notes, shape_note)
 
     # integrations
     ext = defaultdict(lambda: defaultdict(set))
