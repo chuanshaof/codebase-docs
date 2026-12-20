@@ -70,8 +70,7 @@ with tempfile.TemporaryDirectory() as d:
     run_ask = run(CORE / 'ask.py', graph, '--repo', repo)  # dry run: sends nothing
     prompt = (graph.parent / 'prompt.md').read_text('utf-8')
     answer = graph.parent / 'answer.md'
-    answer.write_text('=== README.md ===\nREADME-TEXT\n=== architecture.md ===\nA\n=== flows.md ===\nF\n=== risks.md ===\nK\n'
-                      '=== controllers ===\n=== entities ===\n- OrderRecord: ENT-NOTE\n', 'utf-8')
+    answer.write_text('=== overview.one_line ===\nREADME-TEXT\n=== overview.what_it_does ===\nStores orders.\n=== overview.users ===\n- Shops: send orders\n=== overview.called_by ===\nAPI Gateway\n=== overview.system ===\ntwo Lambda functions\n=== overview.uses ===\n- Database: DynamoDB\n=== overview.features ===\n- orders\n=== overview.modules ===\n- orders: the functions\n=== overview.start_files ===\n- template.yaml: the functions and their triggers\n=== architecture.summary ===\nA\n=== architecture.layers ===\nHandlers call a store.\n=== architecture.cross_cutting ===\n- Errors: logged\n=== architecture.feature_map ===\n- Orders: the handlers\n=== architecture.exceptions ===\n- none\n=== flows ===\nFlow: Saving an order\nTrigger: an API call\nSteps:\n1. F\n=== risks ===\nRisk: K\nWhere: the store\nWhy: no retries\n=== risks.questions ===\n- Who reads the audit table?\n=== controllers ===\n=== entities ===\n- OrderRecord: ENT-NOTE\n', 'utf-8')
     run_docs = run(CORE / 'docs.py', graph, '--answer', answer)
     g = json.loads(graph.read_text('utf-8'))
     docs = {p.relative_to(graph.parent / 'docs').as_posix(): p.read_text('utf-8') for p in (graph.parent / 'docs').rglob('*.md')}
@@ -129,7 +128,7 @@ checks = {
         and re.search(r'`DailyReport\.generate` \([^)]*\) \|  \| orders \| DynamoDbTable, SnsClient \|', docs['reference/api.md']),
     'docs: data model keys, Lambda gaps, answer merged': 'DynamoDB keys: partition `orderId`' in docs['reference/data-model.md']
         and 'Not visible: deploy-time wiring' in docs['4-risks.md'] and 'README-TEXT' in docs['0-overview.md']
-        and 'ENT-NOTE' in docs['reference/data-model.md'] and 'WARNING' not in run_docs.stdout and 'answer parts found: 5/5' in run_docs.stdout,
+        and 'ENT-NOTE' in docs['reference/data-model.md'] and 'WARNING' not in run_docs.stdout and 'answer fields found: 18/18' in run_docs.stdout,
     'docs: overview counts functions and inferred tables, no empty config line':
         '- 2 entry points (2 lambda); no HTTP endpoints declared in the code' in docs['0-overview.md']
         and '1 entities (DynamoDB), 2 tables with no entity class (item structure inferred from writes)' in docs['0-overview.md']

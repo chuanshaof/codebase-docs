@@ -142,9 +142,10 @@ the report prints the `--budget` that gives full flows.
 
 ### Stage 3: `codebase_docs/core/ask.py`: one LLM call
 
-- Sends the full digest plus source excerpts in one request. The answer comes in parts marked
-  `=== name ===`: README, architecture, flows, risks, plus one line per controller and per entity.
-  It must not repeat what the tables in stage 4 already list.
+- Sends the full digest plus source excerpts in one request. The answer is content only, in labelled
+  fields marked `=== name ===` (`core/answer.py`): short texts, lists and `Key: value` lines for the
+  overview, architecture, flows and risks, plus one line per controller and per entity. No headings,
+  tables or drawings: stage 4 lays out the pages. It must not repeat what the tables already list.
 - `--digest-tokens N` cuts the digest for a smaller or cheaper call.
 - **Excerpts:** 30% of `--source-tokens` goes to entry-point handlers, 70% to the most-called and
   data-access methods, where the logic lives.
@@ -200,8 +201,8 @@ Nothing in `docs/` is edited by hand. Every file comes from the scripts and one 
 1. **`extract.py`** parses the Java repo into `graph.json` (types, methods, calls, tables). Local, no LLM.
 2. **`report.py`** condenses the graph into `digest.md`: entry points, call trees, data, type catalog. Local.
 3. **`ask.py`** builds `prompt.md`: the digest, the most important source methods, and the task.
-   The task asks for six parts marked `=== name ===`: README, architecture, flows, risks,
-   one line per controller and one line per entity. Without `--send` no model call is made (with an API key set,
+   The task asks for the content fields listed in `core/answer.py`, each marked `=== name ===`: the
+   overview, architecture, flows and risks, one line per controller and one line per entity. Without `--send` no model call is made (with an API key set,
    the prompt still goes to the free `count_tokens` endpoint).
 4. **The one model call** reads `prompt.md` and writes `answer.md`.
    - With an API key: `ask.py --send` makes the call and saves `answer.md`.
@@ -211,11 +212,13 @@ Nothing in `docs/` is edited by hand. Every file comes from the scripts and one 
      Its context is smaller, so shopizer used `--digest-tokens 40000 --source-tokens 12000`.
 5. **`docs.py`** writes `docs/` from `graph.json` plus `answer.md`.
    - Tables (endpoints, entities, fields, config keys, unused code) come from the graph.
-   - The model's text is pasted unchanged. Only its leading `# title` line is dropped and links are renamed.
+   - The model's fields are placed under headings, numbers, tables and diagrams that `docs.py` makes. A missing
+     field leaves its section out, and `docs.py` names it in a warning.
    - File numbers, page titles and the "Read in order / Look up" links come from `docs.py`.
 
-To change the docs, change the scripts or the task text in `ask.py`, then rerun. Do not edit `docs/`:
-the next run overwrites it.
+To change how the docs look, change `docs.py` and rerun it on the saved `answer.md`: no new model call. To
+change what the model writes, change the fields in `core/answer.py`. Do not edit `docs/`: the next run
+overwrites it.
 
 Stand-in prompt for step 4 when there is no API key (paste into Claude Code):
 
@@ -224,7 +227,7 @@ You are standing in for a single LLM API call. Your only input is <path>/prompt.
 The text after <!-- system --> is your system instructions; the text after <!-- user --> is the request.
 Read the whole file with the Read tool, in pages of 1,000 lines. Read nothing else: no other files,
 searches, commands or browsing. Follow the instructions and the task exactly, including the
-=== name === marker lines. Write only your answer to <path>/answer.md.
+=== field === marker lines. Write only your answer to <path>/answer.md.
 ```
 
 Then run `python codebase_docs/core/docs.py <path>/graph.json --answer <path>/answer.md`.

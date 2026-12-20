@@ -73,7 +73,7 @@ Do not add your own summary of the code to that prompt: the subagent must work f
 ```sh
 "$PY" -I "$J/core/docs.py" "<out>/.work/graph.json" --answer "<out>/.work/answer.md" -o "<out>"
 ```
-Relay the `answer parts found` and `citations` lines. Names the model cited that are not in the code are marked
+Relay the `answer fields found` and `citations` lines, and any `WARNING: answer:` line (fields missing or too long). Names the model cited that are not in the code are marked
 "(not found in code)" in the docs and listed in `<out>/.work/citations.md`: name them to the user.
 
 ## 5. Report

@@ -24,6 +24,55 @@ def read_docs(folder):
     return pages
 MOCK = HERE / 'mock-project'
 
+# a hand-written answer in the field format the task asks for: every field, so layout and checks see them all
+ANSWER = """=== overview.one_line ===
+ONE-LINE
+=== overview.what_it_does ===
+README-TEXT, see `OrderServiceImpl.placeOrder` and `OrderServiceImpl.refundEverything`, start at `src/.../domain/Order.java`, not `src/.../Nope.java`
+=== overview.users ===
+- Shoppers: place orders
+=== overview.called_by ===
+shop front end
+=== overview.system ===
+the order service
+=== overview.uses ===
+- Database: PostgreSQL
+- Payments: a card gateway
+=== overview.features ===
+- orders
+=== overview.modules ===
+- shop-orders: the order service
+=== overview.start_files ===
+- src/.../domain/Order.java: the central entity
+=== architecture.summary ===
+ARCH-TEXT
+=== architecture.layers ===
+Controllers call services.
+=== architecture.cross_cutting ===
+- Security: none found
+=== architecture.feature_map ===
+- Orders: `OrderController`, `OrderServiceImpl`
+=== architecture.exceptions ===
+- `OrderController.rounding` skips the service.
+=== flows ===
+Flow: Placing an order
+Trigger: `POST /api/orders` -> `OrderController.create`
+Steps:
+1. FLOW-TEXT `OrderServiceImpl.placeOrder`
+Writes: orders
+=== risks ===
+Risk: RISK-TEXT
+Where: `OrderServiceImpl.placeOrder`
+Why: money is rounded twice
+=== risks.questions ===
+- Who uses the legacy servlet?
+=== controllers ===
+- OrderController: CTRL-NOTE
+=== entities ===
+- Order: ENT-NOTE
+"""
+
+
 def make_history(dst):
     """Copy the mock into a throwaway git repo with two commits, so history checks never depend on this repo's own git."""
     shutil.copytree(MOCK, dst)
@@ -53,9 +102,7 @@ with tempfile.TemporaryDirectory() as d:
                              check=True, capture_output=True, text=True)
     prompt = (Path(d) / 'prompt.md').read_text('utf-8')
     answer = Path(d) / 'answer.md'  # a hand-written answer in the format the task asks for
-    answer.write_text('=== README.md ===\nREADME-TEXT, see `OrderServiceImpl.placeOrder` and `OrderServiceImpl.refundEverything`, start at `src/.../domain/Order.java`, not `src/.../Nope.java`\n## 3. How it works\n- Called by: shop front end\n- The system: the order service\n- Database: PostgreSQL\n- Payments: a card gateway\n\n## 4. Main features\n- orders\n=== architecture.md ===\nARCH-TEXT\n=== flows.md ===\nFLOW-TEXT\n'
-                      '=== risks.md ===\nRISK-TEXT\n=== controllers ===\n- OrderController: CTRL-NOTE\n'
-                      '=== entities ===\n- Order: ENT-NOTE\n', 'utf-8')
+    answer.write_text(ANSWER, 'utf-8')
     run_docs = subprocess.run([sys.executable, CORE / 'docs.py', graph, '--answer', answer, '-o', Path(d) / 'docs'],
                               check=True, capture_output=True, text=True)
     docs = read_docs(Path(d) / 'docs')
@@ -109,6 +156,23 @@ def flow_diagram_case(graph):
     if not hasattr(docs, 'flows_with_diagrams'):
         return ''
     return docs.flows_with_diagrams(Graph(graph, include_tests=False), '## Placing an order\nTrigger: `POST /api/orders` -> `OrderController.create`.\n1. step')
+
+
+def partial_case():
+    """docs.py on an answer without overview.users, then on one in the old page format: (numbering closes up,
+    the warning names the missing field, the old format is reported)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / 'graph.json').write_text(json.dumps(mg), 'utf-8')
+
+        def run(text):
+            (Path(tmp) / 'answer.md').write_text(text, 'utf-8')
+            return subprocess.run([sys.executable, str(CORE / 'docs.py'), 'graph.json', '--answer', 'answer.md', '-o', 'docs'],
+                                  capture_output=True, text=True, cwd=tmp)
+        part = run(re.sub(r'=== overview.users ===\n[^=]*', '', ANSWER))
+        page = (Path(tmp) / 'docs' / '0-overview.md').read_text('utf-8')
+        old = run('=== README.md ===\nold page\n')
+        return ('## 2. How it works' in page and 'Who uses it' not in page, 'no overview.users' in part.stdout,
+                'unknown field README.md' in old.stdout)
 
 
 def stale_left():
@@ -217,7 +281,7 @@ checks = {
     'budget respected': len(small_md) // 4 <= 1500 * 1.05 and 'WARNING' in run_small.stdout,
     'ask: dry run sends nothing, prompt has digest, handler and service source': 'nothing sent' in run_ask.stdout
         and '<digest>' in prompt and 'OrderController#create' in prompt and 'OrderServiceImpl#placeOrder' in prompt
-        and '=== controllers ===' in prompt and '=== README.md ===' in prompt,
+        and '=== controllers ===' in prompt and '=== overview.one_line ===' in prompt,
     'build tooling (.mvn wrapper) is not app code': not any('MavenWrapper' in n['id'] for n in g['nodes']),
     'same-arity overload picked by argument type': any(e['dst'].endswith('Money#round(BigDecimal)') and 'placeOrder' in e['src'] for e in g['edges'])
         and not any(e['dst'].endswith('Money#round(double)') and 'placeOrder' in e['src'] for e in g['edges'])
@@ -225,7 +289,8 @@ checks = {
     'log messages are not SQL': not any(n.get('sql') for n in g['nodes'] if n['id'].endswith('RestockListener#onRestock(String)'))
         and 'raw SQL table `stock`' in md,
     'docs: 7 files, answer parts merged': len(docs) == 7 and 'README-TEXT' in docs['overview.md'] and 'ARCH-TEXT' in docs['architecture.md']
-        and 'FLOW-TEXT' in docs['flows.md'] and 'RISK-TEXT' in docs['risks.md'] and 'answer parts found: 6/6' in run_docs.stdout,
+        and 'FLOW-TEXT' in docs['flows.md'] and 'RISK-TEXT' in docs['risks.md'] and 'answer fields found: 19/19' in run_docs.stdout
+        and 'WARNING: ' not in run_docs.stdout.replace('WARNING: not found in code', ''),
     'docs: elided paths written in full, unknown ones left as written': '`src/main/java/com/acme/shop/domain/Order.java`' in docs['overview.md']
         and '`src/.../Nope.java` (not found in code)' in docs['overview.md'],
     'docs: elided path linked when the docs sit inside the repo': path_link == '[`src/main/java/com/acme/shop/domain/Order.java`](../src/main/java/com/acme/shop/domain/Order.java)',
@@ -235,12 +300,21 @@ checks = {
         and '4 entities (DynamoDB and JPA):' in docs['overview.md'] and 'source files (Java and Kotlin), ' in mpages['overview.md'],
     'docs: other entry points counted by the kinds the code has': '- 6 HTTP endpoints in 3 controllers, 7 other entry points (1 framework, 1 kafka, 1 lambda, 1 main, 3 schedule): see [api](5-api.md).' in docs['overview.md'],
     'docs: the repo README is pointed to for build and run, not restated': '- How to build and run: `README.md`' in docs['overview.md']
-        and '## 3. How it works' in prompt and '## 6. Where to start reading' in prompt and 'section 7 is added by a script' in prompt
-        and '## 7. Key facts' in docs['overview.md'] and '## Where each feature lives' in prompt,
+        and '## 7. Key facts' in docs['overview.md'],
+    'ask: the model is asked for content fields, never layout': 'no headings, section numbers, tables or diagrams' in prompt
+        and '=== overview.uses ===' in prompt and '=== architecture.feature_map ===' in prompt and '## ' not in prompt.split('<source_excerpts>')[-1].split('</source_excerpts>')[-1],
+    'docs: the script lays out the pages from the fields': re.search(r'> \*\*In one line:\*\* ONE-LINE\n\n## 1\. What it does\nREADME-TEXT.*## 2\. Who uses it\n- \*\*Shoppers:\*\* place orders.*'
+        r'## 5\. How the code is organised\n\| Module \| Holds \|\n\|---\|---\|\n\| `shop-orders` \| the order service \|.*## 6\. Where to start reading\n- `src/main/java/com/acme/shop/domain/Order\.java`: the central entity',
+        docs['overview.md'], re.S) is not None
+        and '## Where each feature lives\n- **Orders:** `OrderController`, `OrderServiceImpl`' in docs['architecture.md']
+        and '## Placing an order\nTrigger: `POST /api/orders` -> `OrderController.create`' in docs['flows.md'] and '```mermaid' in docs['flows.md']
+        and '1. **RISK-TEXT** (`OrderServiceImpl.placeOrder`): money is rounded twice' in docs['risks.md']
+        and '## Questions for the previous team\n- Who uses the legacy servlet?' in docs['risks.md'],
+    'docs: a missing field leaves its section out, numbering closes up, the warning names it; an old-format answer is reported':
+        partial_case() == (True, True, True),
     'docs: a file two folders up is not linked as the repo\'s': deep_link == '`README.md`',
     'docs: the overview\'s "How it works" list drawn as a tree, one item per line':
-        '## 3. How it works\n```\nshop front end\n   │\n   ▼\nthe order service\n   ├── Database: PostgreSQL\n   └── Payments: a card gateway\n```' in docs['overview.md']
-        and 'a script turns into a diagram' in prompt and 'Do not list the doc pages' in prompt,
+        '## 3. How it works\n```\nshop front end\n   │\n   ▼\nthe order service\n   ├── Database: PostgreSQL\n   └── Payments: a card gateway\n```' in docs['overview.md'],
     'docs: controller and entity notes placed': '| [OrderController](#ordercontroller) | `/api/orders` | 4 | CTRL-NOTE |' in docs['api.md']
         and 'ENT-NOTE' in docs['data-model.md'],
     'docs: endpoint reaches tables through interface and inherited repo calls': '| GET | `/api/orders/{id}` | `get` (line 20) |  | orders |' in docs['api.md']
@@ -267,7 +341,7 @@ checks = {
     'change hotspots from git history': [(h['file'], h['commits'], h['fixes']) for h in g.get('source', {}).get('hotspots', [])][:1]
         == [('src/main/java/com/acme/shop/service/InventoryService.java', 2, 1)] and '| file | commits | fixes | last change |' in docs['risks.md'],
     'citations: invented name flagged, real one not': '`OrderServiceImpl.refundEverything` (not found in code)' in docs['overview.md']
-        and '`OrderServiceImpl.placeOrder` (not found' not in docs['overview.md'] and '| README.md | `OrderServiceImpl.refundEverything` | member | **NO** |' in citations
+        and '`OrderServiceImpl.placeOrder` (not found' not in docs['overview.md'] and '| overview.what_it_does | `OrderServiceImpl.refundEverything` | member | **NO** |' in citations
         and 'citations.md' not in docs,
     'citations: written next to the graph, not in the docs folder or above it': citations_place(answer_text) == ['out/.work/citations.md'],
     'multi-repo: Feign call and Kafka topic (via a constant) linked across repos': sorted(

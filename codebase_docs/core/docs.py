@@ -18,6 +18,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # works under python -I too
 from report import Graph, dead_code, hotspots, kinds, source_line  # noqa: E402
+import answer  # noqa: E402
 import cite  # noqa: E402
 import diagrams  # noqa: E402
 
@@ -29,7 +30,6 @@ FILES = {'README.md': '0-overview.md', 'architecture.md': '1-architecture.md', '
 READ, LOOKUP = list(FILES)[:5], list(FILES)[5:]
 REF_FILES = {'ref/api.md': 'reference/api.md', 'ref/data-model.md': 'reference/data-model.md'}
 NAV_REF = '{nav} | Readable summary of this page: one folder up.'
-LLM_PARTS = ['README.md', 'architecture.md', 'flows.md', 'risks.md', 'controllers', 'entities']
 NO_ANSWER = '_(No LLM answer yet: run `ask.py --send`, then `docs.py --answer`. The tables below are complete without it.)_'
 
 
@@ -37,30 +37,6 @@ def ours(p):
     """A page docs.py wrote: line 2 is its nav line (before the files were numbered: its link bar)."""
     lines = p.read_text('utf-8', 'replace').splitlines()[:2] if p.is_file() else []
     return len(lines) == 2 and lines[1].startswith(('Read in order: ', '[README](README.md) | '))
-
-
-def parse_answer(text):
-    """Split the answer on '=== name ===' lines into {name: body}."""
-    parts, cur = {}, None
-    for line in text.splitlines():
-        m = re.match(r'^===\s*(.+?)\s*===\s*$', line)
-        if m:
-            cur = m.group(1)
-            parts[cur] = []
-        elif cur:
-            parts[cur].append(line)
-    # drop a leading "# title": each file has its own heading
-    return {k: re.sub(r'\A#\s[^\n]*\n+', '', '\n'.join(v).strip()) for k, v in parts.items()}
-
-
-def one_liners(text):
-    """'- Name: text' lines -> {Name: text}."""
-    out = {}
-    for line in (text or '').splitlines():
-        m = re.match(r'^\s*[-*]\s*`?([\w.]+)`?\s*[:\u2014-]\s*(.+)$', line)
-        if m:
-            out[m.group(1)] = m.group(2).strip()
-    return out
 
 
 def seeds(G, start):
@@ -322,20 +298,6 @@ def short(items, n=4):
     return ', '.join(items[:n]) + (f' +{len(items) - n}' if len(items) > n else '') if items else ''
 
 
-def how_it_works(text):
-    """The overview's "3. How it works" bullets (Called by, The system, then what it uses) drawn as a tree; left
-    as written when the model did not follow that form."""
-    m = re.search(r'(^## 3\. How it works[^\n]*\n)((?:[ \t]*\n|- [^\n]*\n)+)', text + '\n', re.M)
-    if not m:
-        return text
-    items = re.findall(r'^- ([^:\n]+):\s*(.+)$', m.group(2), re.M)
-    if len(items) < 3 or items[0][0].lower() != 'called by' or items[1][0].lower() != 'the system':
-        return text
-    uses = items[2:]
-    tree = [items[0][1], '   │', '   ▼', items[1][1]] + [f"   {'└' if i == len(uses) - 1 else '├'}── {k}: {v}" for i, (k, v) in enumerate(uses)]
-    return text.replace(m.group(0), m.group(1) + '```\n' + '\n'.join(tree) + '\n```\n\n', 1).rstrip('\n') + ('\n' if text.endswith('\n') else '')
-
-
 def linked(path, out):
     """A repo file as `path`, linked when the docs sit at <repo>/codebase-docs. Only one level up: further up is
     another folder (a copy of the docs elsewhere would link a README that is not the repo's)."""
@@ -351,6 +313,89 @@ def full_paths(text, files, out):
             return m.group(0)
         return linked(hits[0], out)
     return re.sub(r'`([^`\n]*\.\.\./[^`\n]*)`', full, text)
+
+
+def mapv(v, fn):
+    """Apply fn to every string in an answer value (text, list, pairs, records)."""
+    if isinstance(v, str):
+        return fn(v)
+    if isinstance(v, (list, tuple)):
+        return type(v)(mapv(x, fn) for x in v)
+    return {k: mapv(x, fn) for k, x in v.items()} if isinstance(v, dict) else v
+
+
+def flat(v):
+    """An answer value as one text, for the name check."""
+    if isinstance(v, str):
+        return v
+    if isinstance(v, (list, tuple)):
+        return '\n'.join(flat(x) for x in v)
+    return '\n'.join(flat(x) for x in v.values()) if isinstance(v, dict) else ''
+
+
+def bold_pairs(pairs):
+    return [f'- **{k}:** {v}' for k, v in pairs]
+
+
+def tree(called_by, system, uses):
+    """Callers, the system and what it uses, one item per line: a diagram whose layout cannot break."""
+    last, mid = '   \u2514\u2500\u2500 ', '   \u251c\u2500\u2500 '
+    return ['```', called_by, '   \u2502', '   \u25bc', system] + [
+        (last if i == len(uses) - 1 else mid) + f'{k}: {v}' for i, (k, v) in enumerate(uses)] + ['```']
+
+
+def overview_md(ans, files, out):
+    """The overview's numbered sections, from the fields the answer has: -> (lines, sections written)."""
+    uses, starts, mods = ans.get('overview.uses') or [], ans.get('overview.start_files'), ans.get('overview.modules')
+    how = (tree(ans['overview.called_by'], ans['overview.system'], uses) if ans.get('overview.called_by') and ans.get('overview.system')
+           else bold_pairs(uses))
+    start = lambda p: linked(p.strip('`'), out) if p.strip('`') in files else full_paths(f"`{p.strip('`')}`", files, out)
+    parts = [('What it does', [ans['overview.what_it_does']] if ans.get('overview.what_it_does') else []),
+             ('Who uses it', bold_pairs(ans.get('overview.users') or [])),
+             ('How it works', how),
+             ('Main features', [f'- {x}' for x in ans.get('overview.features') or []]),
+             ('How the code is organised', ['| Module | Holds |', '|---|---|'] + [f'| `{k}` | {v} |' for k, v in mods] if mods else []),
+             ('Where to start reading', [f'- {start(k)}: {v}' for k, v in starts or []])]
+    lines = [f"> **In one line:** {ans['overview.one_line']}", ''] if ans.get('overview.one_line') else []
+    n = 0
+    for title, body in parts:
+        if body:
+            n += 1
+            lines += [f'## {n}. {title}'] + body + ['']
+    return lines, n
+
+
+def architecture_md(ans):
+    out = [f"**Summary.** {ans['architecture.summary']}", ''] if ans.get('architecture.summary') else []
+    for title, body in [('Layers and request path', [ans['architecture.layers']] if ans.get('architecture.layers') else []),
+                        ('Cross-cutting parts', bold_pairs(ans.get('architecture.cross_cutting') or [])),
+                        ('Where each feature lives', bold_pairs(ans.get('architecture.feature_map') or [])),
+                        ('Where the code breaks its own pattern', [f'- {x}' for x in ans.get('architecture.exceptions') or []])]:
+        if body:
+            out += [f'## {title}'] + body + ['']
+    return '\n'.join(out).strip()
+
+
+def flows_md(flows):
+    out = []
+    for f in flows:
+        out.append(f"## {f['name']}")
+        for k, v in f.items():
+            if k != 'name' and v:
+                out.append(v if k.lower() == 'steps' else f'Trigger: {v}' if k.lower() == 'trigger' else f'**{k}:** {v}')
+        out.append('')
+    return '\n'.join(out).strip()
+
+
+def risks_md(risks, questions):
+    out = ['## Top risks'] if risks else []
+    for i, r in enumerate(risks, 1):
+        more = ' '.join(f'**{k}:** {v}' for k, v in r.items() if k not in ('name', 'Where', 'Why') and v)
+        out.append(f"{i}. **{r['name']}**" + (f" ({r['Where']})" if r.get('Where') else '') + (f": {r['Why']}" if r.get('Why') else '')
+                   + (f' {more}' if more else ''))
+    if questions:
+        out += ['', '## Questions for the previous team'] + [f'- {q}' for q in questions]
+    return '\n'.join(out).strip()
 
 
 def md_link(G, t):
@@ -372,21 +417,22 @@ def main():
         sys.exit(f"[docs] ERROR: {out} holds files docs.py did not write: "
                  f"{', '.join(p.relative_to(out).as_posix() for p in theirs)}. Move them, or pass another -o.")
 
-    ans = parse_answer(Path(a.answer).read_text('utf-8')) if a.answer else {}
+    ans = answer.parse(Path(a.answer).read_text('utf-8')) if a.answer else {}
     if a.answer:
         roles, needs = {t['role'] for t in G.types.values()}, {'controllers': 'controller', 'entities': 'entity'}
-        expected = [p for p in LLM_PARTS if p not in needs or needs[p] in roles]  # no controllers in the code: no notes expected
-        missing = [p for p in expected if not ans.get(p)]
-        print(f"[docs] answer parts found: {len(expected) - len(missing)}/{len(expected)}")
-        if missing:
-            print(f"[docs] WARNING: answer is missing {', '.join(missing)}; those parts stay empty.")
+        skip = {f for f, r in needs.items() if r not in roles}  # no controllers in the code: no notes expected
+        expected = [f for f in answer.KIND if f not in skip]
+        print(f"[docs] answer fields found: {sum(bool(ans.get(f)) for f in expected)}/{len(expected)}")
+        warns = [w for w in answer.problems(ans) if w not in {f'no {f}' for f in skip}]
+        if warns:
+            print(f"[docs] WARNING: answer: {'; '.join(warns)}. A missing field leaves its section out.")
     else:
         print('[docs] no --answer: writing the graph-based parts only.')
     if ans:  # check every name the model cited against the graph; unknown ones are flagged where they appear
         idx = cite.Index(g)
-        results = {part: cite.check(text, idx) for part, text in ans.items()}
+        results = {part: cite.check(flat(v), idx) for part, v in ans.items()}
         bad = {part: [r[0] for r in res if not r[2]] for part, res in results.items()}
-        ans = {part: cite.mark_unknown(text, bad[part]) for part, text in ans.items()}
+        ans = {part: mapv(v, lambda text, b=bad[part]: cite.mark_unknown(text, b)) for part, v in ans.items()}
         total, nbad = sum(len(r) for r in results.values()), sum(len(b) for b in bad.values())
         rep = ['# Citation check', '', f'{total} names cited by the model were checked against the code graph: '
                f'{total - nbad} found, {nbad} not found. Not-found names are marked "(not found in code)" in the docs; '
@@ -399,10 +445,9 @@ def main():
         if nbad:
             print('[docs] WARNING: not found in code: ' + ', '.join(t for b in bad.values() for t in b)[:400])
     files = {t['file'] for t in G.types.values()} | set(g['config_keys'])
-    ans = {part: full_paths(text, files, out) for part, text in ans.items()}
-    if ans.get('README.md'):
-        ans['README.md'] = how_it_works(ans['README.md'])
-    ctrl_notes, ent_notes = one_liners(ans.get('controllers')), one_liners(ans.get('entities'))
+    ans = {part: mapv(v, lambda text: full_paths(text, files, out)) for part, v in ans.items()}
+    ctrl_notes, ent_notes = dict(ans.get('controllers') or []), dict(ans.get('entities') or [])
+    intro, nsec = overview_md(ans, files, out)
     meta, b = g['meta'], g['build']
     link = lambda k: f'[{FILES[k][:-3]}]({FILES[k]})'
     nav = 'Read in order: ' + ' > '.join(link(k) for k in READ) + ' | Look up: ' + ' · '.join(link(k) for k in LOOKUP)
@@ -415,7 +460,7 @@ def main():
 
     # README: the LLM introduction, then facts from the build
     by_kind = ', '.join(f'{n} {k}' for k, n in sorted(Counter(m['entry']['kind'] for m in other).items()))
-    r = [f"# {meta['root']}", nav, '', ans.get('README.md') or NO_ANSWER, '', '## 7. Key facts',
+    r = [f"# {meta['root']}", nav, ''] + (intro or [NO_ANSWER, '']) + [f'## {nsec + 1}. Key facts',
          f"- {source_line(g)}",
          f"- {meta['files']} source files{kinds(G)[0]}, {meta['loc']} lines, {len(G.types)} types (tests excluded).",
          (f"- {len(http)} HTTP endpoints in {len(controllers)} controllers"
@@ -432,10 +477,10 @@ def main():
     written['README.md'] = r
 
     lay = diagrams.layers(G)
-    written['architecture.md'] = ['# Architecture', nav, '', ans.get('architecture.md') or NO_ANSWER] + (
+    written['architecture.md'] = ['# Architecture', nav, '', architecture_md(ans) or NO_ANSWER] + (
         ['', '## Diagram: modules and layers', 'Boxes are classes by role (count in brackets); arrows are calls between them, '
          'found in the code.', ''] + lay if lay else [])
-    written['flows.md'] = ['# Key flows', nav, '', 'Table and entity names are explained in [data-model](data-model.md).', '', flows_with_diagrams(G, ans.get('flows.md')) if ans.get('flows.md') else NO_ANSWER,
+    written['flows.md'] = ['# Key flows', nav, '', 'Table and entity names are explained in [data-model](data-model.md).', '', flows_with_diagrams(G, flows_md(ans['flows'])) if ans.get('flows') else NO_ANSWER,
                            '', '_Every entry point with the data and systems it reaches is listed in [api](api.md)._']
 
     # API: controller by controller, then the other entry points
@@ -582,7 +627,7 @@ def main():
 
     # risks: LLM findings, then the unused-code list from the graph
     dead_t, dead_m, _ = dead_code(G)
-    rk = ['# Risks, unused code, open questions', nav, '', ans.get('risks.md') or NO_ANSWER, '',
+    rk = ['# Risks, unused code, open questions', nav, '', risks_md(ans.get('risks') or [], ans.get('risks.questions') or []) or NO_ANSWER, '',
           f"## Possibly unused code ({len(dead_t)} types, {len(dead_m)} methods)",
           f'No static references found. Check {G.rules.UNUSED_CAVEAT} before deleting.', '']
     rk += [f"- type {md_link(G, t)}" for t in sorted(dead_t, key=lambda t: t['id'])]

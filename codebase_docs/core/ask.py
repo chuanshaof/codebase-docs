@@ -20,6 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # works under python -I too
 from report import Graph, load_rules  # noqa: E402
+from answer import FIELDS  # noqa: E402
 
 # USD per million tokens (input, output), from Anthropic's price list as of 2026-11; check before relying on it
 PRICES = {'claude-sonnet-5-5': (2.0, 10.0), 'claude-opus-5-5': (4.0, 20.0), 'claude-haiku-5-5': (0.10, 0.50)}
@@ -45,44 +46,13 @@ reads a new {project}: what is it and how is it built, how is it organized, what
 listeners, jobs), what it stores, how the main things work, what it talks to, what to worry about.
 
 Tables of endpoints, entities, fields, config keys and unused code are generated separately from the analysis:
-do NOT repeat them. Write the explanations a table cannot give. Open every part with a 2-3 line summary, then
-detail, so a reader can stop at any depth. Bullets and short paragraphs; at most 25 words per sentence.
+do NOT repeat them. Write the explanations a table cannot give. At most 25 words per sentence.
 
-Reply with exactly these parts, each starting with its marker line, nothing before the first marker:
+Write content only, no layout: no headings, section numbers, tables or diagrams. A script lays out the pages
+from your fields. Reply with exactly these fields, each starting with its marker line, nothing before the first marker,
+nothing outside a field. Limits are in words (text) or items (lists):
 
-=== README.md ===
-At most 300 words: the big picture for a first read, in plain words. No class or method names before section 6;
-detail belongs in the other parts. Exactly these headings, in this order (section 7 is added by a script):
-- "> **In one line:** " what the system is, in at most 15 words.
-- "## 1. What it does": 2-3 sentences. What it stores and does, and how it is used (API, screens, events).
-- "## 2. Who uses it": one bullet per kind of user or calling system, "- **Who:** what they do with it".
-- "## 3. How it works": a list a script turns into a diagram, exactly in this form, 4-9 bullets, no other text:
-  "- Called by: <who calls it>", then "- The system: <what runs, in a few words>", then one bullet per thing it
-  uses, "- <Database | Payments | Mail | Files | Search...>: <products, when the digest shows them (MySQL, Stripe, S3)>".
-- "## 4. Main features": 5-8 bullets, a few words each.
-- "## 5. How the code is organised": a table "| Module | Holds |", one row per build module or top-level package.
-- "## 6. Where to start reading": 2-4 files to open first, each "- `full/path/File.java`: why, in a few words".
-  Do not list the doc pages: their reading order is at the top of the page.
-
-=== architecture.md ===
-500-900 words. Modules and packages and their roles, the request path through the layers, and the cross-cutting
-parts: security, transactions, error handling, caching, validation, events. A "## Where each feature lives" list: one
-line per business capability, naming its main classes (controller, service, entity). Point out where the code breaks
-its own pattern.
-
-=== flows.md ===
-The 6-10 most important flows, write paths first, 100-200 words each. Per flow: a "## name" heading, the trigger,
-numbered steps as class.method, data read and written, outside calls, and what happens on failure.
-
-=== risks.md ===
-Top 10 risks ranked by impact (what, where as class.method, why it matters), then "## Questions for the previous team"
-(at most 8). Unused code is listed separately: mention it only when it matters for a risk.
-
-=== controllers ===
-One line per controller, exactly: "- Name: what it is for, in at most 15 words". Controllers: {controllers}
-
-=== entities ===
-One line per entity, exactly: "- Name: what it represents, in at most 15 words". Entities: {entities}"""
+{fields}"""
 
 
 def est_tokens(s):
@@ -185,7 +155,10 @@ def main():
     types = [n for n in g['nodes'] if n['kind'] == 'type' and not n.get('test')]
     ctrl = sorted({n['name'] for n in types if n.get('role') == 'controller'})
     ents = sorted({n['name'] for n in types if n.get('role') == 'entity'})
-    task = TASK.format(project=rules.PROMPT_PROJECT, controllers=', '.join(ctrl) or '(none found)', entities=', '.join(ents) or '(none found)')
+    names = {'controllers': ', '.join(ctrl) or '(none found)', 'entities': ', '.join(ents) or '(none found)'}
+    fields = '\n\n'.join(f"=== {f} ===\n{ask.format(**names)}" + (f" Limit: {n} {'words' if kind == 'text' else 'items'}." if n else '')
+                          for f, kind, n, ask in FIELDS)
+    task = TASK.format(project=rules.PROMPT_PROJECT, fields=fields)
     user = f"<digest>\n{digest}\n</digest>\n\n<data_access>\n{data}\n</data_access>\n\n<source_excerpts>\n" + '\n\n'.join(src) + f"\n</source_excerpts>\n\n{task}"
     prompt_path = outdir / 'prompt.md'
     prompt_path.write_text(f'<!-- system -->\n{system}\n\n<!-- user -->\n{user}\n', 'utf-8')
