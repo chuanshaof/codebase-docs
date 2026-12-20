@@ -382,25 +382,29 @@ def system_map(called_by, system, uses, parts=([], [], set())):
     return ['```mermaid', 'flowchart LR'] + middle + [f'  S --> U{i}[{q(k + ": " + v)}]' for i, (k, v) in enumerate(uses)] + ['```']
 
 
-def overview_md(ans, files, out, parts=([], [], set())):
-    """The overview's numbered sections, from the fields the answer has: -> (lines, sections written)."""
-    uses, starts, mods = ans.get('overview.uses') or [], ans.get('overview.start_files'), ans.get('overview.modules')
-    how = (system_map(ans['overview.called_by'], ans['overview.system'], uses, parts) if ans.get('overview.called_by') and ans.get('overview.system')
-           else bold_pairs(uses))
-
-    def start(i, path, why):  # the file name first, its module after: full paths bury both
+def start_list(starts, files, out):
+    """Files to open first, in order: the file name, linked when the docs sit in the repo, then its module and why.
+    Full paths bury both."""
+    def item(i, path, why):
         full = resolve(path.strip('`'), files)
         if not full:
             return f"{i}. `{path.strip('`')}`: {why}"
         name, module = full.rsplit('/', 1)[-1], full.split('/src/')[0] if '/src/' in full else ''
         link = f'[**`{name}`**](../{full})' if (out / '..' / full).is_file() else f'**`{name}`**'
         return f"{i}. {link}" + (f' ({module})' if module else '') + f': {why}'
+    return [item(i, k, v) for i, (k, v) in enumerate(starts, 1)]
+
+
+def overview_md(ans, files, out, parts=([], [], set())):
+    """The overview's numbered sections, from the fields the answer has: -> (lines, sections written)."""
+    uses, mods = ans.get('overview.uses') or [], ans.get('overview.modules')
+    how = (system_map(ans['overview.called_by'], ans['overview.system'], uses, parts) if ans.get('overview.called_by') and ans.get('overview.system')
+           else bold_pairs(uses))
     parts = [('What it does', [ans['overview.what_it_does']] if ans.get('overview.what_it_does') else []),
              ('Who uses it', bold_pairs(ans.get('overview.users') or [])),
              ('How it works', how),
              ('Main features', [f'- {x}' for x in ans.get('overview.features') or []]),
-             ('How the code is organised', ['| Module | Holds |', '|---|---|'] + [f'| `{k}` | {v} |' for k, v in mods] if mods else []),
-             ('Where to start reading', [start(i, k, v) for i, (k, v) in enumerate(starts or [], 1)])]
+             ('How the code is organised', ['| Module | Holds |', '|---|---|'] + [f'| `{k}` | {v} |' for k, v in mods] if mods else [])]
     lines = [f"> **In one line:** {ans['overview.one_line']}", ''] if ans.get('overview.one_line') else []
     n = 0
     for title, body in parts:
@@ -410,8 +414,10 @@ def overview_md(ans, files, out, parts=([], [], set())):
     return lines, n
 
 
-def architecture_md(ans):
+def architecture_md(ans, files, out_dir):
     out = [f"**Summary.** {ans['architecture.summary']}", ''] if ans.get('architecture.summary') else []
+    if ans.get('overview.start_files'):  # code names start on this page, so the files to open first do too
+        out += ['## Start in the code'] + start_list(ans['overview.start_files'], files, out_dir) + ['']
     for title, body in [('Layers and request path', [ans['architecture.layers']] if ans.get('architecture.layers') else []),
                         ('Cross-cutting parts', bold_pairs(ans.get('architecture.cross_cutting') or [])),
                         ('Where each feature lives', bold_pairs(ans.get('architecture.feature_map') or [])),
@@ -522,10 +528,11 @@ def main():
                                if g['config_keys'] else 'none found')]
     readmes = [r['readme'] for r in g.get('repos', []) if r.get('readme')]
     r.append('- How to build and run: ' + (', '.join(linked(x, out) for x in readmes) if readmes else 'no README in the repo root'))
+    r += ['', '**Next:** [architecture](architecture.md): how the code is built, and the files to open first.']
     written['README.md'] = r
 
     lay = diagrams.layers(G)
-    written['architecture.md'] = ['# Architecture', nav, '', architecture_md(ans) or NO_ANSWER] + (
+    written['architecture.md'] = ['# Architecture', nav, '', architecture_md(ans, files, out) or NO_ANSWER] + (
         ['', '## Diagram: modules and layers', 'Boxes are classes by role (count in brackets); arrows are calls between them, '
          'found in the code.', ''] + lay if lay else [])
     written['flows.md'] = ['# Key flows', nav, '', 'Table and entity names are explained in [data-model](data-model.md).', '', flows_with_diagrams(G, flows_md(ans['flows'])) if ans.get('flows') else NO_ANSWER,

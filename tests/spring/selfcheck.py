@@ -312,13 +312,15 @@ checks = {
         and '4 entities (DynamoDB and JPA):' in docs['overview.md'] and 'source files (Java and Kotlin), ' in mpages['overview.md'],
     'docs: other entry points counted by the kinds the code has': '- 6 HTTP endpoints in 3 controllers, 7 other entry points (1 framework, 1 kafka, 1 lambda, 1 main, 3 schedule): see [api](5-api.md).' in docs['overview.md'],
     'docs: the repo README is pointed to for build and run, not restated': '- How to build and run: `README.md`' in docs['overview.md']
-        and '## 7. Key facts' in docs['overview.md'],
+        and '## 6. Key facts' in docs['overview.md'],
     'ask: the model is asked for content fields, never layout': 'no headings, section numbers, tables or diagrams' in prompt
         and '=== overview.uses ===' in prompt and 'Put every code name in backticks' in prompt and '=== architecture.feature_map ===' in prompt and '## ' not in prompt.split('<source_excerpts>')[-1].split('</source_excerpts>')[-1],
     'docs: the script lays out the pages from the fields': re.search(r'> \*\*In one line:\*\* ONE-LINE\n\n## 1\. What it does\nREADME-TEXT.*## 2\. Who uses it\n- \*\*Shoppers:\*\* place orders.*'
-        r'## 5\. How the code is organised\n\| Module \| Holds \|\n\|---\|---\|\n\| `shop-orders` \| the order service \|.*## 6\. Where to start reading\n1\. \*\*`Order\.java`\*\*: the central entity',
+        r'## 5\. How the code is organised\n\| Module \| Holds \|\n\|---\|---\|\n\| `shop-orders` \| the order service \|.*## 6\. Key facts\n.*\*\*Next:\*\* \[architecture\]\(1-architecture\.md\)',
         docs['overview.md'], re.S) is not None
         and '## Where each feature lives\n- **Orders:** `OrderController`, `OrderServiceImpl`' in docs['architecture.md']
+        and '**Summary.** ARCH-TEXT\n\n## Start in the code\n1. **`Order.java`**: the central entity' in docs['architecture.md']
+        and 'Start in the code' not in docs['overview.md']
         and '## Placing an order\nTrigger: `POST /api/orders` -> `OrderController.create`' in docs['flows.md'] and '```mermaid' in docs['flows.md']
         and '1. **RISK-TEXT** (`OrderServiceImpl.placeOrder`): money is rounded twice' in docs['risks.md']
         and '## Questions for the previous team\n- Who uses the legacy servlet?' in docs['risks.md'],
