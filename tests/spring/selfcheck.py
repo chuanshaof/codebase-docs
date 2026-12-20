@@ -113,8 +113,7 @@ with tempfile.TemporaryDirectory() as d:
     (Path(MOCK_GIT) / 'codebase-docs').mkdir()  # docs inside the repo: elided paths become links
     (Path(MOCK_GIT) / 'copy' / 'codebase-docs').mkdir(parents=True)  # docs copied deeper: the repo's files are not next door
     deep_link = getattr(docs_py, 'linked', lambda *a: '')('README.md', Path(MOCK_GIT) / 'copy' / 'codebase-docs')
-    handler_link = getattr(docs_py, 'code_name', lambda *a: '')('OrderController.create', 'src/main/java/com/acme/shop/domain/Order.java', 12,
-                                                                 Path(MOCK_GIT) / 'codebase-docs', 2)
+    handler_link = getattr(docs_py, 'code_name', lambda *a: '')('OrderController.create', 'src/main/java/com/acme/shop/domain/Order.java', 12, 2)
     path_link = getattr(docs_py, 'full_paths', lambda *a: '')('`src/.../domain/Order.java`', {t['file'] for t in g['nodes'] if t.get('file')}, Path(MOCK_GIT) / 'codebase-docs')
     # two repos of one system, linked by a Feign call and a Kafka topic
     shutil.copytree(HERE / 'mock-notifier', Path(d) / 'mock-notifier')
@@ -218,15 +217,6 @@ def area_case():
         subprocess.run([sys.executable, str(CORE / 'docs.py'), str(Path(tmp) / 'graph.json'), '-o', str(Path(tmp) / 'docs')],
                        check=True, capture_output=True)
         return (Path(tmp) / 'docs' / '2-data-model.md').read_text('utf-8')
-
-
-def source_url_api():
-    """The mock's api page and api reference, built with --source-url."""
-    with tempfile.TemporaryDirectory() as tmp:
-        (Path(tmp) / 'graph.json').write_text(json.dumps(g), 'utf-8')
-        subprocess.run([sys.executable, str(CORE / 'docs.py'), 'graph.json', '-o', 'docs', '--source-url', 'https://example.test/blob/c0ffee/'],
-                       check=True, capture_output=True, cwd=tmp)
-        return [(Path(tmp) / 'docs' / f).read_text('utf-8') for f in ('5-api.md', 'reference/api.md')]
 
 
 def no_history_risks():
@@ -473,11 +463,10 @@ checks = {
         and '## Questions for the previous team\n- Who uses the legacy servlet?' in docs['risks.md'],
     'docs: a missing field leaves its section out, numbering closes up, the warning names it; an old-format answer and an answer citing no names are reported':
         partial_case() == (True, True, True, True),
-    'docs: each handler links to its line in the code: relative inside the repo, else under --source-url':
+    'docs: each handler links to its line in the repo, relative to the page':
         handler_link == '[`OrderController.create`](../../src/main/java/com/acme/shop/domain/Order.java#L12)'
-        and re.search(r'\| \[`OrderController\.create`\]\(https://example\.test/blob/c0ffee/src/main/java/com/acme/shop/web/OrderController\.java#L\d+\) \|',
-                      (su := source_url_api())[0]) is not None
-        and re.search(r'\[`create`\]\(https://example\.test/blob/c0ffee/src/main/java/com/acme/shop/web/OrderController\.java#L\d+\) \(line \d+\)', su[1]) is not None,
+        and re.search(r'\| \[`OrderController\.create`\]\(\.\./src/main/java/com/acme/shop/web/OrderController\.java#L\d+\) \|', docs['api.md']) is not None
+        and re.search(r'\[`create`\]\(\.\./\.\./src/main/java/com/acme/shop/web/OrderController\.java#L\d+\) \(line \d+\)', docs['api.md']) is not None,
     'docs: a file two folders up is not linked as the repo\'s': deep_link == '`README.md`',
     'docs: the overview\'s "How it works" fields drawn as a Mermaid chart, callers to system to what it uses':
         '## 3. How it works\n```mermaid\nflowchart LR\n  C["shop front end"] --> S["the order service"]\n  S --> U0["Database: PostgreSQL"]\n'
@@ -497,8 +486,8 @@ checks = {
         '    R0 -->|"POST /api/notifications/{id}/resend"| R1\n    R0 -->|"orders.paid"| R1\n  end\n  C --> R0' in multi_overview(),
     'docs: controller and entity notes placed': '| [OrderController](#ordercontroller) | `/api/orders` | 4 | CTRL-NOTE |' in docs['api.md']
         and 'ENT-NOTE' in docs['data-model.md'],
-    'docs: endpoint reaches tables through interface and inherited repo calls': '| GET | `/api/orders/{id}` | `get` (line 20) |  | orders |' in docs['api.md']
-        and '| POST | `/api/orders` | `create` (line 15) | order_items, orders, stock |  | JdbcTemplate, RestTemplate |' in docs['api.md'],
+    'docs: endpoint reaches tables through interface and inherited repo calls': '| GET | `/api/orders/{id}` | [`get`](../../src/main/java/com/acme/shop/web/OrderController.java#L20) (line 20) |  | orders |' in docs['api.md']
+        and '| POST | `/api/orders` | [`create`](../../src/main/java/com/acme/shop/web/OrderController.java#L15) (line 15) | order_items, orders, stock |  | JdbcTemplate, RestTemplate |' in docs['api.md'],
     'docs: enum values and listener in reference': 'status values: CREATED, PAID, SHIPPED, EXPIRED, CANCELLED' in docs['data-model.md']
         and 'warehouse.restock' in docs['integrations.md'] and 'LegacyDiscountCalculator' in docs['risks.md'],
     'lambda handler is an entry point with its event type': entries.get('PointsAwardHandler#handleRequest(SQSEvent,Context)') == {'kind': 'lambda', 'detail': 'SQSEvent'},
@@ -514,7 +503,7 @@ checks = {
     'docs: a page from an earlier numbering is removed on the next run': not stale_left(),
     'docs: files docs.py did not write are never deleted or overwritten': own_files_kept() == (
         ['1-setup.md', 'README.md', 'api.md'], 0, 1, True, True),
-    'docs: lambda reaches DynamoDB tables; keys in data model': '| lambda | SQSEvent | `PointsAwardHandler.handleRequest`' in docs['api.md']
+    'docs: lambda reaches DynamoDB tables; keys in data model': '| lambda | SQSEvent | [`PointsAwardHandler.handleRequest`](../../src/main/java/com/acme/shop/lambda/PointsAwardHandler.java#L17)' in docs['api.md']
         and 'loyalty_accounts, loyalty_audit' in docs['api.md'] and 'DynamoDB keys: partition `customerId`, sort `program`' in docs['data-model.md'],
     'source pinned: commit and versions': len(g.get('source', {}).get('commit') or '') == 40 and g['build']['modules'][0]['java'] == '17'
         and g['build']['modules'][0]['spring_boot'] == '3.2.5' and 'Java 17, Spring Boot 3.2.5' in docs['overview.md'],
@@ -531,7 +520,7 @@ checks = {
     'multi-repo: Feign method is not an entry point; external URL reported unmatched': not any(
         n.get('entry') for n in mg['nodes'] if 'NotifierClient#' in n['id']) and "['POST /charges']" in run_multi.stdout,
     'multi-repo docs: endpoint reaches the other repo table; links table; files prefixed by repo': 
-        '| POST | `/api/support/orders/{id}/resend-receipt` | `resendReceipt` (line 26) | notifications' in mdocs.get('api.md', '')
+        '| POST | `/api/support/orders/{id}/resend-receipt` | [`resendReceipt`](../../mock/src/main/java/com/acme/shop/web/SupportController.java#L26) (line 26) | notifications' in mdocs.get('api.md', '')
         and '| http | `POST /api/notifications/{id}/resend` | `NotifierClient.resend` | `ResendController.resend` | yes |' in mdocs.get('integrations.md', '')
         and '`mock-notifier/src/main/java/com/acme/notifier/web/ResendController.java`' in mdocs.get('api.md', ''),
     'kotlin: endpoint, constructor injection, top-level function, Kotlin->Java call': mg and {
@@ -541,14 +530,14 @@ checks = {
         ('calls', 'ReceiptService#render(String,Long)', 'NotificationLog#record(String,String)'),
         ('has_field', 'ReceiptController', 'ReceiptService')}
         and next(n for n in mg['nodes'] if n['id'].endswith('ReceiptController#show(String,Long)')).get('entry') == {'kind': 'http', 'verb': 'GET', 'path': '/api/receipts/{orderId}'},
-    'kotlin docs: Kotlin endpoint reaches the table written by Java code': '| GET | `/api/receipts/{orderId}` | `show` (line 14) | notifications |  | JdbcTemplate |' in mdocs.get('api.md', ''),
+    'kotlin docs: Kotlin endpoint reaches the table written by Java code': '| GET | `/api/receipts/{orderId}` | [`show`](../../mock-notifier/src/main/kotlin/com/acme/notifier/receipt/ReceiptController.kt#L14) (line 14) | notifications |  | JdbcTemplate |' in mdocs.get('api.md', ''),
     'deskcheck: questions follow a write endpoint across repos': '`POST /webhooks/payment`' in desk_prompt and '<doc name="5-api.md">' in desk_prompt,
     'deskcheck: the reader also gets the reference pages': '<doc name="reference/api.md">' in desk_prompt,
     'deskcheck: grading counts named classes, tables, gaps, and lists what was missed':
         '| 3/8 | 1/3 | 1 | `EmailNotificationService`' in desk and '`SmsGateway`' in desk and '| 3/4 | 1/2 | 0 |' in desk
         and '- Q1: the docs do not say what happens after the payment event is published' in desk,
     'docs: @ModelAttribute method counts for every handler; path column lists classes nearest first':
-        '| `resendReceipt` (line 26) | notifications | orders | JdbcTemplate | NotifierClient, OrderRepository, ResendController, NotificationLog |' in mdocs.get('api.md', ''),
+        '| [`resendReceipt`](../../mock/src/main/java/com/acme/shop/web/SupportController.java#L26) (line 26) | notifications | orders | JdbcTemplate | NotifierClient, OrderRepository, ResendController, NotificationLog |' in mdocs.get('api.md', ''),
     'docs: JPQL entity name shown as its table in the SQL tables list':
         '| `orders` | SELECT in `OrderRepository.findWithItems` |' in mdocs.get('data-model.md', '') and '| `Order` |' not in mdocs.get('data-model.md', ''),
     'docs: generic base service binds its entity (E=OrderItem -> order_items written); other overrides of the base method not followed':
@@ -563,7 +552,7 @@ checks = {
     'cite: library calls, abbreviated file paths, bare verbs and constants are not flagged; invented ones are':
         cite_cases(mg) == ([], []),
     'readable api page: grouped by area, one short row per endpoint, link to the reference':
-        '| `POST /api/orders` | order_items, orders, stock | `OrderController.create` |' in mpages.get('api.md', '')
+        '| `POST /api/orders` | order_items, orders, stock | [`OrderController.create`](../mock/src/main/java/com/acme/shop/web/OrderController.java#L15) |' in mpages.get('api.md', '')
         and '## Order' in mpages.get('api.md', '') and '](reference/api.md)' in mpages.get('api.md', '')
         and 'goes through (nearest first)' not in mpages.get('api.md', ''),
     'diagrams: layers in architecture, ER of core entities in data model':
