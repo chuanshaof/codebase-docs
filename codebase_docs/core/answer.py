@@ -29,7 +29,10 @@ FIELDS = [
     ('overview.modules', 'pairs', 10, '"- <build module or top-level package>: what it holds".'),
     ('overview.start_files', 'pairs', 4, '"- <full file path>: why open it first, in a few words".'),
     ('architecture.summary', 'text', 60, 'How the code is organised and how a request moves through it.'),
-    ('architecture.layers', 'text', 250, 'Modules and packages and their roles; the request path through the layers.'),
+    ('architecture.layers', 'pairs', 8, '"- <layer or part of one (controllers, facades, services, repositories, '
+                                        'integrations...)>: its job, where it lives (module or package), and the one rule a '
+                                        'newcomer must know there, in at most 30 words". The pages already draw the request path '
+                                        'and list each feature\'s classes and the exceptions: do not repeat them.'),
     ('architecture.cross_cutting', 'pairs', 8, '"- <Security, Transactions, Error handling, Caching, Validation, Events>: how '
                                                'the code does it, naming the classes".'),
     ('architecture.feature_map', 'pairs', 15, '"- <business capability>: its main classes (controller, service, entity)".'),

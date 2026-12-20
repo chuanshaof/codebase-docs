@@ -521,7 +521,7 @@ def feature_table(G, pairs):
 ARCH_PARTS = {'How a request moves': 'the big picture of the layers a request passes through, and the modules they sit in',
               'Follow one request': 'one real request, class by class, down those layers',
               'Files to open first': 'where to start reading the code',
-              'Each layer in detail': 'what each layer does and where it lives (folded: open it when you need it)',
+              'Each layer in detail': 'what each layer does, where it lives, and the rule to know there',
               'Where each feature lives': 'which classes hold each feature',
               'Shared concerns': 'security, errors, caching and the like, which every feature relies on',
               'Where the code breaks its own pattern': 'the exceptions to all of the above'}
@@ -546,11 +546,8 @@ def architecture_md(ans, files, out_dir, G, diagram=()):
     if ans.get('overview.start_files'):  # code names start on this page, so the files to open first do too
         out += ['## Files to open first', 'Open these to get your bearings before reading further:'] + \
             start_list(ans['overview.start_files'], files, out_dir) + ['']
-    layers = ans.get('architecture.layers')
     for title, lead, body in [
-            # the picture and the walked request show the path; the model's prose behind them is opened on demand
-            ('Each layer in detail', None, ['<details><summary>Show the text (' + str(len(layers.split())) + ' words)</summary>',
-                                            '', layers, '', '</details>'] if layers else []),
+            ('Each layer in detail', None, bold_pairs(ans.get('architecture.layers') or [])),
             ('Where each feature lives', None, feature_table(G, ans.get('architecture.feature_map') or [])),
             ('Shared concerns', 'Handled once for the whole app, not in each feature:', bold_pairs(ans.get('architecture.cross_cutting') or [])),
             ('Where the code breaks its own pattern', None, [f'- {x}' for x in ans.get('architecture.exceptions') or []])]:
