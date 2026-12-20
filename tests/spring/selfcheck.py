@@ -218,6 +218,11 @@ def area_case():
         return (Path(tmp) / 'docs' / '2-data-model.md').read_text('utf-8')
 
 
+def flows_contents_case():
+    return getattr(docs_py, 'flows_contents', lambda t: [])('## Placing an order\nTrigger: `POST /api/orders` -> `OrderController.create`\n1. step\n\n'
+                               '## Two triggers\nTrigger: `POST /a` -> `A.a`; `PUT /b` -> `B.b`\n\n## No trigger\n1. step')
+
+
 def stale_left():
     """Run docs.py into a folder holding a page it wrote under an older numbering; True if that page is still there."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -562,6 +567,9 @@ checks = {
         and '| [Address](reference/data-model.md#address) | inside `INVOICE`, `PERSON` |  | - |' in ac
         and '| [Person](reference/data-model.md#person) | `PERSON` |  | no entry point reaches it |' in ac and 'Address' not in ac.split('```mermaid')[1].split('```')[0]
         and '1 join table (linking two entities' in ac,
+    'docs: the flows page opens with each flow linked and what starts it, without the handler':
+        flows_contents_case() == ['**On this page:**', '1. [Placing an order](#placing-an-order): `POST /api/orders`',
+                                  '2. [Two triggers](#two-triggers): `POST /a`; `PUT /b`', '3. [No trigger](#no-trigger)', ''],
     'docs: the first flow is walked down the layers by its real calls, drawn as what each layer hands the next and gets back':
         '**One real request: what each layer hands the next** (Placing an order; types from the code, every step in [flows](3-flows.md)):' in docs['architecture.md']
         and "```mermaid\n%%{init: {'sequence': {'mirrorActors': false}}}%%\nsequenceDiagram\n" in docs['architecture.md']

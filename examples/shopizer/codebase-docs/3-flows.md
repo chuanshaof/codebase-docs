@@ -1,6 +1,17 @@
 # Key flows
 Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md) > [2-data-model](2-data-model.md) > [3-flows](3-flows.md) > [4-risks](4-risks.md) | Look up: [5-api](5-api.md) · [6-integrations](6-integrations.md)
 
+**On this page:**
+1. [Checkout of a cart](#checkout-of-a-cart): POST /api/v1/auth/cart/{code}/checkout
+2. [Guest checkout](#guest-checkout): POST /api/v1/cart/{code}/checkout
+3. [Add to and change a cart](#add-to-and-change-a-cart): POST /api/v1/cart; PUT /api/v1/cart/{code}
+4. [Shipping quote for a cart](#shipping-quote-for-a-cart): POST /api/v1/cart/{code}/shipping
+5. [Payment initialisation](#payment-initialisation): POST /api/v1/cart/{code}/payment/init
+6. [Customer registration and login](#customer-registration-and-login): POST /api/v1/customer/register
+7. [Create or update a product](#create-or-update-a-product): POST /api/v1/private/product
+8. [Admin order status change](#admin-order-status-change): PUT /api/v1/private/orders/{id}/status
+9. [Configure a payment module](#configure-a-payment-module): POST /api/v1/private/modules/payment
+
 Table and entity names are explained in [data-model](2-data-model.md).
 
 ## Checkout of a cart

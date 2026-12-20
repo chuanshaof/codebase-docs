@@ -647,6 +647,13 @@ def pattern_breaks_md(ans):
                       'check them before you change them.', where_table(ans.get('architecture.exceptions') or [], ('Where', "What's odd")))])
 
 
+def flows_contents(text):
+    """The flows, each linked, with what starts it (the trigger, without the handler): to pick the one you need."""
+    heads = re.findall(r'^## (.+)\n(?:Trigger: (.*))?', text, re.M)
+    return ['**On this page:**'] + [f"{i}. [{h}](#{anchor(h)})" + (f": {re.sub(r'\s*->\s*`[^`]*`', '', t).strip()}" if t else '')
+                                    for i, (h, t) in enumerate(heads, 1)] + [''] if len(heads) > 2 else []
+
+
 def flows_md(flows):
     out = []
     for f in flows:
@@ -761,7 +768,9 @@ def main():
             'build module; arrows are calls found in the code.', ''] + lay + [''] + notes + ([''] if notes else [])) if lay else []
     arch = architecture_md(ans, files, out, G, lay)
     written['architecture.md'] = ['# Architecture', nav, '', arch or '\n'.join([NO_ANSWER, ''] + lay).strip()]
-    written['flows.md'] = ['# Key flows', nav, '', 'Table and entity names are explained in [data-model](data-model.md).', '', flows_with_diagrams(G, flows_md(ans['flows'])) if ans.get('flows') else NO_ANSWER,
+    ftext = flows_md(ans['flows']) if ans.get('flows') else ''
+    written['flows.md'] = ['# Key flows', nav, ''] + flows_contents(ftext) + ['Table and entity names are explained in [data-model](data-model.md).', '',
+                           flows_with_diagrams(G, ftext) if ftext else NO_ANSWER,
                            '', '_Every entry point with the data and systems it reaches is listed in [api](api.md)._']
 
     # API: controller by controller, then the other entry points
