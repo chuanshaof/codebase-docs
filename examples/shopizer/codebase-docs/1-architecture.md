@@ -3,7 +3,7 @@ Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md)
 
 **On this page:**
 1. [How a request moves through the code](#how-a-request-moves-through-the-code): the big picture: the layers a request passes through, the modules they sit in, and one real request
-2. [Each layer in detail](#each-layer-in-detail): what each layer does, where it lives, and the rule to know there
+2. [Used along the way](#used-along-the-way): the other parts of the code: what each does and the rule to know there
 3. [Shared concerns](#shared-concerns): security, errors, caching and the like, which every feature relies on
 4. [Where each feature lives](#where-each-feature-lives): which classes hold each feature
 5. [Files to open first](#files-to-open-first): where to start reading the code
@@ -55,15 +55,20 @@ sequenceDiagram
   P0-->>U: ReadableOrderConfirmation (API model)
 ```
 
-## Each layer in detail
-- **Controllers:** REST endpoints in `com.salesmanager.shop.store.api.v1` and `v2`. Paths with `/private/` are admin, `/auth/` need a logged-in customer, the rest are public.
-- **Facades:** in `sm-shop`, they orchestrate services and convert models. Two generations share names, such as `facade.OrderFacadeImpl` and `order.OrderFacadeImpl`; check the package before editing.
-- **Services:** business logic in `sm-core` under `com.salesmanager.core.business.services`. Most extend `SalesManagerEntityServiceImpl`, whose `save` calls `saveAndFlush` at once.
-- **Repositories:** Spring Data JPA in `sm-core`, many with JPQL queries. Most lookups take a `MerchantStore`, which scopes the data a call sees.
+**Step by step,** each layer the request passes and what to know there:
+
+1. **Controllers** (`OrderApi`): REST endpoints in `com.salesmanager.shop.store.api.v1` and `v2`. Paths with `/private/` are admin, `/auth/` need a logged-in customer, the rest are public.
+2. **Facades** (`facade.OrderFacadeImpl`): in `sm-shop`, they orchestrate services and convert models. Two generations share names, such as `facade.OrderFacadeImpl` and `order.OrderFacadeImpl`; check the package before editing.
+3. **Services** (`OrderServiceImpl`): business logic in `sm-core` under `com.salesmanager.core.business.services`. Most extend `SalesManagerEntityServiceImpl`, whose `save` calls `saveAndFlush` at once.
+4. **Repositories** (to the database): Spring Data JPA in `sm-core`, many with JPQL queries. Most lookups take a `MerchantStore`, which scopes the data a call sees.
+5. **Entities** (to the database): JPA classes in `sm-core-model`. Text lives in separate per-language description tables, such as `PRODUCT_DESCRIPTION`.
+
+## Used along the way
+Parts the request above does not pass through, or passes inside the steps:
+
 - **Mappers and populators:** in `sm-shop`, they convert entities to Readable models and back. Populators need setters such as `setimageUtils` called first, or validation fails.
 - **Integration modules:** payment and shipping providers in `sm-core`. Their per-store settings are stored encrypted, as JSON, in `MERCHANT_CONFIGURATION`.
 - **File storage:** one content interface with S3, GCP, Infinispan and local implementations in `modules.cms`. Which backend runs is chosen by configuration (inferred).
-- **Entities:** JPA classes in `sm-core-model`. Text lives in separate per-language description tables, such as `PRODUCT_DESCRIPTION`.
 
 ## Shared concerns
 Handled once for the whole app, not in each feature:

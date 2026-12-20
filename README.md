@@ -168,7 +168,7 @@ then use 5-6 and `reference/` to look things up. The data model comes before the
 | File | Content | Source |
 |---|---|---|
 | `0-overview.md` | what it is, stack, how it is built, where to start | answer + build facts |
-| `1-architecture.md` | diagram of how a request moves through the layers, with one real request traced class by class; each layer, shared concerns (security, errors, caching), where each feature lives, the files to open first | answer + graph |
+| `1-architecture.md` | diagram of how a request moves through the layers, with one real request traced class by class and each layer explained at its step; other parts used along the way, shared concerns (security, errors, caching), where each feature lives, the files to open first | answer + graph |
 | `2-data-model.md` | entities by business area (from their packages): a map of the areas, then per area an ER diagram and its entities with their tables; join tables drawn as links, embedded classes with the tables that hold them; tables with no entity class (with the item structure the code writes) | graph (+ one line per entity) |
 | `3-flows.md` | the main flows step by step, each with a call diagram and the tables it writes | answer + graph |
 | `4-risks.md` | ranked risks, questions for the previous team, where the code breaks its own pattern, possibly unused code | answer + graph |

@@ -308,7 +308,7 @@ def one_request(G, flows, files, out_dir):
     trig = re.search(r'^Trigger.*$', flows, re.M)
     start = trigger_start(G, trig.group(0)) if trig else None
     if not start:
-        return []
+        return [], []
     box = diagrams.layer_boxes(G)
     weight = diagrams.layer_edges(G, box)  # how much the whole code goes from one box to another: the main path
     order = ['controllers', 'services', 'repositories']
@@ -331,7 +331,28 @@ def one_request(G, flows, files, out_dir):
     wr = reach(G, start)[0]
     name = title.group(1).strip() if title else G.methods[start]['name']
     return ['**One real request: what each layer hands the next** (' + name + '; types from the code, every step in '
-            '[flows](flows.md)):', ''] + diagrams.handoffs(G, chain, box, LAYER_ONE, wr) + ['']
+            '[flows](flows.md)):', ''] + diagrams.handoffs(G, chain, box, LAYER_ONE, wr) + [''], [c for c, _ in chain]
+
+
+def layer_steps(G, chain, layers):
+    """The model's layer lines put beside the classes of the walked request, in its order: a layer goes with the first
+    class whose name, layer box or package holds its name (Facades -> OrderFacadeImpl). -> (step lines, the layers the
+    request does not pass through)."""
+    box = diagrams.layer_boxes(G)
+    # the noun that names the layer: "Order services" -> servic, "Mappers and populators" -> mapper, Repositories -> repositor
+    stem = lambda k: re.sub(r'(ies|es|s)$', '', (re.split(r'\s+and\s+|[(,]', k)[0].split() or [''])[-1].lower())
+    left, steps = list(layers), []
+    for i, c in enumerate(chain, 1):
+        where = ' '.join([G.tname(c).lower(), (box.get(c) or ('', ''))[1], G.types[c].get('package', '').lower()])
+        hit = next((x for x in left if stem(x[0]) and stem(x[0]) in where), None)
+        if hit:
+            left.remove(hit)
+        steps.append(f"{i}. **{hit[0] if hit else (box.get(c) or ('', 'class'))[1].capitalize()}** (`{G.tname(c)}`)"
+                     + (f": {hit[1]}" if hit else ''))
+    for x in [x for x in left if stem(x[0]) and stem(x[0]) in 'repositories entities database tables']:  # the last arrow
+        left.remove(x)
+        steps.append(f"{len(steps) + 1}. **{x[0]}** (to the database): {x[1]}")
+    return steps, left
 
 
 def short(items, n=4):
@@ -525,6 +546,7 @@ def feature_table(G, pairs):
 ARCH_PARTS = {'How a request moves': 'the big picture: the layers a request passes through, the modules they sit in, and one real request',
               'Files to open first': 'where to start reading the code',
               'Each layer in detail': 'what each layer does, where it lives, and the rule to know there',
+              'Used along the way': 'the other parts of the code: what each does and the rule to know there',
               'Where each feature lives': 'which classes hold each feature',
               'Shared concerns': 'security, errors, caching and the like, which every feature relies on'}
 
@@ -680,9 +702,13 @@ def where_table(items, head):
 def architecture_md(ans, files, out_dir, G, diagram=()):
     out = [f"**Summary.** {ans['architecture.summary']}", ''] if ans.get('architecture.summary') else []
     out += list(diagram)  # the picture before the text that explains it
-    out += one_request(G, flows_md(ans['flows']) if ans.get('flows') else '', files, out_dir)
+    walked, chain = one_request(G, flows_md(ans['flows']) if ans.get('flows') else '', files, out_dir)
+    layers = ans.get('architecture.layers') or []
+    steps, left = layer_steps(G, chain, layers) if walked and layers else ([], layers)
+    out += walked + (['**Step by step,** each layer the request passes and what to know there:', ''] + steps + [''] if steps else [])
     out += sections([
-        ('Each layer in detail', None, bold_pairs(ans.get('architecture.layers') or [])),
+        ('Used along the way' if steps else 'Each layer in detail', 'Parts the request above does not pass through, or '
+         'passes inside the steps:' if steps else None, bold_pairs(left)),
         ('Shared concerns', 'Handled once for the whole app, not in each feature:',
          pair_table(ans.get('architecture.cross_cutting') or [], ('Concern', "How it's done"))),
         ('Where each feature lives', None, feature_table(G, ans.get('architecture.feature_map') or [])),
