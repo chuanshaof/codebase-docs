@@ -518,6 +518,27 @@ def feature_table(G, pairs):
     return out
 
 
+ARCH_PARTS = {'How a request moves': 'the big picture of the layers a request passes through, and the modules they sit in',
+              'Follow one request': 'one real request, class by class, down those layers',
+              'Files to open first': 'where to start reading the code',
+              'Each layer in detail': 'what each layer does and where it lives (folded: open it when you need it)',
+              'Where each feature lives': 'which classes hold each feature',
+              'Shared concerns': 'security, errors, caching and the like, which every feature relies on',
+              'Where the code breaks its own pattern': 'the exceptions to all of the above'}
+
+
+def anchor(title):
+    """The link target GitHub and GitLab give a heading."""
+    return re.sub(r'[^\w\- ]', '', title.lower()).replace(' ', '-')
+
+
+def contents(lines, parts):
+    """A list of the page's sections, each linked, with what it gives the reader: read first, to know what is coming."""
+    heads = [x[3:] for x in lines if x.startswith('## ')]
+    return ['**On this page:**'] + [f"{i}. [{h}](#{anchor(h)}): " + next((v for k, v in parts.items() if h.startswith(k)), '')
+                                    for i, h in enumerate(heads, 1)] + [''] if len(heads) > 2 else []
+
+
 def architecture_md(ans, files, out_dir, G, diagram=()):
     out = [f"**Summary.** {ans['architecture.summary']}", ''] if ans.get('architecture.summary') else []
     out += list(diagram)  # the picture before the text that explains it
@@ -525,14 +546,17 @@ def architecture_md(ans, files, out_dir, G, diagram=()):
     if ans.get('overview.start_files'):  # code names start on this page, so the files to open first do too
         out += ['## Files to open first', 'Open these to get your bearings before reading further:'] + \
             start_list(ans['overview.start_files'], files, out_dir) + ['']
+    layers = ans.get('architecture.layers')
     for title, lead, body in [
-            ('Each layer in detail', None, [ans['architecture.layers']] if ans.get('architecture.layers') else []),
+            # the picture and the walked request show the path; the model's prose behind them is opened on demand
+            ('Each layer in detail', None, ['<details><summary>Show the text (' + str(len(layers.split())) + ' words)</summary>',
+                                            '', layers, '', '</details>'] if layers else []),
             ('Where each feature lives', None, feature_table(G, ans.get('architecture.feature_map') or [])),
             ('Shared concerns', 'Handled once for the whole app, not in each feature:', bold_pairs(ans.get('architecture.cross_cutting') or [])),
             ('Where the code breaks its own pattern', None, [f'- {x}' for x in ans.get('architecture.exceptions') or []])]:
         if body:
             out += [f'## {title}'] + ([lead] if lead else []) + body + ['']
-    return '\n'.join(out).strip() if len(out) > len(diagram) else ''
+    return '\n'.join(contents(out, ARCH_PARTS) + out).strip() if len(out) > len(diagram) else ''
 
 
 def flows_md(flows):

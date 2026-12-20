@@ -509,6 +509,11 @@ checks = {
     'diagrams: the layer picture draws a call on an interface to the classes behind it, with no box for the interface':
         'services (6): business logic' in docs['architecture.md'] and 'controllers --> services' in docs['architecture.md']
         and 'DB[("database: PostgreSQL")]' in docs['architecture.md'],
+    'docs: the architecture page opens with its sections linked, and folds the layer prose':
+        docs['architecture.md'].split('\n')[3] == '**On this page:**'
+        and '1. [How a request moves through the code](#how-a-request-moves-through-the-code): ' in docs['architecture.md']
+        and '2. [Follow one request: Placing an order](#follow-one-request-placing-an-order): ' in docs['architecture.md']
+        and '## Each layer in detail\n<details><summary>Show the text (3 words)</summary>\n\nControllers call services.\n\n</details>' in docs['architecture.md'],
     'docs: the first flow is walked down the layers by its real calls, one class per box, then the tables it writes':
         '## Follow one request: Placing an order\n`POST /api/orders` as it moves down the boxes above' in docs['architecture.md']
         and '1. **Take requests** (controller): `OrderController`\n2. **Business logic** (service): `OrderServiceImpl`\n'
