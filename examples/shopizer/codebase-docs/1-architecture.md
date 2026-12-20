@@ -36,7 +36,23 @@ flowchart TD
 - **`sm-core`:** services, repositories, payment and shipping modules, file storage managers, email and search integration.
 - **`sm-shop`:** the Spring Boot application, REST controllers, facades, mappers, populators and security.
 
-**One real request through these boxes:** `POST /api/v1/cart/{code}/checkout` (Checkout of a cart; every step in [flows](3-flows.md)): `OrderApi` (controller, sm-shop) -> `facade.OrderFacadeImpl` (service, sm-shop) -> `OrderServiceImpl` (service, sm-core) -> writes `CUSTOMER`, `CUSTOMER_ATTRIBUTE`, `ORDERS`, `ORDER_ATTRIBUTE`, `ORDER_PRODUCT`, `ORDER_PRODUCT_ATTRIBUTE` +8.
+**One real request: what each layer hands the next** (Checkout of a cart; types from the code, every step in [flows](3-flows.md)):
+
+```mermaid
+sequenceDiagram
+  participant U as caller
+  participant P0 as OrderApi (controller, sm-shop)
+  participant P1 as facade.OrderFacadeImpl (service, sm-shop)
+  participant P2 as OrderServiceImpl (service, sm-core)
+  participant DB as database
+  U->>P0: POST /api/v1/cart/{code}/checkout + PersistableAnonymousOrder (API model), ...
+  P0->>P1: processOrder(PersistableOrder (API model), Customer (entity), ...)
+  P1->>P2: processOrder(Order (entity), Customer (entity), ...)
+  P2->>DB: writes CUSTOMER, CUSTOMER_ATTRIBUTE, ORDERS, ORDER_ATTRIBUTE, ...
+  P2-->>P1: Order (entity)
+  P1-->>P0: Order (entity)
+  P0-->>U: ReadableOrderConfirmation (API model)
+```
 
 ## Each layer in detail
 - **Controllers:** `*Api` classes under `com.salesmanager.shop.store.api` in `sm-shop`; resolve store and language, then delegate to one facade. Keep business logic out of them.
