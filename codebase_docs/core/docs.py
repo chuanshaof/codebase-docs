@@ -665,7 +665,7 @@ def pair_table(pairs, head):
     return [f'| {head[0]} | {head[1]} |', '|---|---|'] + [f'| {k} | {v[:1].upper() + v[1:].replace("|", "/")} |' for k, v in pairs] if pairs else []
 
 
-LEADING_NAMES = re.compile(r'^((?:`[^`]+`(?:,\s*|\s+and\s+)?)+)\s*(\S.*)$')
+LEADING_NAMES = re.compile(r'^((?:`[^`]+`(?:,\s*|\s+and\s+|\s*/\s*)?)+)[\s:]*(\S.*)$')  # "`A`, `B`: what" or "`A` / `B` what"
 
 
 def where_table(items, head):

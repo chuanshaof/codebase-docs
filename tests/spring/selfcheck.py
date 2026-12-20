@@ -239,6 +239,10 @@ def no_history_risks():
         return (Path(tmp) / 'docs' / '4-risks.md').read_text('utf-8')
 
 
+def where_case():
+    return getattr(docs_py, 'where_table', lambda *a: [])(['`A.b`: is odd.', '`C` / `D`: two of one name.'], ('Where', "What's odd"))
+
+
 def flows_contents_case():
     return getattr(docs_py, 'flows_contents', lambda t: [])('## Placing an order\nTrigger: `POST /api/orders` -> `OrderController.create`\n1. step\n\n'
                                '## Two triggers\nTrigger: `POST /a` -> `A.a`; `PUT /b` -> `B.b`\n\n## No trigger\n1. step')
@@ -614,6 +618,8 @@ checks = {
         re.search(r'_A selection, not all of them: the model picked 1 of the flows that matter most for a newcomer, write paths first\. '
                   r'The code has \d+ entry points \(\d+ HTTP endpoints, \d+ other\), \d+ of which change data\. Every one, with the '
                   r'tables it writes and reads: \[api\]\(5-api\.md\)\._', docs['flows.md']) is not None,
+    'docs: a pattern break written "`Name`: what" or "`A` / `B`: what" splits into its names and the rest, no stray colon':
+        "| `A.b` | Is odd. |" in where_case() and "| `C` / `D` | Two of one name. |" in where_case(),
     'docs: the flows page opens with each flow linked and what starts it, without the handler':
         flows_contents_case() == ['**On this page:**', '1. [Placing an order](#placing-an-order): `POST /api/orders`',
                                   '2. [Two triggers](#two-triggers): `POST /a`; `PUT /b`', '3. [No trigger](#no-trigger)', ''],
