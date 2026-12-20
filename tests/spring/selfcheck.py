@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory() as d:
                              check=True, capture_output=True, text=True)
     prompt = (Path(d) / 'prompt.md').read_text('utf-8')
     answer = Path(d) / 'answer.md'  # a hand-written answer in the format the task asks for
-    answer.write_text('=== README.md ===\nREADME-TEXT, see `OrderServiceImpl.placeOrder` and `OrderServiceImpl.refundEverything`, start at `src/.../domain/Order.java`, not `src/.../Nope.java`\n=== architecture.md ===\nARCH-TEXT\n=== flows.md ===\nFLOW-TEXT\n'
+    answer.write_text('=== README.md ===\nREADME-TEXT, see `OrderServiceImpl.placeOrder` and `OrderServiceImpl.refundEverything`, start at `src/.../domain/Order.java`, not `src/.../Nope.java`\n## 3. How it works\n- Called by: shop front end\n- The system: the order service\n- Database: PostgreSQL\n- Payments: a card gateway\n\n## 4. Main features\n- orders\n=== architecture.md ===\nARCH-TEXT\n=== flows.md ===\nFLOW-TEXT\n'
                       '=== risks.md ===\nRISK-TEXT\n=== controllers ===\n- OrderController: CTRL-NOTE\n'
                       '=== entities ===\n- Order: ENT-NOTE\n', 'utf-8')
     run_docs = subprocess.run([sys.executable, CORE / 'docs.py', graph, '--answer', answer, '-o', Path(d) / 'docs'],
@@ -238,6 +238,9 @@ checks = {
         and '## 3. How it works' in prompt and '## 6. Where to start reading' in prompt and 'section 7 is added by a script' in prompt
         and '## 7. Key facts' in docs['overview.md'] and '## Where each feature lives' in prompt,
     'docs: a file two folders up is not linked as the repo\'s': deep_link == '`README.md`',
+    'docs: the overview\'s "How it works" list drawn as a tree, one item per line':
+        '## 3. How it works\n```\nshop front end\n   │\n   ▼\nthe order service\n   ├── Database: PostgreSQL\n   └── Payments: a card gateway\n```' in docs['overview.md']
+        and 'a script turns into a diagram' in prompt and 'Do not list the doc pages' in prompt,
     'docs: controller and entity notes placed': '| [OrderController](#ordercontroller) | `/api/orders` | 4 | CTRL-NOTE |' in docs['api.md']
         and 'ENT-NOTE' in docs['data-model.md'],
     'docs: endpoint reaches tables through interface and inherited repo calls': '| GET | `/api/orders/{id}` | `get` (line 20) |  | orders |' in docs['api.md']

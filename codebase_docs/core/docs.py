@@ -322,6 +322,20 @@ def short(items, n=4):
     return ', '.join(items[:n]) + (f' +{len(items) - n}' if len(items) > n else '') if items else ''
 
 
+def how_it_works(text):
+    """The overview's "3. How it works" bullets (Called by, The system, then what it uses) drawn as a tree; left
+    as written when the model did not follow that form."""
+    m = re.search(r'(^## 3\. How it works[^\n]*\n)((?:[ \t]*\n|- [^\n]*\n)+)', text + '\n', re.M)
+    if not m:
+        return text
+    items = re.findall(r'^- ([^:\n]+):\s*(.+)$', m.group(2), re.M)
+    if len(items) < 3 or items[0][0].lower() != 'called by' or items[1][0].lower() != 'the system':
+        return text
+    uses = items[2:]
+    tree = [items[0][1], '   │', '   ▼', items[1][1]] + [f"   {'└' if i == len(uses) - 1 else '├'}── {k}: {v}" for i, (k, v) in enumerate(uses)]
+    return text.replace(m.group(0), m.group(1) + '```\n' + '\n'.join(tree) + '\n```\n\n', 1).rstrip('\n') + ('\n' if text.endswith('\n') else '')
+
+
 def linked(path, out):
     """A repo file as `path`, linked when the docs sit at <repo>/codebase-docs. Only one level up: further up is
     another folder (a copy of the docs elsewhere would link a README that is not the repo's)."""
@@ -386,6 +400,8 @@ def main():
             print('[docs] WARNING: not found in code: ' + ', '.join(t for b in bad.values() for t in b)[:400])
     files = {t['file'] for t in G.types.values()} | set(g['config_keys'])
     ans = {part: full_paths(text, files, out) for part, text in ans.items()}
+    if ans.get('README.md'):
+        ans['README.md'] = how_it_works(ans['README.md'])
     ctrl_notes, ent_notes = one_liners(ans.get('controllers')), one_liners(ans.get('entities'))
     meta, b = g['meta'], g['build']
     link = lambda k: f'[{FILES[k][:-3]}]({FILES[k]})'

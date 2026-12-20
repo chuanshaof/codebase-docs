@@ -56,13 +56,13 @@ detail belongs in the other parts. Exactly these headings, in this order (sectio
 - "> **In one line:** " what the system is, in at most 15 words.
 - "## 1. What it does": 2-3 sentences. What it stores and does, and how it is used (API, screens, events).
 - "## 2. Who uses it": one bullet per kind of user or calling system, "- **Who:** what they do with it".
-- "## 3. How it works": a plain-text box diagram in a ``` block, at most 10 lines: callers, this system, its
-  database, and the outside services it calls, named by what they do (payment, mail...) and by product when the digest
-  shows it (Stripe, S3...).
+- "## 3. How it works": a list a script turns into a diagram, exactly in this form, 4-9 bullets, no other text:
+  "- Called by: <who calls it>", then "- The system: <what runs, in a few words>", then one bullet per thing it
+  uses, "- <Database | Payments | Mail | Files | Search...>: <products, when the digest shows them (MySQL, Stripe, S3)>".
 - "## 4. Main features": 5-8 bullets, a few words each.
 - "## 5. How the code is organised": a table "| Module | Holds |", one row per build module or top-level package.
-- "## 6. Where to start reading": 3-5 items: the next pages to read (1-architecture.md, 3-flows.md...) and the
-  one or two files to open first, each with why in a few words.
+- "## 6. Where to start reading": 2-4 files to open first, each "- `full/path/File.java`: why, in a few words".
+  Do not list the doc pages: their reading order is at the top of the page.
 
 === architecture.md ===
 500-900 words. Modules and packages and their roles, the request path through the layers, and the cross-cutting
