@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent  # tests/spring: this file and its mock r
 ROOT = HERE.parents[1]
 CORE = ROOT / 'codebase_docs' / 'core'  # graph -> digest, prompt, docs: same for every stack
 STACK = ROOT / 'codebase_docs' / 'spring'  # repo -> graph for Spring (Java, Kotlin)
-REF = {'api.md': 'reference/api.md', 'data-model.md': 'reference/data-model.md'}
+REF = {'architecture.md': 'reference/architecture.md', 'api.md': 'reference/api.md', 'data-model.md': 'reference/data-model.md'}
 
 
 def read_docs(folder):
@@ -407,8 +407,11 @@ checks = {
         docs['overview.md'], re.S) is not None
         and '## Where each feature lives\n| Feature | API | Logic |\n|---|---|---|\n| Orders | `OrderController` | `OrderServiceImpl` |' in docs['architecture.md']
         and re.search(r'\*\*Summary\.\*\* ARCH-TEXT\n\n## How a request moves through the code\n.*```\n\n## Follow one request: .*'
-                      r'## Files to open first\nOpen these .*\n1\. \*\*`Order\.java`\*\*: the central entity.*## Each layer in detail.*'
-                      r'## Where each feature lives.*## Shared concerns\n.*## Where the code breaks its own pattern', docs['architecture.md'], re.S) is not None
+                      r'## Files to open first\nOpen these .*\n1\. \*\*`Order\.java`\*\*: the central entity.*'
+                      r'\*\*Look up while you work:\*\* \[reference/architecture\]\(reference/architecture\.md\).*'
+                      r'# Architecture reference \(every detail\).*## Each layer in detail.*## Where each feature lives.*## Shared concerns\n',
+                      docs['architecture.md'], re.S) is not None
+        and '## Where the code breaks its own pattern' not in docs['architecture.md']
         and 'Files to open first' not in docs['overview.md']
         and '## Placing an order\nTrigger: `POST /api/orders` -> `OrderController.create`' in docs['flows.md'] and '```mermaid' in docs['flows.md']
         and '1. **RISK-TEXT** (`OrderServiceImpl.placeOrder`): money is rounded twice' in docs['risks.md']
@@ -514,9 +517,10 @@ checks = {
         and '1. [How a request moves through the code](#how-a-request-moves-through-the-code): ' in docs['architecture.md']
         and '2. [Follow one request: Placing an order](#follow-one-request-placing-an-order): ' in docs['architecture.md']
         and '## Each layer in detail\n- **Controllers:** take requests in `com.acme.shop.web` and call services.\n' in docs['architecture.md'],
-    'docs: shared concerns and pattern breaks are tables to scan, a blank line above each':
+    'docs: shared concerns and pattern breaks are tables to scan, a blank line above each; pattern breaks are with the risks':
         "## Shared concerns\nHandled once for the whole app, not in each feature:\n\n| Concern | How it's done |\n|---|---|\n| Security | None found |" in docs['architecture.md']
-        and "\n\n| Where | What's odd |\n|---|---|\n| `OrderController.rounding` | Skips the service. |" in docs['architecture.md'],
+        and "## Where the code breaks its own pattern\nPlaces that do not work like the rest of the code: check them before you change them.\n\n"
+            "| Where | What's odd |\n|---|---|\n| `OrderController.rounding` | Skips the service. |" in docs['risks.md'],
     'docs: the first flow is walked down the layers by its real calls, one class per box, then the tables it writes':
         '## Follow one request: Placing an order\n`POST /api/orders` as it moves down the boxes above' in docs['architecture.md']
         and '1. **Take requests** (controller): `OrderController`\n2. **Business logic** (service): `OrderServiceImpl`\n'

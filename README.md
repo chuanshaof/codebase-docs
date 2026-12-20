@@ -168,11 +168,12 @@ then use 5-6 and `reference/` to look things up. The data model comes before the
 | File | Content | Source |
 |---|---|---|
 | `0-overview.md` | what it is, stack, how it is built, where to start | answer + build facts |
-| `1-architecture.md` | diagram of how a request moves through the layers, one real request walked class by class, layers, features, shared concerns (security, errors, caching) | answer + graph |
+| `1-architecture.md` | diagram of how a request moves through the layers, one real request walked class by class, the files to open first | answer + graph |
 | `2-data-model.md` | ER diagram of the core entities, list of all tables (with the item structure of tables that have no entity class) | graph (+ one line per entity) |
 | `3-flows.md` | the main flows step by step, each with a call diagram and the tables it writes | answer + graph |
-| `4-risks.md` | ranked risks, questions for the previous team, possibly unused code | answer + graph |
+| `4-risks.md` | ranked risks, questions for the previous team, where the code breaks its own pattern, possibly unused code | answer + graph |
 | `5-api.md` | endpoints grouped by business area, one row each: endpoint, tables it changes, handler | graph (+ one line per controller) |
+| `reference/architecture.md` | each layer in detail, where each feature lives (classes by role), shared concerns (security, errors, caching) | answer + graph |
 | `reference/api.md`, `reference/data-model.md` | the dictionary: per endpoint tables written and read, outside systems, classes it goes through; per entity fields, relations, enum values, queries | graph |
 | `6-integrations.md` | outside calls, listeners and jobs, config keys | graph |
 

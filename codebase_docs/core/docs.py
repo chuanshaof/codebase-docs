@@ -28,7 +28,8 @@ import diagrams  # noqa: E402
 FILES = {'README.md': '0-overview.md', 'architecture.md': '1-architecture.md', 'data-model.md': '2-data-model.md',
          'flows.md': '3-flows.md', 'risks.md': '4-risks.md', 'api.md': '5-api.md', 'integrations.md': '6-integrations.md'}
 READ, LOOKUP = list(FILES)[:5], list(FILES)[5:]
-REF_FILES = {'ref/api.md': 'reference/api.md', 'ref/data-model.md': 'reference/data-model.md'}
+REF_FILES = {'ref/architecture.md': 'reference/architecture.md', 'ref/api.md': 'reference/api.md',
+             'ref/data-model.md': 'reference/data-model.md'}
 NAV_REF = '{nav} | Readable summary of this page: one folder up.'
 NO_ANSWER = '_(No LLM answer yet: run `ask.py --send`, then `docs.py --answer`. The tables below are complete without it.)_'
 
@@ -523,8 +524,7 @@ ARCH_PARTS = {'How a request moves': 'the big picture of the layers a request pa
               'Files to open first': 'where to start reading the code',
               'Each layer in detail': 'what each layer does, where it lives, and the rule to know there',
               'Where each feature lives': 'which classes hold each feature',
-              'Shared concerns': 'security, errors, caching and the like, which every feature relies on',
-              'Where the code breaks its own pattern': 'the exceptions to all of the above'}
+              'Shared concerns': 'security, errors, caching and the like, which every feature relies on'}
 
 
 def anchor(title):
@@ -557,22 +557,45 @@ def where_table(items, head):
 
 
 def architecture_md(ans, files, out_dir, G, diagram=()):
+    """The page read in order: the picture, one request walked through, the files to open. The parts looked up while
+    working are in arch_reference_md."""
     out = [f"**Summary.** {ans['architecture.summary']}", ''] if ans.get('architecture.summary') else []
     out += list(diagram)  # the picture before the text that explains it
     out += one_request(G, flows_md(ans['flows']) if ans.get('flows') else '', files, out_dir)
     if ans.get('overview.start_files'):  # code names start on this page, so the files to open first do too
         out += ['## Files to open first', 'Open these to get your bearings before reading further:'] + \
             start_list(ans['overview.start_files'], files, out_dir) + ['']
-    for title, lead, body in [
-            ('Each layer in detail', None, bold_pairs(ans.get('architecture.layers') or [])),
-            ('Where each feature lives', None, feature_table(G, ans.get('architecture.feature_map') or [])),
-            ('Shared concerns', 'Handled once for the whole app, not in each feature:',
-             pair_table(ans.get('architecture.cross_cutting') or [], ('Concern', "How it's done"))),
-            ('Where the code breaks its own pattern', 'Places that do not work like the rest of the code: check them before you change them.',
-             where_table(ans.get('architecture.exceptions') or [], ('Where', "What's odd")))]:
+    if len(out) <= len(diagram):
+        return ''
+    if arch_reference_md(ans, G):
+        out += ['**Look up while you work:** [reference/architecture](reference/architecture.md): each layer in detail, '
+                'where each feature lives, and shared concerns (security, errors, caching...).']
+    return '\n'.join(contents(out, ARCH_PARTS) + out).strip()
+
+
+def sections(parts):
+    """(title, lead line or None, body lines) -> page lines; a part with no body is left out."""
+    out = []
+    for title, lead, body in parts:
         if body:
             out += [f'## {title}'] + ([lead, ''] if lead else []) + body + ['']  # a table needs a blank line above it
-    return '\n'.join(contents(out, ARCH_PARTS) + out).strip() if len(out) > len(diagram) else ''
+    return out
+
+
+def arch_reference_md(ans, G):
+    """The architecture parts looked up while working, not read in order."""
+    out = sections([
+        ('Each layer in detail', None, bold_pairs(ans.get('architecture.layers') or [])),
+        ('Where each feature lives', None, feature_table(G, ans.get('architecture.feature_map') or [])),
+        ('Shared concerns', 'Handled once for the whole app, not in each feature:',
+         pair_table(ans.get('architecture.cross_cutting') or [], ('Concern', "How it's done")))])
+    return contents(out, ARCH_PARTS) + out if out else []
+
+
+def pattern_breaks_md(ans):
+    """Places that do not work like the rest of the code: a risk to whoever changes them, so on the risks page."""
+    return sections([('Where the code breaks its own pattern', 'Places that do not work like the rest of the code: '
+                      'check them before you change them.', where_table(ans.get('architecture.exceptions') or [], ('Where', "What's odd")))])
 
 
 def flows_md(flows):
@@ -689,6 +712,8 @@ def main():
             'build module; arrows are calls found in the code.', ''] + lay + [''] + notes + ([''] if notes else [])) if lay else []
     arch = architecture_md(ans, files, out, G, lay)
     written['architecture.md'] = ['# Architecture', nav, '', arch or '\n'.join([NO_ANSWER, ''] + lay).strip()]
+    written['ref/architecture.md'] = ['# Architecture reference (every detail)', NAV_REF.format(nav=nav), ''] + (
+        arch_reference_md(ans, G) or [NO_ANSWER])
     written['flows.md'] = ['# Key flows', nav, '', 'Table and entity names are explained in [data-model](data-model.md).', '', flows_with_diagrams(G, flows_md(ans['flows'])) if ans.get('flows') else NO_ANSWER,
                            '', '_Every entry point with the data and systems it reaches is listed in [api](api.md)._']
 
@@ -837,6 +862,7 @@ def main():
     # risks: LLM findings, then the unused-code list from the graph
     dead_t, dead_m, _ = dead_code(G)
     rk = ['# Risks, unused code, open questions', nav, '', risks_md(ans.get('risks') or [], ans.get('risks.questions') or []) or NO_ANSWER, '',
+          *pattern_breaks_md(ans),
           f"## Possibly unused code ({len(dead_t)} types, {len(dead_m)} methods)",
           f'No static references found. Check {G.rules.UNUSED_CAVEAT} before deleting.', '']
     rk += [f"- type {md_link(G, t)}" for t in sorted(dead_t, key=lambda t: t['id'])]
