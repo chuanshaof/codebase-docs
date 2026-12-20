@@ -395,6 +395,16 @@ def start_list(starts, files, out):
     return [item(i, k, v) for i, (k, v) in enumerate(starts, 1)]
 
 
+def config_names(files):
+    """`application.properties` (sm-shop; sm-core tests): each file name once, then where its copies sit. Full paths
+    are mostly folders and bury the name."""
+    by = {}
+    for f in files:
+        module = f.split('/src/')[0] if '/src/' in f else ''
+        by.setdefault(f.rsplit('/', 1)[-1], []).append(' '.join(x for x in (module, 'tests' if '/test/' in '/' + f else '') if x))
+    return ', '.join(f'`{n}`' + (f" ({'; '.join(w for w in ws if w)})" if any(ws) else '') for n, ws in by.items())
+
+
 def activity_line(g):
     """Is anyone still changing this, and is it tested? From the git history and the test classes found."""
     srcs = [r['source'] for r in g.get('repos') or []] or [g.get('source', {})]
@@ -541,7 +551,7 @@ def main():
          + (f", {len(g.get('item_shapes', {}))} tables with no entity class (item structure inferred from writes)"
             if g.get('item_shapes') else '') + ": see [data-model](data-model.md).",
          f"- {len(b['modules'])} build modules and {len(b['dependencies'])} dependencies: see [integrations](integrations.md#build).",
-         '- Config files: ' + (', '.join(f'`{f}`' for f in g['config_keys']) + ' (keys in [integrations](integrations.md))'
+         '- Config files: ' + (config_names(g['config_keys']) + '. Keys: see [integrations](integrations.md).'
                                if g['config_keys'] else 'none found')]
     readmes = [r['readme'] for r in g.get('repos', []) if r.get('readme')]
     r.append('- How to build and run: ' + (', '.join(linked(x, out) for x in readmes) if readmes else 'no README in the repo root'))

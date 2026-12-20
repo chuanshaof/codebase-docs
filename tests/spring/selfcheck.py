@@ -382,6 +382,9 @@ checks = {
         '  S --> U1["Payments: a card gateway"]\n```' in docs['overview.md'],
     'docs: the overview explains key terms in their own section':
         '## 5. Key terms\n- **Facade:** TERM-TEXT' in docs['overview.md'],
+    'docs: Key facts name each config file once, with where its copies sit, not full paths':
+        '- Config files: `application.yml` (src/main/resources). Keys: see [integrations]' not in docs['overview.md']
+        and re.search(r'- Config files: `application\.yml`[^\n]*\. Keys: see \[integrations\]', docs['overview.md']) is not None,
     'docs: Key facts name the databases the config files connect to':
         '- Database (from config files): PostgreSQL (main config)' in docs['overview.md'],
     'docs: Key facts say how active the repo is and how many test classes it has':
