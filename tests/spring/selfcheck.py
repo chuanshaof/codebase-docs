@@ -405,8 +405,9 @@ checks = {
     'docs: the script lays out the pages from the fields': re.search(r'> \*\*In one line:\*\* ONE-LINE\n\n## 1\. What it does\nREADME-TEXT.*## 2\. Who uses it\n- \*\*Shoppers:\*\* place orders.*'
         r'## 6\. How the code is organised\n\| Module \| Holds \|\n\|---\|---\|\n\| `shop-orders` \| the order service \|.*## 7\. Key facts\n.*\*\*Next:\*\* \[architecture\]\(1-architecture\.md\)',
         docs['overview.md'], re.S) is not None
-        and '## Where each feature lives\n- **Orders:** `OrderController`, `OrderServiceImpl`' in docs['architecture.md']
-        and '**Summary.** ARCH-TEXT\n\n## Start in the code\n1. **`Order.java`**: the central entity' in docs['architecture.md']
+        and '## Where each feature lives\n| Feature | API | Logic |\n|---|---|---|\n| Orders | `OrderController` | `OrderServiceImpl` |' in docs['architecture.md']
+        and re.search(r'\*\*Summary\.\*\* ARCH-TEXT\n\n## Diagram: modules and layers\n.*```\n\n## Start in the code\n1\. \*\*`Order\.java`\*\*: the central entity',
+                      docs['architecture.md'], re.S) is not None
         and 'Start in the code' not in docs['overview.md']
         and '## Placing an order\nTrigger: `POST /api/orders` -> `OrderController.create`' in docs['flows.md'] and '```mermaid' in docs['flows.md']
         and '1. **RISK-TEXT** (`OrderServiceImpl.placeOrder`): money is rounded twice' in docs['risks.md']

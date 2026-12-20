@@ -457,17 +457,37 @@ def overview_md(ans, files, out, parts=([], [], set()), deploy=()):
     return lines, n
 
 
-def architecture_md(ans, files, out_dir):
+ROLE_COL = {'controller': 'API', 'service': 'Logic', 'component': 'Logic', 'repository': 'Data access', 'entity': 'Entity'}
+
+
+def feature_table(G, pairs):
+    """Feature map as a table, one column per class role, when every entry is only class names; else the list."""
+    col = {}
+    for t in G.types.values():
+        if t.get('role') in ROLE_COL:
+            col.setdefault(t['name'], ROLE_COL[t['role']])
+    if not pairs or any(not re.findall(r'`[^`]+`', v) or re.sub(r'`[^`]+`|[,.]|\band\b|\s', '', v) for _, v in pairs):
+        return bold_pairs(pairs)
+    rows = [(k, [(n, col.get(n.rsplit('.', 1)[-1], 'Other')) for n in re.findall(r'`([^`]+)`', v)]) for k, v in pairs]
+    cols = [c for c in dict.fromkeys([*ROLE_COL.values(), 'Other']) if any(x == c for _, ns in rows for _, x in ns)]
+    out = ['| Feature | ' + ' | '.join(cols) + ' |', '|---' * (len(cols) + 1) + '|']
+    for k, ns in rows:
+        out.append(f'| {k} | ' + ' | '.join(', '.join(f'`{n}`' for n, x in ns if x == c) for c in cols) + ' |')
+    return out
+
+
+def architecture_md(ans, files, out_dir, G, diagram=()):
     out = [f"**Summary.** {ans['architecture.summary']}", ''] if ans.get('architecture.summary') else []
+    out += list(diagram)  # the picture before the text that explains it
     if ans.get('overview.start_files'):  # code names start on this page, so the files to open first do too
         out += ['## Start in the code'] + start_list(ans['overview.start_files'], files, out_dir) + ['']
     for title, body in [('Layers and request path', [ans['architecture.layers']] if ans.get('architecture.layers') else []),
                         ('Cross-cutting parts', bold_pairs(ans.get('architecture.cross_cutting') or [])),
-                        ('Where each feature lives', bold_pairs(ans.get('architecture.feature_map') or [])),
+                        ('Where each feature lives', feature_table(G, ans.get('architecture.feature_map') or [])),
                         ('Where the code breaks its own pattern', [f'- {x}' for x in ans.get('architecture.exceptions') or []])]:
         if body:
             out += [f'## {title}'] + body + ['']
-    return '\n'.join(out).strip()
+    return '\n'.join(out).strip() if len(out) > len(diagram) else ''
 
 
 def flows_md(flows):
@@ -577,9 +597,10 @@ def main():
     written['README.md'] = r
 
     lay = diagrams.layers(G)
-    written['architecture.md'] = ['# Architecture', nav, '', architecture_md(ans, files, out) or NO_ANSWER] + (
-        ['', '## Diagram: modules and layers', 'Boxes are classes by role (count in brackets); arrows are calls between them, '
-         'found in the code.', ''] + lay if lay else [])
+    lay = (['## Diagram: modules and layers', 'Boxes are classes by role (count in brackets); arrows are calls between them, '
+            'found in the code.', ''] + lay + ['']) if lay else []
+    arch = architecture_md(ans, files, out, G, lay)
+    written['architecture.md'] = ['# Architecture', nav, '', arch or '\n'.join([NO_ANSWER, ''] + lay).strip()]
     written['flows.md'] = ['# Key flows', nav, '', 'Table and entity names are explained in [data-model](data-model.md).', '', flows_with_diagrams(G, flows_md(ans['flows'])) if ans.get('flows') else NO_ANSWER,
                            '', '_Every entry point with the data and systems it reaches is listed in [api](api.md)._']
 
