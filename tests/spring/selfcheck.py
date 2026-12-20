@@ -110,6 +110,7 @@ with tempfile.TemporaryDirectory() as d:
     docs = read_docs(Path(d) / 'docs')
     sys.path.insert(0, str(CORE))
     import docs as docs_py
+    import diagrams as diagrams_py
     (Path(MOCK_GIT) / 'codebase-docs').mkdir()  # docs inside the repo: elided paths become links
     (Path(MOCK_GIT) / 'copy' / 'codebase-docs').mkdir(parents=True)  # docs copied deeper: the repo's files are not next door
     deep_link = getattr(docs_py, 'linked', lambda *a: '')('README.md', Path(MOCK_GIT) / 'copy' / 'codebase-docs')
@@ -243,12 +244,12 @@ def where_case():
     return getattr(docs_py, 'where_table', lambda *a: [])(['`A.b`: is odd.', '`C` / `D`: two of one name.'], ('Where', "What's odd"))
 
 
-def steps_case():
+def stack_case():
     from report import Graph
     G = Graph(g, include_tests=False)
     ids = {G.tname(t): t for t in G.types}
-    return getattr(docs_py, 'layer_steps', lambda *a: ([], []))(G, [ids['OrderController'], ids['OrderServiceImpl'], ids['OrderRepository']],
-        [('Mappers', 'convert.'), ('Order services', 'logic.'), ('Entities', 'rows.'), ('Repositories', 'data.')])
+    return getattr(docs_py, 'layer_stack', lambda *a: ([], []))(G, [ids['OrderController'], ids['OrderServiceImpl'], ids['OrderRepository']],
+        [('Mappers', 'convert.'), ('Order services', 'logic.'), ('Entities', 'rows.'), ('Repositories', 'data.'), ('Controllers', '')])
 
 
 def flows_contents_case():
@@ -474,7 +475,7 @@ checks = {
         docs['overview.md'], re.S) is not None
         and '## Where each feature lives\n| Feature | API | Logic |\n|---|---|---|\n| Orders | `OrderController` | `OrderServiceImpl` |' in docs['architecture.md']
         and re.search(r'\*\*Summary\.\*\* ARCH-TEXT\n\n## How a request moves through the code\n.*```\n\n\*\*One real request: what each layer hands the next\*\* .*'
-                      r'\*\*Step by step,\*\* .*## Shared concerns\n.*## Where each feature lives\n.*'
+                      r'## Each layer in detail\n.*## Shared concerns\n.*## Where each feature lives\n.*'
                       r'## Files to open first\nOpen these .*\n\n1\. \*\*`Order\.java`\*\*: the central entity', docs['architecture.md'], re.S) is not None
         and not (Path(d) / 'docs' / 'reference' / 'architecture.md').exists()
         and '## Where the code breaks its own pattern' not in docs['architecture.md']
@@ -582,17 +583,17 @@ checks = {
     'diagrams: the layer picture draws a call on an interface to the classes behind it, with no box for the interface':
         'services (6): business logic' in docs['architecture.md'] and 'controllers --> services' in docs['architecture.md']
         and 'DB[("database: PostgreSQL")]' in docs['architecture.md'],
-    'docs: the architecture page opens with its sections linked; each layer line sits beside its step of the walked request':
+    'docs: the architecture page opens with its sections linked, and gives one line per layer':
         docs['architecture.md'].split('\n')[3] == '**On this page:**'
         and '1. [How a request moves through the code](#how-a-request-moves-through-the-code): ' in docs['architecture.md']
-        and '**Step by step,** each layer the request passes and what to know there:\n\n'
-            '1. **Controllers** (`OrderController`): take requests in `com.acme.shop.web` and call services.\n'
-            '2. **Services** (`OrderServiceImpl`)\n3. **Repositories** (`OrderRepository`)\n' in docs['architecture.md']
-        and '## Each layer in detail' not in docs['architecture.md'] and '## Used along the way' not in docs['architecture.md'],
-    'docs: a layer goes with the walked class that bears its name, data layers with the database step, the rest along the way':
-        steps_case() == (['1. **Controllers** (`OrderController`)', '2. **Order services** (`OrderServiceImpl`): logic.',
-                          '3. **Repositories** (`OrderRepository`): data.', '4. **Entities** (to the database): rows.'],
-                         [('Mappers', 'convert.')]),
+        and '2. [Each layer in detail](#each-layer-in-detail): ' in docs['architecture.md']
+        and '## Each layer in detail\n- **Controllers:** take requests in `com.acme.shop.web` and call services.\n' in docs['architecture.md'],
+    'docs: layers stacked in request order by the walked class that bears their name, data layers last, the rest beside':
+        stack_case() == ([('Controllers', 'OrderController', ''), ('Order services', 'OrderServiceImpl', 'logic.'),
+                          ('Repositories', 'OrderRepository', 'data.'), ('Entities', '', 'rows.')], [('Mappers', 'convert.')])
+        and getattr(diagrams_py, 'layer_stack', lambda *a: [])([('Controllers', 'OrderController'), ('Entities', '')], ['Mappers']) == [
+            '```mermaid', 'flowchart TD', '  L0["Controllers<br/>e.g. OrderController"]', '  L1["Entities"]', '  L0 --> L1',
+            '  subgraph SIDE["used along the way"]', '    direction TB', '    S0["Mappers"]', '  end', '```'],
     'docs: shared concerns and pattern breaks are tables to scan, a blank line above each; pattern breaks are with the risks':
         "## Shared concerns\nHandled once for the whole app, not in each feature:\n\n| Concern | How it's done |\n|---|---|\n| Security | None found |" in docs['architecture.md']
         and "## Where the code breaks its own pattern\nPlaces that do not work like the rest of the code: check them before you change them.\n\n"

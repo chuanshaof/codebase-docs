@@ -86,6 +86,18 @@ def layers(G, database=''):
     return fence(out)
 
 
+def layer_stack(stack, side):
+    """The layers stacked top to bottom, each calling the one below; the other parts in a box beside them.
+    stack: [(layer name, a class of it or '')], side: [layer name]."""
+    out = ['flowchart TD']
+    for i, (name, example) in enumerate(stack):
+        out.append(f'  L{i}["{esc(name)}' + (f'<br/>e.g. {esc(example)}' if example else '') + '"]')
+    out += [f'  L{i} --> L{i + 1}' for i in range(len(stack) - 1)]
+    if side:
+        out += ['  subgraph SIDE["used along the way"]', '    direction TB'] + [f'    S{i}["{esc(n)}"]' for i, n in enumerate(side)] + ['  end']
+    return ['```mermaid'] + out + ['```']
+
+
 def handoffs(G, chain, box, one, writes):
     """One request as a sequence: each layer calls the next with the types it hands over, the database writes, and
     the declared return types going back. chain = [(class, method called on it)], the entry method first."""
