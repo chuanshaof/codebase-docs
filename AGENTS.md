@@ -15,6 +15,10 @@ and the `graph.json` contract. This file only adds what an agent tends to get wr
   selfcheck fails on Spring names in core strings.
 - **Do not edit expected values in a selfcheck to make it pass** unless the check itself is wrong;
   say why in the commit message. A new check must be seen failing without the fix.
+- **The model writes content, never layout.** Its answer is labelled fields (`core/answer.py`); `docs.py`
+  turns them into pages. Never ask the model for headings, section numbers, tables or drawings. To change
+  how a page looks, change `docs.py` and rerun it on a saved `answer.md`: if that seems to need a model
+  call, the content/layout split is wrong, so fix the split. Any model call is the user's to approve.
 - **Do not edit generated output** (`out/`, `examples/*/codebase-docs/`, any folder `docs.py` writes).
   Change the scripts and rerun. To refresh an example, follow `examples/README.md`; it makes a paid
   model call, so only when asked.

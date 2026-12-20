@@ -17,6 +17,13 @@ goes, how to add a stack, and what every change must keep true.
 - **Facts come from the graph, prose from the model.** Tables, lists and diagrams in the docs are
   made from `graph.json`. The model writes explanations only, and every name it cites is checked
   against the graph (`core/cite.py`).
+- **The model supplies content; the scripts own the layout.** The answer is a set of labelled fields
+  (`core/answer.py`): short text, lists and `Key: value` lines, never pages. `docs.py` makes every
+  heading, the section order and numbering, tables, diagrams and links from those fields, and checks
+  each one (missing, over its limit), naming it in a warning. The task text says what to write, never
+  how the page looks. A layout change must show up by rerunning `docs.py` on a saved `answer.md`, with
+  no model call; if it cannot, the split is wrong. A layout left to the model breaks quietly when the
+  model or its habits change, and every fix costs a paid call.
 - **Say what was missed.** A script reports what it found and what it could not read (parse errors,
   unresolved calls, missing entry points), and warns loudly when the result will be thin.
 - **Readers see only the docs.** A skill writes the pages straight into its output folder (default
@@ -31,6 +38,7 @@ goes, how to add a stack, and what every change must keep true.
 codebase_docs/core/      graph.json -> digest, prompt, docs, checks. Shared by every stack.
   report.py              stage 2: flows and the token-budgeted digest
   ask.py                 stage 3: the prompt and the one model call (dry run by default)
+  answer.py              the fields the model answers in; read by ask.py and docs.py
   docs.py                stage 4: the docs from graph.json and the model's answer
   cite.py, diagrams.py   name checks and Mermaid diagrams, used by docs.py
   deskcheck.py           can a fresh reader answer real questions from the docs alone?
@@ -57,8 +65,8 @@ requirements.txt         parsers for every stack, plus the API SDK for ask.py --
 | Support another Java framework or annotation (Micronaut, Quarkus, a new listener) | The tables at the top of `codebase_docs/spring/extract.py`: `ROLE_ANNOTATIONS`, `HTTP_VERBS`, `TRIGGERS`, `ENTRY_SUPERTYPES`, `LAMBDA_SUPERS`. If the docs must treat it differently (cascades, conditions, flow tags), `codebase_docs/spring/rules.py`. Add the case to the mock and a check. |
 | Read another kind of Lambda deploy config | `deploy_handlers` and `DEPLOY_HANDLER` in `codebase_docs/spring/extract.py`; a case in `deploy_cases` in `tests/java_lambda/selfcheck.py`. |
 | Support another language or framework family (FastAPI, Express, Python Lambda) | A new stack: see below. |
-| Change what the docs contain or how they look | `codebase_docs/core/docs.py` (and `diagrams.py`). |
-| Change what the model is asked | The task text in `codebase_docs/core/ask.py`. |
+| Change how the docs look (headings, order, tables, diagrams) | `codebase_docs/core/docs.py` (and `diagrams.py`). Check it by rerunning `docs.py` on a saved `answer.md`: no model call. |
+| Change what the model writes | The fields in `codebase_docs/core/answer.py` (what each holds, its limit), and the page code in `docs.py` that places it. The general instructions are in `codebase_docs/core/ask.py`. |
 | Change the digest or its budget | `codebase_docs/core/report.py`. |
 | Change what the agent does when someone runs the skill | `skills/<stack>/SKILL.md`. |
 
