@@ -29,85 +29,85 @@ erDiagram
 ## All tables
 | table | entity | meaning |
 |---|---|---|
-| `CATALOG` | [Catalog](reference/data-model.md#catalog) | named grouping of categories for a store. |
-| `CATALOG_ENTRY` | [CatalogCategoryEntry](reference/data-model.md#catalogcategoryentry) | one category entry inside a catalog. |
-| `CATEGORY` | [Category](reference/data-model.md#category) | hierarchical product category of a store. |
-| `CATEGORY_DESCRIPTION` | [CategoryDescription](reference/data-model.md#categorydescription) | localised name and SEO text of a category. |
-| `CONTENT` | [Content](reference/data-model.md#content) | CMS page or content box of a store. |
-| `CONTENT_DESCRIPTION` | [ContentDescription](reference/data-model.md#contentdescription) | localised text of a content page or box. |
-| `COUNTRY` | [Country](reference/data-model.md#country) | country reference data with ISO code. |
-| `COUNTRY_DESCRIPTION` | [CountryDescription](reference/data-model.md#countrydescription) | localised country name. |
-| `CURRENCY` | [Currency](reference/data-model.md#currency) | currency reference data. |
-| `CUSTOMER` | [Customer](reference/data-model.md#customer) | shopper account, possibly anonymous, tied to one store. |
-| `CUSTOMER_ATTRIBUTE` | [CustomerAttribute](reference/data-model.md#customerattribute) | value a customer chose for a customer option. |
-| `CUSTOMER_OPTIN` | [CustomerOptin](reference/data-model.md#customeroptin) | a customer's opt-in to a newsletter or similar. |
-| `CUSTOMER_OPTION` | [CustomerOption](reference/data-model.md#customeroption) | custom customer field definition. |
-| `CUSTOMER_OPTION_DESC` | [CustomerOptionDescription](reference/data-model.md#customeroptiondescription) | localised name of a customer option. |
-| `CUSTOMER_OPTION_SET` | [CustomerOptionSet](reference/data-model.md#customeroptionset) | links customer options to option values. |
-| `CUSTOMER_OPTION_VALUE` | [CustomerOptionValue](reference/data-model.md#customeroptionvalue) | allowed value of a customer option. |
-| `CUSTOMER_OPT_VAL_DESCRIPTION` | [CustomerOptionValueDescription](reference/data-model.md#customeroptionvaluedescription) | localised name of a customer option value. |
-| `CUSTOMER_REVIEW` | [CustomerReview](reference/data-model.md#customerreview) | review written about a customer. |
-| `CUSTOMER_REVIEW_DESCRIPTION` | [CustomerReviewDescription](reference/data-model.md#customerreviewdescription) | localised text of a customer review. |
-| `FILE_HISTORY` | [FileHistory](reference/data-model.md#filehistory) | record of file downloads or storage (inferred). |
-| `GEOZONE` | [GeoZone](reference/data-model.md#geozone) | geographic zone grouping (inferred). |
-| `GEOZONE_DESCRIPTION` | [GeoZoneDescription](reference/data-model.md#geozonedescription) | localised geo zone name. |
-| `LANGUAGE` | [Language](reference/data-model.md#language) | supported language. |
-| `MANUFACTURER` | [Manufacturer](reference/data-model.md#manufacturer) | product brand or maker. |
-| `MANUFACTURER_DESCRIPTION` | [ManufacturerDescription](reference/data-model.md#manufacturerdescription) | localised manufacturer name. |
-| `MERCHANT_CONFIGURATION` | [MerchantConfiguration](reference/data-model.md#merchantconfiguration) | per-store key/value settings, including encrypted module configs. |
-| `MERCHANT_LOG` | [MerchantLog](reference/data-model.md#merchantlog) | per-store log entries, e.g. from shipping modules. |
-| `MERCHANT_STORE` | [MerchantStore](reference/data-model.md#merchantstore) | a shop, with parent/child stores, address, currency, languages. |
-| `MODULE_CONFIGURATION` | [IntegrationModule](reference/data-model.md#integrationmodule) | available payment or shipping module definition. |
-| `OPTIN` | [Optin](reference/data-model.md#optin) | opt-in definition such as a newsletter. |
-| `ORDERS` | [Order](reference/data-model.md#order) | a placed order with status, totals, addresses and payment type. |
-| `ORDER_ACCOUNT` | [OrderAccount](reference/data-model.md#orderaccount) | recurring or account billing for an order (inferred). |
-| `ORDER_ACCOUNT_PRODUCT` | [OrderAccountProduct](reference/data-model.md#orderaccountproduct) | product line within an order account (inferred). |
-| `ORDER_ATTRIBUTE` | [OrderAttribute](reference/data-model.md#orderattribute) | extra key/value data on an order. |
-| `ORDER_PRODUCT` | [OrderProduct](reference/data-model.md#orderproduct) | one product line of an order. |
-| `ORDER_PRODUCT_ATTRIBUTE` | [OrderProductAttribute](reference/data-model.md#orderproductattribute) | chosen option on an order line. |
-| `ORDER_PRODUCT_DOWNLOAD` | [OrderProductDownload](reference/data-model.md#orderproductdownload) | download right for a digital product in an order. |
-| `ORDER_PRODUCT_PRICE` | [OrderProductPrice](reference/data-model.md#orderproductprice) | price breakdown of an order line. |
-| `ORDER_STATUS_HISTORY` | [OrderStatusHistory](reference/data-model.md#orderstatushistory) | status change entry on an order. |
-| `ORDER_TOTAL` | [OrderTotal](reference/data-model.md#ordertotal) | one total line (subtotal, tax, shipping) of an order. |
-| `PERMISSION` | [Permission](reference/data-model.md#permission) | named permission granted to groups. |
-| `PRODUCT` | [Product](reference/data-model.md#product) | catalog item with SKU, dimensions, categories, prices and images. |
-| `PRODUCT_ATTRIBUTE` | [ProductAttribute](reference/data-model.md#productattribute) | an option value applied to a product, with price. |
-| `PRODUCT_AVAILABILITY` | [ProductAvailability](reference/data-model.md#productavailability) | inventory record: quantity, limits, region, prices. |
-| `PRODUCT_DESCRIPTION` | [ProductDescription](reference/data-model.md#productdescription) | localised product name and SEO text. |
-| `PRODUCT_DIGITAL` | [DigitalProduct](reference/data-model.md#digitalproduct) | downloadable file attached to a product. |
-| `PRODUCT_IMAGE` | [ProductImage](reference/data-model.md#productimage) | image or video of a product. |
-| `PRODUCT_IMAGE_DESCRIPTION` | [ProductImageDescription](reference/data-model.md#productimagedescription) | localised image alt text. |
-| `PRODUCT_OPTION` | [ProductOption](reference/data-model.md#productoption) | option type such as size or colour. |
-| `PRODUCT_OPTION_DESC` | [ProductOptionDescription](reference/data-model.md#productoptiondescription) | localised option name. |
-| `PRODUCT_OPTION_SET` | [ProductOptionSet](reference/data-model.md#productoptionset) | set of options and values for a product type. |
-| `PRODUCT_OPTION_VALUE` | [ProductOptionValue](reference/data-model.md#productoptionvalue) | value of an option, e.g. "Large". |
-| `PRODUCT_OPTION_VALUE_DESCRIPTION` | [ProductOptionValueDescription](reference/data-model.md#productoptionvaluedescription) | localised option value name. |
-| `PRODUCT_PRICE` | [ProductPrice](reference/data-model.md#productprice) | a price of an inventory record, possibly discounted. |
-| `PRODUCT_PRICE_DESCRIPTION` | [ProductPriceDescription](reference/data-model.md#productpricedescription) | localised price label and appender. |
-| `PRODUCT_RELATIONSHIP` | [ProductRelationship](reference/data-model.md#productrelationship) | link between products or to a product group. |
-| `PRODUCT_REVIEW` | [ProductReview](reference/data-model.md#productreview) | customer review of a product. |
-| `PRODUCT_REVIEW_DESCRIPTION` | [ProductReviewDescription](reference/data-model.md#productreviewdescription) | localised review text. |
-| `PRODUCT_TYPE` | [ProductType](reference/data-model.md#producttype) | product type classification. |
-| `PRODUCT_TYPE_DESCRIPTION` | [ProductTypeDescription](reference/data-model.md#producttypedescription) | localised product type name. |
-| `PRODUCT_VARIANT` | [ProductVariant](reference/data-model.md#productvariant) | SKU-level variant of a product (v2). |
-| `PRODUCT_VARIANT_GROUP` | [ProductVariantGroup](reference/data-model.md#productvariantgroup) | group of variants sharing images. |
-| `PRODUCT_VARIATION` | [ProductVariation](reference/data-model.md#productvariation) | option/value pair defining a variant. |
-| `PRODUCT_VAR_IMAGE` | [ProductVariantImage](reference/data-model.md#productvariantimage) | image of a variant group. |
-| `PRODUCT_VAR_IMAGE_DESCRIPTION` | [ProductVariantImageDescription](reference/data-model.md#productvariantimagedescription) | localised variant image text. |
-| `SHIPING_ORIGIN` | [ShippingOrigin](reference/data-model.md#shippingorigin) | store's ship-from address. |
-| `SHIPPING_QUOTE` | [Quote](reference/data-model.md#quote) | stored shipping quote for an order or cart. |
-| `SHOPPING_CART` | [ShoppingCart](reference/data-model.md#shoppingcart) | a cart identified by code, optionally tied to a customer. |
-| `SHOPPING_CART_ATTR_ITEM` | [ShoppingCartAttributeItem](reference/data-model.md#shoppingcartattributeitem) | chosen option on a cart line. |
-| `SHOPPING_CART_ITEM` | [ShoppingCartItem](reference/data-model.md#shoppingcartitem) | one product line in a cart. |
-| `SM_GROUP` | [Group](reference/data-model.md#group) | security group of users or customers. |
-| `SM_TRANSACTION` | [Transaction](reference/data-model.md#transaction) | payment transaction (init, authorize, capture, refund) on an order. |
-| `SYSTEM_CONFIGURATION` | [SystemConfiguration](reference/data-model.md#systemconfiguration) | global key/value system settings. |
-| `SYSTEM_NOTIFICATION` | [SystemNotification](reference/data-model.md#systemnotification) | global system notification message. |
-| `TAX_CLASS` | [TaxClass](reference/data-model.md#taxclass) | tax category assigned to products. |
-| `TAX_RATE` | [TaxRate](reference/data-model.md#taxrate) | tax rate by country, zone and tax class. |
-| `TAX_RATE_DESCRIPTION` | [TaxRateDescription](reference/data-model.md#taxratedescription) | localised tax rate name. |
-| `USERCONNECTION` | [AbstractUserConnectionWithCompositeKey](reference/data-model.md#abstractuserconnectionwithcompositekey) | social-login connection base with composite key, table USERCONNECTION. |
-| `USERS` | [User](reference/data-model.md#user) | admin user of one or more stores. |
-| `UserConnection` | [UserConnection](reference/data-model.md#userconnection) | social-login connection record. |
-| `ZONE` | [Zone](reference/data-model.md#zone) | state or province reference data. |
-| `ZONE_DESCRIPTION` | [ZoneDescription](reference/data-model.md#zonedescription) | localised zone name. |
+| `CATALOG` | [Catalog](reference/data-model.md#catalog) | Named catalog grouping categories for a store. |
+| `CATALOG_ENTRY` | [CatalogCategoryEntry](reference/data-model.md#catalogcategoryentry) | Link of a category into a catalog. |
+| `CATEGORY` | [Category](reference/data-model.md#category) | Product category in a tree per store. |
+| `CATEGORY_DESCRIPTION` | [CategoryDescription](reference/data-model.md#categorydescription) | Category name and text per language. |
+| `CONTENT` | [Content](reference/data-model.md#content) | Content page, box or file record. |
+| `CONTENT_DESCRIPTION` | [ContentDescription](reference/data-model.md#contentdescription) | Content text and SEO fields per language. |
+| `COUNTRY` | [Country](reference/data-model.md#country) | Country reference data. |
+| `COUNTRY_DESCRIPTION` | [CountryDescription](reference/data-model.md#countrydescription) | Country name per language. |
+| `CURRENCY` | [Currency](reference/data-model.md#currency) | Currency reference data. |
+| `CUSTOMER` | [Customer](reference/data-model.md#customer) | Shopper account with addresses, groups and reviews. |
+| `CUSTOMER_ATTRIBUTE` | [CustomerAttribute](reference/data-model.md#customerattribute) | Value of a custom customer option. |
+| `CUSTOMER_OPTIN` | [CustomerOptin](reference/data-model.md#customeroptin) | Customer subscription to an opt-in. |
+| `CUSTOMER_OPTION` | [CustomerOption](reference/data-model.md#customeroption) | Custom field definition for customers. |
+| `CUSTOMER_OPTION_DESC` | [CustomerOptionDescription](reference/data-model.md#customeroptiondescription) | Customer option name per language. |
+| `CUSTOMER_OPTION_SET` | [CustomerOptionSet](reference/data-model.md#customeroptionset) | Links customer options to values. |
+| `CUSTOMER_OPTION_VALUE` | [CustomerOptionValue](reference/data-model.md#customeroptionvalue) | Allowed value for a customer option. |
+| `CUSTOMER_OPT_VAL_DESCRIPTION` | [CustomerOptionValueDescription](reference/data-model.md#customeroptionvaluedescription) | Customer option value name per language. |
+| `CUSTOMER_REVIEW` | [CustomerReview](reference/data-model.md#customerreview) | Review about a customer. |
+| `CUSTOMER_REVIEW_DESCRIPTION` | [CustomerReviewDescription](reference/data-model.md#customerreviewdescription) | Customer review text per language. |
+| `FILE_HISTORY` | [FileHistory](reference/data-model.md#filehistory) | History of stored files. |
+| `GEOZONE` | [GeoZone](reference/data-model.md#geozone) | Geographic zone grouping. |
+| `GEOZONE_DESCRIPTION` | [GeoZoneDescription](reference/data-model.md#geozonedescription) | Geo zone name per language. |
+| `LANGUAGE` | [Language](reference/data-model.md#language) | Supported language. |
+| `MANUFACTURER` | [Manufacturer](reference/data-model.md#manufacturer) | Product brand or maker. |
+| `MANUFACTURER_DESCRIPTION` | [ManufacturerDescription](reference/data-model.md#manufacturerdescription) | Manufacturer name per language. |
+| `MERCHANT_CONFIGURATION` | [MerchantConfiguration](reference/data-model.md#merchantconfiguration) | Store setting value, including encrypted module configuration. |
+| `MERCHANT_LOG` | [MerchantLog](reference/data-model.md#merchantlog) | Store-level log entry, for example module errors. |
+| `MERCHANT_STORE` | [MerchantStore](reference/data-model.md#merchantstore) | A store with address, languages, currency and parent store. |
+| `MODULE_CONFIGURATION` | [IntegrationModule](reference/data-model.md#integrationmodule) | Available payment or shipping module definition. |
+| `OPTIN` | [Optin](reference/data-model.md#optin) | Opt-in campaign such as a newsletter. |
+| `ORDERS` | [Order](reference/data-model.md#order) | Placed order with totals, addresses, status and products. |
+| `ORDER_ACCOUNT` | [OrderAccount](reference/data-model.md#orderaccount) | Recurring billing account for an order. |
+| `ORDER_ACCOUNT_PRODUCT` | [OrderAccountProduct](reference/data-model.md#orderaccountproduct) | Product line in an order account. |
+| `ORDER_ATTRIBUTE` | [OrderAttribute](reference/data-model.md#orderattribute) | Extra key-value data on an order. |
+| `ORDER_PRODUCT` | [OrderProduct](reference/data-model.md#orderproduct) | Product line in an order. |
+| `ORDER_PRODUCT_ATTRIBUTE` | [OrderProductAttribute](reference/data-model.md#orderproductattribute) | Chosen option on an order line. |
+| `ORDER_PRODUCT_DOWNLOAD` | [OrderProductDownload](reference/data-model.md#orderproductdownload) | Download right for a digital order line. |
+| `ORDER_PRODUCT_PRICE` | [OrderProductPrice](reference/data-model.md#orderproductprice) | Price detail of an order line. |
+| `ORDER_STATUS_HISTORY` | [OrderStatusHistory](reference/data-model.md#orderstatushistory) | Status change entry for an order. |
+| `ORDER_TOTAL` | [OrderTotal](reference/data-model.md#ordertotal) | Subtotal, tax, shipping or total line of an order. |
+| `PERMISSION` | [Permission](reference/data-model.md#permission) | Named permission granted to groups. |
+| `PRODUCT` | [Product](reference/data-model.md#product) | Sellable item with descriptions, images, stock, options and variants. |
+| `PRODUCT_ATTRIBUTE` | [ProductAttribute](reference/data-model.md#productattribute) | Option value attached to a product, with price adjustment. |
+| `PRODUCT_AVAILABILITY` | [ProductAvailability](reference/data-model.md#productavailability) | Stock and quantity limits for a product or variant. |
+| `PRODUCT_DESCRIPTION` | [ProductDescription](reference/data-model.md#productdescription) | Product name and text per language. |
+| `PRODUCT_DIGITAL` | [DigitalProduct](reference/data-model.md#digitalproduct) | Downloadable file attached to a product. |
+| `PRODUCT_IMAGE` | [ProductImage](reference/data-model.md#productimage) | Product image or video link. |
+| `PRODUCT_IMAGE_DESCRIPTION` | [ProductImageDescription](reference/data-model.md#productimagedescription) | Image alt text per language. |
+| `PRODUCT_OPTION` | [ProductOption](reference/data-model.md#productoption) | Option such as size or color. |
+| `PRODUCT_OPTION_DESC` | [ProductOptionDescription](reference/data-model.md#productoptiondescription) | Option name per language. |
+| `PRODUCT_OPTION_SET` | [ProductOptionSet](reference/data-model.md#productoptionset) | Set of options and values for a product type. |
+| `PRODUCT_OPTION_VALUE` | [ProductOptionValue](reference/data-model.md#productoptionvalue) | Value of an option such as red or large. |
+| `PRODUCT_OPTION_VALUE_DESCRIPTION` | [ProductOptionValueDescription](reference/data-model.md#productoptionvaluedescription) | Option value name per language. |
+| `PRODUCT_PRICE` | [ProductPrice](reference/data-model.md#productprice) | Price of an availability record, with specials. |
+| `PRODUCT_PRICE_DESCRIPTION` | [ProductPriceDescription](reference/data-model.md#productpricedescription) | Price label per language. |
+| `PRODUCT_RELATIONSHIP` | [ProductRelationship](reference/data-model.md#productrelationship) | Link between products or a product group. |
+| `PRODUCT_REVIEW` | [ProductReview](reference/data-model.md#productreview) | Customer review of a product. |
+| `PRODUCT_REVIEW_DESCRIPTION` | [ProductReviewDescription](reference/data-model.md#productreviewdescription) | Product review text per language. |
+| `PRODUCT_TYPE` | [ProductType](reference/data-model.md#producttype) | Product classification. |
+| `PRODUCT_TYPE_DESCRIPTION` | [ProductTypeDescription](reference/data-model.md#producttypedescription) | Product type name per language. |
+| `PRODUCT_VARIANT` | [ProductVariant](reference/data-model.md#productvariant) | Sellable variant of a product with its own SKU. |
+| `PRODUCT_VARIANT_GROUP` | [ProductVariantGroup](reference/data-model.md#productvariantgroup) | Group of variants sharing images. |
+| `PRODUCT_VARIATION` | [ProductVariation](reference/data-model.md#productvariation) | Option and value pair defining a variant. |
+| `PRODUCT_VAR_IMAGE` | [ProductVariantImage](reference/data-model.md#productvariantimage) | Image of a variant group. |
+| `PRODUCT_VAR_IMAGE_DESCRIPTION` | [ProductVariantImageDescription](reference/data-model.md#productvariantimagedescription) | Variant image text per language. |
+| `SHIPING_ORIGIN` | [ShippingOrigin](reference/data-model.md#shippingorigin) | Store's ship-from address. |
+| `SHIPPING_QUOTE` | [Quote](reference/data-model.md#quote) | Stored shipping quote for a cart or order. |
+| `SHOPPING_CART` | [ShoppingCart](reference/data-model.md#shoppingcart) | Shopper cart identified by a code. |
+| `SHOPPING_CART_ATTR_ITEM` | [ShoppingCartAttributeItem](reference/data-model.md#shoppingcartattributeitem) | Chosen option on a cart item. |
+| `SHOPPING_CART_ITEM` | [ShoppingCartItem](reference/data-model.md#shoppingcartitem) | Product line in a cart. |
+| `SM_GROUP` | [Group](reference/data-model.md#group) | Security group with permissions. |
+| `SM_TRANSACTION` | [Transaction](reference/data-model.md#transaction) | Payment transaction on an order. |
+| `SYSTEM_CONFIGURATION` | [SystemConfiguration](reference/data-model.md#systemconfiguration) | Global system setting. |
+| `SYSTEM_NOTIFICATION` | [SystemNotification](reference/data-model.md#systemnotification) | Global system notification. |
+| `TAX_CLASS` | [TaxClass](reference/data-model.md#taxclass) | Tax category assigned to products. |
+| `TAX_RATE` | [TaxRate](reference/data-model.md#taxrate) | Tax percentage per country, zone and class. |
+| `TAX_RATE_DESCRIPTION` | [TaxRateDescription](reference/data-model.md#taxratedescription) | Tax rate name per language. |
+| `USERCONNECTION` | [AbstractUserConnectionWithCompositeKey](reference/data-model.md#abstractuserconnectionwithcompositekey) | Social connection base with composite key. |
+| `USERS` | [User](reference/data-model.md#user) | Admin user with groups and store. |
+| `UserConnection` | [UserConnection](reference/data-model.md#userconnection) | Social login connection row. |
+| `ZONE` | [Zone](reference/data-model.md#zone) | State or province reference data. |
+| `ZONE_DESCRIPTION` | [ZoneDescription](reference/data-model.md#zonedescription) | Zone name per language. |

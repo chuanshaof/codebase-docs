@@ -1,56 +1,59 @@
 # shopizer
 Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md) > [2-data-model](2-data-model.md) > [3-flows](3-flows.md) > [4-risks](4-risks.md) | Look up: [5-api](5-api.md) · [6-integrations](6-integrations.md)
 
-> **In one line:** A multi-store e-commerce backend: catalog, carts, checkout, orders and store admin over REST.
+> **In one line:** An open-source e-commerce backend: catalog, carts, checkout, orders, and store administration over REST.
 
 ## 1. What it does
-It stores shops, products, prices, stock, customers, carts, orders and payment transactions in a relational database. It exposes a JSON REST API for storefront apps and for store administrators. It also serves product images and downloadable files by URL.
+It stores products, prices, stock, categories, customers, carts, orders, payments, content pages and store settings. Shoppers browse, fill carts and check out through a public REST API. Store staff manage the catalog, orders, users and store configuration through private admin endpoints. It sends emails, stores files and images, and calls payment and shipping providers.
 
 ## 2. Who uses it
-- **Shoppers (through a storefront app):** browse and search the catalog, fill a cart, register, log in, check out, see past orders.
-- **Store administrators:** manage products, categories, content pages, customers, orders, taxes, shipping and payment setup.
-- **Super-admins and marketplace owners:** create stores and admin users, manage child stores, groups and permissions.
-- **Browsers and email clients:** load product images, store logos and static files.
+- **Shopper (storefront app):** browses products, manages a cart, registers, logs in, checks out, views orders.
+- **Store administrator (admin app):** manages products, categories, prices, stock, content, taxes and shipping.
+- **Order manager:** lists orders, changes status, records history, views payment transactions.
+- **Super admin / marketplace owner:** creates stores, child stores and admin users.
+- **Search and integrations:** product indexing into a search engine, payment and shipping provider callbacks (inferred).
 
 ## 3. How it works
 ```
-  Storefront app        Admin app        Browser (images, files)
-         \                  |                  /
-          v                 v                 v
-   +-------------------------------------------------+
-   |   Shop REST API (Spring Boot, JWT login)        |
-   +-------------------------------------------------+
-      |              |               |             |
-  Database      Payments:        Shipping:      Files: S3 / GCP / local
-  (MySQL, H2)   Stripe, Braintree, UPS, USPS,   Email: AWS SES / SMTP
-                PayPal, BeanStream Canada Post  Search: OpenSearch
+Storefront web or mobile app, admin console, other systems over REST.
+   │
+   ▼
+One Spring Boot web app with a REST API, backed by one relational database.
+   ├── Database: MySQL in production, H2 for tests and local runs, through Spring Data JPA and Hibernate.
+   ├── Payments: Braintree, Stripe, PayPal, BeanStream, money order modules.
+   ├── Shipping: UPS, USPS, Canada Post starter, custom weight and distance rules, store pickup.
+   ├── Mail: JavaMail SMTP or AWS SES, Freemarker email templates.
+   ├── Files: Amazon S3, Google Cloud Storage, local disk or Infinispan for images and files.
+   ├── Search: OpenSearch through the shopizer search starter.
+   ├── Cache and rules: Ehcache and Infinispan caches; Drools rules engine.
+   └── Geo: MaxMind GeoIP2 and Google Maps services.
 ```
 
 ## 4. Main features
-- Product catalog: categories, options, variants, prices, inventory
-- Several stores, with parent and child stores (marketplace)
-- Shopping cart with promo codes and shipping quotes
-- Checkout, order totals, taxes and payment transactions
-- Customer accounts, reviews, newsletter opt-in, password reset
-- Admin users, groups and permissions
-- Content pages, content boxes and image/file storage
-- Product search and autocomplete
+- Product catalog with options, variants and prices
+- Categories, manufacturers and product groups
+- Shopping cart with promo codes
+- Checkout, payment and shipping quotes
+- Order management and status history
+- Customer accounts, reviews and newsletter opt-in
+- Content pages, boxes and file uploads
+- Multi-store setup with admin users and permissions
 
 ## 5. How the code is organised
 | Module | Holds |
 |---|---|
-| sm-core-model | Database entities shared by all other modules |
-| sm-core | Business services, repositories, payment, shipping, storage and email modules |
-| sm-core-modules | Shared contracts and constants for integration modules (inferred) |
-| sm-shop-model | API request and response objects |
-| sm-shop | The runnable app: REST controllers, facades, mappers, security, error handling |
+| `sm-core-model` | JPA entities such as products, orders, customers and stores. |
+| `sm-core` | services, repositories, payment and shipping modules, file storage, caching, email senders. |
+| `sm-core-modules` | shared module code and constants for integrations. |
+| `sm-shop-model` | API request and response objects (readable and persistable models). |
+| `sm-shop` | Spring Boot application, REST controllers, facades, mappers, populators and security. |
+| `shopizer (parent)` | Maven parent on Spring Boot 2.5.12 and Java 11. |
 
 ## 6. Where to start reading
-- **1-architecture.md:** the layers, security, and where each feature lives.
-- **3-flows.md:** checkout, cart, payment and product writes, step by step.
-- **The risks page:** what can break and what to ask the previous team.
-- **`sm-shop/src/main/java/com/salesmanager/shop/application/ShopApplication.java`:** the app starts here.
-- **`sm-shop/src/main/java/com/salesmanager/shop/store/controller/order/facade/OrderFacadeImpl.java`:** checkout logic, the flow that writes the most.
+- `sm-shop/src/main/java/com/salesmanager/shop/application/ShopApplication.java`: application entry point.
+- `sm-shop/src/main/resources/application.properties`: ports, logging, actuator and upload settings.
+- `sm-shop/src/main/java/com/salesmanager/shop/store/controller/order/facade/OrderFacadeImpl.java`: checkout and order logic hub.
+- `sm-core/src/main/java/com/salesmanager/core/business/services/common/generic/SalesManagerEntityServiceImpl.java`: base service every entity service extends.
 
 ## 7. Key facts
 - Analysed: commit 6a4a0a65a340 on HEAD (2025-03-23). Versions: Java 11, Spring Boot 2.5.12.

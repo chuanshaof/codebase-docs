@@ -6,6 +6,8 @@ there is no follow-up, so put everything into this answer.
 
 Rules:
 - Base every statement on the digest or the excerpts. Name the class/method it comes from.
+- Put every code name in backticks: classes, methods, files, paths, endpoints, tables, config keys (`OrderService.place`,
+  `POST /orders`). A script checks each one against the code; a name without backticks goes unchecked.
 - Mark anything you infer rather than read as "(inferred)". Do not invent behaviour, configuration values or business rules.
 - The digest lists its own analysis gaps; when a conclusion depends on one, say so.
 - <data_access> lists, per entry point, the tables it may write and the tables it only reads (static:
@@ -3049,41 +3051,65 @@ reads a new Java project: what is it and how is it built, how is it organized, w
 listeners, jobs), what it stores, how the main things work, what it talks to, what to worry about.
 
 Tables of endpoints, entities, fields, config keys and unused code are generated separately from the analysis:
-do NOT repeat them. Write the explanations a table cannot give. Open every part with a 2-3 line summary, then
-detail, so a reader can stop at any depth. Bullets and short paragraphs; at most 25 words per sentence.
+do NOT repeat them. Write the explanations a table cannot give. At most 25 words per sentence.
 
-Reply with exactly these parts, each starting with its marker line, nothing before the first marker:
+Write content only, no layout: no headings, section numbers, tables or diagrams. A script lays out the pages
+from your fields. Reply with exactly these fields, each starting with its marker line, nothing before the first marker,
+nothing outside a field. Limits are in words (text) or items (lists):
 
-=== README.md ===
-At most 300 words: the big picture for a first read, in plain words. No class or method names before section 6;
-detail belongs in the other parts. Exactly these headings, in this order (section 7 is added by a script):
-- "> **In one line:** " what the system is, in at most 15 words.
-- "## 1. What it does": 2-3 sentences. What it stores and does, and how it is used (API, screens, events).
-- "## 2. Who uses it": one bullet per kind of user or calling system, "- **Who:** what they do with it".
-- "## 3. How it works": a plain-text box diagram in a ``` block, at most 10 lines: callers, this system, its
-  database, and the outside services it calls, named by what they do (payment, mail...) and by product when the digest
-  shows it (Stripe, S3...).
-- "## 4. Main features": 5-8 bullets, a few words each.
-- "## 5. How the code is organised": a table "| Module | Holds |", one row per build module or top-level package.
-- "## 6. Where to start reading": 3-5 items: the next pages to read (1-architecture.md, 3-flows.md...) and the
-  one or two files to open first, each with why in a few words.
+=== overview.one_line ===
+What the system is, in plain words. Limit: 15 words.
 
-=== architecture.md ===
-500-900 words. Modules and packages and their roles, the request path through the layers, and the cross-cutting
-parts: security, transactions, error handling, caching, validation, events. A "## Where each feature lives" list: one
-line per business capability, naming its main classes (controller, service, entity). Point out where the code breaks
-its own pattern.
+=== overview.what_it_does ===
+What it stores and does, and how it is used (API, screens, events). Plain words, no class names. Limit: 60 words.
 
-=== flows.md ===
-The 6-10 most important flows, write paths first, 100-200 words each. Per flow: a "## name" heading, the trigger,
-numbered steps as class.method, data read and written, outside calls, and what happens on failure.
+=== overview.users ===
+"- <kind of user or calling system>: what they do with it". Limit: 6 items.
 
-=== risks.md ===
-Top 10 risks ranked by impact (what, where as class.method, why it matters), then "## Questions for the previous team"
-(at most 8). Unused code is listed separately: mention it only when it matters for a risk.
+=== overview.called_by ===
+Who or what calls it, as a short list in one line. Limit: 15 words.
+
+=== overview.system ===
+What runs, in a few words (one web app with a REST API, two serverless functions...). Limit: 15 words.
+
+=== overview.uses ===
+"- <Database, Payments, Mail, Files, Search...>: <the products, when the digest shows them>", one line per thing it uses. Limit: 8 items.
+
+=== overview.features ===
+Main features, a few words each, plain words. Limit: 8 items.
+
+=== overview.modules ===
+"- <build module or top-level package>: what it holds". Limit: 10 items.
+
+=== overview.start_files ===
+"- <full file path>: why open it first, in a few words". Limit: 4 items.
+
+=== architecture.summary ===
+How the code is organised and how a request moves through it. Limit: 60 words.
+
+=== architecture.layers ===
+Modules and packages and their roles; the request path through the layers. Limit: 250 words.
+
+=== architecture.cross_cutting ===
+"- <Security, Transactions, Error handling, Caching, Validation, Events>: how the code does it, naming the classes". Limit: 8 items.
+
+=== architecture.feature_map ===
+"- <business capability>: its main classes (controller, service, entity)". Limit: 15 items.
+
+=== architecture.exceptions ===
+Where the code breaks its own pattern, naming the class. Limit: 8 items.
+
+=== flows ===
+The 6-10 most important flows, write paths first, 100-200 words each. Per flow: "Flow: <name>", "Trigger: <endpoint or event> -> <Class.method>", "Steps:" then numbered steps as Class.method, "Reads: ...", "Writes: ...", "Outside calls: ...", "On failure: ...". Limit: 10 items.
+
+=== risks ===
+Top risks, most impact first. Per risk: "Risk: <what, in a few words>", "Where: <Class.method>", "Why: <why it matters>". Unused code is listed separately: mention it only for a risk. Limit: 10 items.
+
+=== risks.questions ===
+Questions for the previous team. Limit: 8 items.
 
 === controllers ===
-One line per controller, exactly: "- Name: what it is for, in at most 15 words". Controllers: AbstractController, AuthenticateCustomerApi, AuthenticateUserApi, CacheApi, CatalogApi, CategoryApi, ConfigurationsApi, ContactApi, ContentAdministrationApi, ContentApi, CustomerApi, CustomerNewsletterApi, CustomerReviewApi, DefaultController, FileUploadExceptionAdvice, FilesController, ImagesController, MarketPlaceApi, MerchantStoreApi, ModulesApi, OptinApi, OrderApi, OrderPaymentApi, OrderShippingApi, OrderStatusHistoryApi, OrderTotalApi, PaymentApi, ProductApi, ProductApiV2, ProductAttributeOptionApi, ProductGroupApi, ProductImageApi, ProductInventoryApi, ProductManufacturerApi, ProductPriceApi, ProductPropertySetApi, ProductRelationshipApi, ProductReviewApi, ProductTypeApi, ProductVariantApi, ProductVariantGroupApi, ProductVariationApi, PublicConfigsApi, ReferencesApi, ResetCustomerPasswordApi, ResetUserPasswordApi, RestErrorHandler, SearchApi, SearchToolsApi, SecurityApi, ShippingConfigurationApi, ShippingExpeditionApi, ShopErrorController, ShoppingCartApi, StoreContactRESTController, SystemRESTController, TaxClassApi, TaxRatesApi, UserApi
+"- Name: what it is for, in at most 15 words", one line per controller. Controllers: AbstractController, AuthenticateCustomerApi, AuthenticateUserApi, CacheApi, CatalogApi, CategoryApi, ConfigurationsApi, ContactApi, ContentAdministrationApi, ContentApi, CustomerApi, CustomerNewsletterApi, CustomerReviewApi, DefaultController, FileUploadExceptionAdvice, FilesController, ImagesController, MarketPlaceApi, MerchantStoreApi, ModulesApi, OptinApi, OrderApi, OrderPaymentApi, OrderShippingApi, OrderStatusHistoryApi, OrderTotalApi, PaymentApi, ProductApi, ProductApiV2, ProductAttributeOptionApi, ProductGroupApi, ProductImageApi, ProductInventoryApi, ProductManufacturerApi, ProductPriceApi, ProductPropertySetApi, ProductRelationshipApi, ProductReviewApi, ProductTypeApi, ProductVariantApi, ProductVariantGroupApi, ProductVariationApi, PublicConfigsApi, ReferencesApi, ResetCustomerPasswordApi, ResetUserPasswordApi, RestErrorHandler, SearchApi, SearchToolsApi, SecurityApi, ShippingConfigurationApi, ShippingExpeditionApi, ShopErrorController, ShoppingCartApi, StoreContactRESTController, SystemRESTController, TaxClassApi, TaxRatesApi, UserApi
 
 === entities ===
-One line per entity, exactly: "- Name: what it represents, in at most 15 words". Entities: AbstractUserConnection, AbstractUserConnectionWithCompositeKey, AuditSection, Billing, Catalog, CatalogCategoryEntry, Category, CategoryDescription, Content, ContentDescription, Country, CountryDescription, CredentialsReset, CreditCard, Currency, Customer, CustomerAttribute, CustomerOptin, CustomerOption, CustomerOptionDescription, CustomerOptionSet, CustomerOptionValue, CustomerOptionValueDescription, CustomerReview, CustomerReviewDescription, Delivery, DigitalProduct, FileHistory, GeoZone, GeoZoneDescription, Group, IntegrationModule, Language, Manufacturer, ManufacturerDescription, MerchantConfiguration, MerchantLog, MerchantStore, Optin, Optionable, Order, OrderAccount, OrderAccountProduct, OrderAttribute, OrderProduct, OrderProductAttribute, OrderProductDownload, OrderProductPrice, OrderStatusHistory, OrderTotal, Permission, Product, ProductAttribute, ProductAvailability, ProductDescription, ProductDimensions, ProductImage, ProductImageDescription, ProductOption, ProductOptionDescription, ProductOptionSet, ProductOptionValue, ProductOptionValueDescription, ProductPrice, ProductPriceDescription, ProductRelationship, ProductReview, ProductReviewDescription, ProductType, ProductTypeDescription, ProductVariant, ProductVariantGroup, ProductVariantImage, ProductVariantImageDescription, ProductVariation, Quote, RemoteUser, ShippingOrigin, ShoppingCart, ShoppingCartAttributeItem, ShoppingCartItem, SystemConfiguration, SystemNotification, TaxClass, TaxRate, TaxRateDescription, Transaction, User, UserConnection, UserConnectionPK, Zone, ZoneDescription
+"- Name: what it represents, in at most 15 words", one line per entity. Entities: AbstractUserConnection, AbstractUserConnectionWithCompositeKey, AuditSection, Billing, Catalog, CatalogCategoryEntry, Category, CategoryDescription, Content, ContentDescription, Country, CountryDescription, CredentialsReset, CreditCard, Currency, Customer, CustomerAttribute, CustomerOptin, CustomerOption, CustomerOptionDescription, CustomerOptionSet, CustomerOptionValue, CustomerOptionValueDescription, CustomerReview, CustomerReviewDescription, Delivery, DigitalProduct, FileHistory, GeoZone, GeoZoneDescription, Group, IntegrationModule, Language, Manufacturer, ManufacturerDescription, MerchantConfiguration, MerchantLog, MerchantStore, Optin, Optionable, Order, OrderAccount, OrderAccountProduct, OrderAttribute, OrderProduct, OrderProductAttribute, OrderProductDownload, OrderProductPrice, OrderStatusHistory, OrderTotal, Permission, Product, ProductAttribute, ProductAvailability, ProductDescription, ProductDimensions, ProductImage, ProductImageDescription, ProductOption, ProductOptionDescription, ProductOptionSet, ProductOptionValue, ProductOptionValueDescription, ProductPrice, ProductPriceDescription, ProductRelationship, ProductReview, ProductReviewDescription, ProductType, ProductTypeDescription, ProductVariant, ProductVariantGroup, ProductVariantImage, ProductVariantImageDescription, ProductVariation, Quote, RemoteUser, ShippingOrigin, ShoppingCart, ShoppingCartAttributeItem, ShoppingCartItem, SystemConfiguration, SystemNotification, TaxClass, TaxRate, TaxRateDescription, Transaction, User, UserConnection, UserConnectionPK, Zone, ZoneDescription
