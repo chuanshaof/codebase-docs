@@ -6,7 +6,6 @@ Outside systems the code calls, found from library calls on fields. Config value
 ## Outside calls
 | library class | methods | called from |
 |---|---|---|
-| `ThreadLocal` | get, remove, set | UserContext |
 | `com.amazonaws.services.s3.AmazonS3` | createBucket, deleteObject, doesBucketExistV2, getObject, listBuckets, listObjectsV2, putObject | S3ProductContentFileManager, S3StaticContentAssetsManagerImpl |
 | `com.amazonaws.services.s3.model.AmazonS3Exception` | getErrorMessage | S3ProductContentFileManager, S3StaticContentAssetsManagerImpl |
 | `com.amazonaws.services.simpleemail.AmazonSimpleEmailService` | sendEmail | SESEmailSenderImpl |
@@ -14,18 +13,10 @@ Outside systems the code calls, found from library calls on fields. Config value
 | `freemarker.template.Configuration` | getTemplate, setClassForTemplateLoading | DefaultEmailSenderImpl, SESEmailSenderImpl |
 | `modules.commons.search.SearchModule` | configure, delete, getDocument, index, searchKeywords, searchProducts | SearchServiceImpl |
 | `org.kie.api.KieServices` | getRepository, newKieBuilder, newKieContainer, newKieFileSystem | DroolsBeanFactory |
-| `org.springframework.cache.Cache` | evict, get, getNativeCache, put | CacheUtils |
-| `org.springframework.context.ApplicationContext` | getMessage | LabelUtils |
-| `org.springframework.context.ApplicationEventPublisher` | publishEvent | ProductImageServiceImpl, PublishProductAspect |
-| `org.springframework.core.env.Environment` | getProperty | DbConfig, DefaultController |
-| `org.springframework.core.io.support.ResourcePatternResolver` | getResources | ZonesLoader |
 | `org.springframework.data.jpa.repository.JpaRepository` | count, delete, findAll, flush, getOne, saveAll, saveAndFlush | SalesManagerEntityServiceImpl |
 | `org.springframework.mail.javamail.JavaMailSender` | send | DefaultEmailSenderImpl |
-| `org.springframework.security.authentication.AuthenticationManager` | authenticate | AuthenticateCustomerApi, AuthenticateUserApi, facade.CustomerFacadeImpl |
-| `org.springframework.security.core.userdetails.UserDetailsService` | loadUserByUsername | AuthenticateCustomerApi, AuthenticateUserApi, JWTAdminAuthenticationManager, JWTAdminAuthenticationProvider, JWTCustomerAuthenticationManager, JWTCustomerAuthenticationProvider +1 |
-| `org.springframework.security.crypto.password.PasswordEncoder` | encode, matches | CustomerPopulator, JWTAdminAuthenticationProvider, JWTCustomerAuthenticationProvider, PersistableUserPopulator, SecurityFacadeImpl, UserFacadeImpl +3 |
-| `org.springframework.security.web.RedirectStrategy` | sendRedirect | UserAuthenticationSuccessHandler |
-| `org.springframework.security.web.savedrequest.RequestCache` | getRequest, removeRequest | ServicesAuthenticationSuccessHandler |
+
+Not listed, because they run inside the application (framework and JDK): `ThreadLocal`, `Cache`, `ApplicationContext`, `ApplicationEventPublisher`, `Environment`, `ResourcePatternResolver`, `AuthenticationManager`, `UserDetailsService`, `PasswordEncoder`, `RedirectStrategy`, `RequestCache`.
 
 ## Messaging, schedules, startup
 | kind | detail | handler |

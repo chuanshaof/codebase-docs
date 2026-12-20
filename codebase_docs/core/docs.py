@@ -938,8 +938,13 @@ def main():
                     ext[m['type']][m['name']].add(G.tname(G.methods[e['src']]['type']))
     it = ['# Integrations and configuration', nav, '', 'Outside systems the code calls, found from library calls on fields. '
           'Config values are never read, only key names.', '', '## Outside calls', '| library class | methods | called from |', '|---|---|---|']
+    inside = sorted(typ for typ in ext if G.rules.IN_PROCESS.match(typ))  # framework and JDK: they never leave the process
     for typ, ms in sorted(ext.items()):
-        it.append(f"| `{typ}` | {', '.join(sorted(ms))} | {short(sorted(set().union(*ms.values())), 6)} |")
+        if typ not in inside:
+            it.append(f"| `{typ}` | {', '.join(sorted(ms))} | {short(sorted(set().union(*ms.values())), 6)} |")
+    if inside:
+        it += ['', 'Not listed, because they run inside the application (framework and JDK): '
+               + ', '.join(f"`{typ.rsplit('.', 1)[-1]}`" for typ in inside) + '.']
     if other:
         it += ['', '## Messaging, schedules, startup', '| kind | detail | handler |', '|---|---|---|']
         it += [f"| {m['entry']['kind']} | {m['entry'].get('detail', '')} | `{G.tname(m['type'])}.{m['name']}` |" for m in other]

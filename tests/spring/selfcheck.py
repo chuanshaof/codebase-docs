@@ -190,7 +190,7 @@ def partial_case():
                 and 'cites no code names' not in part.stdout)
 
 
-def area_case():
+def area_case(page='2-data-model.md'):
     """A repo with two business areas, a many-to-many link table and an address embedded in two tables: the data-model
     page built from it, with no answer."""
     files = {
@@ -206,7 +206,12 @@ def area_case():
         'shop/people/Team.java': 'package com.acme.shop.people;\nimport jakarta.persistence.*;\n'
             '@Entity @Table(name = "TEAM")\npublic class Team {\n  @Id Long id;\n}\n',
         'shop/common/Address.java': 'package com.acme.shop.common;\nimport jakarta.persistence.*;\n'
-            '@Embeddable\npublic class Address {\n  String street;\n}\n'}
+            '@Embeddable\npublic class Address {\n  String street;\n}\n',
+        'shop/sales/Mailer.java': 'package com.acme.shop.sales;\nimport org.springframework.core.env.Environment;\n'
+            'import org.springframework.web.client.RestTemplate;\nimport org.springframework.stereotype.Service;\n'
+            '@Service\npublic class Mailer {\n  private final Environment env;\n  private final RestTemplate http;\n'
+            '  public Mailer(Environment env, RestTemplate http) { this.env = env; this.http = http; }\n'
+            '  public void send() { http.postForObject(env.getProperty("mail.url"), "hi", String.class); }\n}\n'}
     with tempfile.TemporaryDirectory() as tmp:
         for f, text in files.items():
             (Path(tmp) / 'repo' / 'src' / 'main' / 'java' / 'com' / 'acme' / f).parent.mkdir(parents=True, exist_ok=True)
@@ -216,7 +221,7 @@ def area_case():
                        check=True, capture_output=True)
         subprocess.run([sys.executable, str(CORE / 'docs.py'), str(Path(tmp) / 'graph.json'), '-o', str(Path(tmp) / 'docs')],
                        check=True, capture_output=True)
-        return (Path(tmp) / 'docs' / '2-data-model.md').read_text('utf-8')
+        return (Path(tmp) / 'docs' / page).read_text('utf-8')
 
 
 def no_history_risks():
@@ -577,6 +582,10 @@ checks = {
         and '"Written by" names the entry points' in docs['data-model.md']
         and '## Areas' not in docs['data-model.md'].split('# Data model reference')[0]  # no links between the areas: no map
         and '## Tables with no entity class (3)\n' in docs['data-model.md'] and '| `stock` | - |' in docs['data-model.md'],
+    'docs: outside calls leave out framework and JDK classes, and name them once below':
+        '| `org.springframework.web.client.RestTemplate` | postForObject | Mailer |' in (ic := area_case('6-integrations.md'))
+        and '| `org.springframework.core.env.Environment`' not in ic
+        and 'Not listed, because they run inside the application (framework and JDK): `Environment`.' in ic,
     'docs: the area map links areas; a link table is drawn as the many-to-many link it is; an embedded class says which tables hold it':
         '## Areas\n' in (ac := area_case()) and 'A_sales -->|1| A_people' in ac
         and 'Person }o--o{ Team : "PERSON_TEAM"' in ac and 'Join tables: `PERSON_TEAM` links `Person` and `Team`.' in ac
