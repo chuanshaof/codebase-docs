@@ -3078,6 +3078,9 @@ What runs, in a few words (one web app with a REST API, two serverless functions
 === overview.features ===
 Main features, a few words each, plain words. Limit: 8 items.
 
+=== overview.terms ===
+"- <term>: what it means here, in plain words". Words a newcomer meets in this code and these pages that are specific to the business or to this codebase (its own layer names). Limit: 8 items.
+
 === overview.modules ===
 "- <build module or top-level package>: what it holds". Limit: 10 items.
 

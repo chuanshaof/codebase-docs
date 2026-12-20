@@ -2,26 +2,26 @@
 Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md) > [2-data-model](2-data-model.md) > [3-flows](3-flows.md) > [4-risks](4-risks.md) | Look up: [5-api](5-api.md) · [6-integrations](6-integrations.md)
 
 ## Top risks
-1. **Capture, refund and authorize endpoints do nothing visible** (`OrderPaymentApi.capturePayment`, `OrderPaymentApi.refundPayment`, `OrderPaymentApi.authorizePayment`): The digest shows no project calls; admins may believe money moved when it did not.
-2. **Error handler can crash on exceptions without a cause** (`RestErrorHandler.handleServiceException`): The generic handler calls `Objects.requireNonNull(exception.getCause())`; the runtime handler dereferences the cause too, hiding the real error.
-3. **Order status failures are swallowed** (`facade.OrderFacadeImpl.updateOrderStatus`): It calls `ServiceException.printStackTrace` instead of failing, so status history may silently not be saved.
-4. **Deleting a category deletes products** (`CategoryApi.delete`): `<data_access>` shows writes to `PRODUCT`, `PRODUCT_PRICE`, `PRODUCT_AVAILABILITY` and more; one admin call can remove catalog data.
-5. **GET requests write data** (`ShoppingCartApi.getByCode`, `OrderShippingApi.shipping`, `OrderTotalApi.calculateTotal`): Reads also write `SHOPPING_CART` and `SHIPPING_QUOTE`; caches, retries and crawlers can change state.
-6. **Authorization is inconsistent across admin endpoints** (`AuthorizationUtils.authorizeUser`, `MerchantStoreApi.validateUserPermission`): Orders and categories check store access in code; product, content and customer flows show no such check (inferred, security config not analysed).
-7. **Two handlers on the same route** (`ProductApi.changeProductOrder`, `ProductApi.update`): Both map `PATCH /api/v1/private/product/{id}`; Spring may fail at startup or pick one unexpectedly (inferred).
-8. **Integration options parsed under the wrong key** (`ConfigurationModulesLoader.loadIntegrationConfigurations`): It checks `integrationKeys` before reading `integrationOptions`, so options may be lost or null for payment and shipping modules.
-9. **Product display can throw on missing stock quantity** (`ReadableProductPopulator.populate`): It calls `getProductQuantity().intValue()` after a null check that only guards the setter, so null quantities break product pages.
-10. **Image errors return a placeholder silently** (`ImagesController.printImage`): Storage failures are logged and a placeholder image is served, so broken storage can go unnoticed.
+1. **Error handler can crash on its own** (`RestErrorHandler.handleServiceException`): The catch-all calls `Objects.requireNonNull(exception.getCause())`. Exceptions without a cause make the handler throw, so clients lose the real error.
+2. **Payment capture, authorize and refund may do nothing** (`OrderPaymentApi.capturePayment`, `OrderPaymentApi.authorizePayment`, `OrderPaymentApi.refundPayment`): The analysis finds no project calls from these endpoints. Staff may believe money moved when it did not. Check the code first.
+3. **Deleting a category can delete products** (`CategoryApi.delete` -> `CategoryFacadeImpl.deleteCategory`): The data analysis lists writes to `PRODUCT`, `PRODUCT_PRICE`, `PRODUCT_REVIEW` and more. One admin click may remove catalog data.
+4. **Read requests change data** (`ShoppingCartServiceImpl.getByCode`, `OrderShippingApi.shipping`, `OrderTotalApi.calculateTotal`): GET calls write cart tables, and the shipping GET writes `SHIPPING_QUOTE`. Retries, prefetches or crawlers can change carts.
+5. **Hand-written authorization is easy to miss** (`AuthorizationUtils.authorizeUser`, `MerchantStoreApi.validateUserPermission`): Each controller must call the check itself; a TODO says Spring Security should do it. Flows such as `CatalogApi.createCatalog` show no check (security config not visible).
+6. **Order status errors are swallowed** (`OrderFacadeImpl.updateOrderStatus`): A `ServiceException` is only printed. The admin may get success while the status history was not saved.
+7. **Module options can be lost** (`ConfigurationModulesLoader.loadIntegrationConfigurations`): It checks `integrationKeys` twice and never checks `integrationOptions` itself. A module with options but no keys loses its options silently.
+8. **Two handlers on one route** (`ProductApi.changeProductOrder`, `ProductApi.update`): Both map `PATCH /api/v1/private/product/{id}`. Unless parameters tell them apart, Spring rejects or misroutes calls (inferred).
+9. **Image failures look like missing images** (`ImagesController.printImage`): Storage errors are logged and a placeholder image is returned. An S3 or GCP outage would go unnoticed by monitoring.
+10. **Ageing platform** (`ShopApplication`): Spring Boot 2.5.12, Java 11 and springfox are old; the last commit is 2025-03-23. Security patches need an upgrade.
 
 ## Questions for the previous team
-- Are capture, refund and authorize in `OrderPaymentApi` intentionally unfinished, and how are payments captured today?
-- Which file storage backend runs in production: S3, GCP, local or Infinispan?
-- Which payment and shipping modules are live, and where are their credentials managed?
-- Is the v1 or v2 product API the one clients use, and can the other be retired?
-- Where are `/private` and `/auth` paths secured, and which roles map to which endpoints?
-- Is OpenSearch indexing required in production, and how is the index rebuilt?
-- Why does `CategoryApi.delete` cascade into product tables, and is that intended?
-- Are `ConfigurationsApi` and `CustomerNewsletterApi.update` meant to be implemented or removed?
+- Do the capture, authorize and refund endpoints work, and how are payments captured or refunded today?
+- Which file storage runs in production: local disk, Infinispan, S3 or GCP, and where is it chosen?
+- Which product API do the front ends use, v1 or v2, and can the other be retired?
+- Which payment and shipping modules are enabled for real stores, and who holds their keys?
+- How is the database schema created and changed between releases?
+- Is OpenSearch required, and when must `POST /api/v1/private/system/search/index` be run?
+- Which facade package, `facade` or `v1`, is the one to extend, and which is being phased out?
+- Are the `/services` controllers and the `/static` image URLs still used by any client?
 
 ## Possibly unused code (70 types, 91 methods)
 No static references found. Check reflection, Spring wiring, templates and config before deleting.
