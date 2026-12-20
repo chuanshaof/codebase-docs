@@ -406,9 +406,10 @@ checks = {
         r'## 6\. How the code is organised\n\| Module \| Holds \|\n\|---\|---\|\n\| `shop-orders` \| the order service \|.*## 7\. Key facts\n.*\*\*Next:\*\* \[architecture\]\(1-architecture\.md\)',
         docs['overview.md'], re.S) is not None
         and '## Where each feature lives\n| Feature | API | Logic |\n|---|---|---|\n| Orders | `OrderController` | `OrderServiceImpl` |' in docs['architecture.md']
-        and re.search(r'\*\*Summary\.\*\* ARCH-TEXT\n\n## Diagram: modules and layers\n.*```\n\n## Start in the code\n1\. \*\*`Order\.java`\*\*: the central entity',
-                      docs['architecture.md'], re.S) is not None
-        and 'Start in the code' not in docs['overview.md']
+        and re.search(r'\*\*Summary\.\*\* ARCH-TEXT\n\n## How a request moves through the code\n.*```\n\n## Follow one request: .*'
+                      r'## Files to open first\nOpen these .*\n1\. \*\*`Order\.java`\*\*: the central entity.*## Each layer in detail.*'
+                      r'## Where each feature lives.*## Shared concerns\n.*## Where the code breaks its own pattern', docs['architecture.md'], re.S) is not None
+        and 'Files to open first' not in docs['overview.md']
         and '## Placing an order\nTrigger: `POST /api/orders` -> `OrderController.create`' in docs['flows.md'] and '```mermaid' in docs['flows.md']
         and '1. **RISK-TEXT** (`OrderServiceImpl.placeOrder`): money is rounded twice' in docs['risks.md']
         and '## Questions for the previous team\n- Who uses the legacy servlet?' in docs['risks.md'],
@@ -503,8 +504,15 @@ checks = {
         and '## Order' in mpages.get('api.md', '') and '](reference/api.md)' in mpages.get('api.md', '')
         and 'goes through (nearest first)' not in mpages.get('api.md', ''),
     'diagrams: layers in architecture, ER of core entities in data model':
-        '```mermaid\nflowchart LR' in mpages.get('architecture.md', '') and 'controllers (' in mdocs.get('architecture.md', '')
+        '```mermaid\nflowchart TD' in mpages.get('architecture.md', '') and 'controllers (' in mdocs.get('architecture.md', '')
         and 'erDiagram' in mpages.get('data-model.md', '') and 'Order ||--o{ OrderItem : has' in mpages.get('data-model.md', ''),
+    'diagrams: the layer picture draws a call on an interface to the classes behind it, with no box for the interface':
+        'services (6): business logic' in docs['architecture.md'] and 'controllers --> services' in docs['architecture.md']
+        and 'DB[("database: PostgreSQL")]' in docs['architecture.md'],
+    'docs: the first flow is walked down the layers by its real calls, one class per box, then the tables it writes':
+        '## Follow one request: Placing an order\n`POST /api/orders` as it moves down the boxes above' in docs['architecture.md']
+        and '1. **Take requests** (controller): `OrderController`\n2. **Business logic** (service): `OrderServiceImpl`\n'
+            '3. **Read and write tables** (repository): `OrderRepository`\n4. **Database**: writes `order_items`, `orders`, `stock`' in docs['architecture.md'],
     'diagrams: a flow with an endpoint trigger gets its call diagram and the tables it writes':
         all(x in flow_diagram_case(mg) for x in ('```mermaid', 'T(["POST /api/orders"])', 'OrderController --> OrderServiceImpl',
                                                   'flow writes: order_items, orders, stock')),

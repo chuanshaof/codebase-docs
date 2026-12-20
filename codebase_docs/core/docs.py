@@ -271,27 +271,69 @@ WRITE_OP = re.compile(r'INSERT|UPDATE|DELETE|MERGE|REPLACE|WRITE', re.I)
 WRITE_CALL = re.compile(r'(save|insert|update|delete|remove|persist|merge|create|put|add|flush)', re.I)
 
 
-def flows_with_diagrams(G, text):
-    """The model's flows, with a generated diagram under each 'Trigger:' line whose endpoint is in the graph."""
+def trigger_start(G, line):
+    """The entry method a flow's 'Trigger:' line names, by endpoint or by Class.method, or None."""
     http = {(m['entry']['verb'], re.sub(r'\{[^}]*\}', '{}', m['entry']['path'])): m['id']
             for m in G.methods.values() if (m.get('entry') or {}).get('kind') == 'http'}
     by_name = {f"{G.tname(m['type'])}.{m['name']}": m['id'] for m in G.methods.values() if m.get('entry')}
+    for tok in re.findall(r'`([^`]+)`', line):
+        mt = re.match(r'(GET|POST|PUT|DELETE|PATCH)\s+(/\S*)', tok)
+        start = http.get((mt.group(1), re.sub(r'\{[^}]*\}', '{}', mt.group(2).rstrip('/')))) if mt else None
+        start = start or by_name.get(tok.rstrip('()'))
+        if start:
+            return start
+    return None
+
+
+def flows_with_diagrams(G, text):
+    """The model's flows, with a generated diagram under each 'Trigger:' line whose endpoint is in the graph."""
     out = []
     for line in text.splitlines():
         out.append(line)
-        if not re.match(r'^\W*Trigger', line, re.I):
-            continue
-        start = None
-        for tok in re.findall(r'`([^`]+)`', line):
-            mt = re.match(r'(GET|POST|PUT|DELETE|PATCH)\s+(/\S*)', tok)
-            if mt:
-                start = http.get((mt.group(1), re.sub(r'\{[^}]*\}', '{}', mt.group(2).rstrip('/'))))
-            start = start or by_name.get(tok.rstrip('()'))
-            if start:
-                break
+        start = trigger_start(G, line) if re.match(r'^\W*Trigger', line, re.I) else None
         if start:
             out += [''] + diagrams.flow(G, start, walk, reach, path_types) + ['']
     return '\n'.join(out)
+
+
+LAYER_ONE = {'controllers': 'controller', 'services': 'service', 'repositories': 'repository'}
+
+
+def one_request(G, flows, files, out_dir):
+    """The first flow (as flows_md lays it out) the model picked, walked by the script: the first class it meets in each box of the layer
+    picture, in call order, then the tables it writes. Ties the layers together on one real request."""
+    title = re.search(r'^## (.+)$', flows, re.M)
+    trig = re.search(r'^Trigger.*$', flows, re.M)
+    start = trigger_start(G, trig.group(0)) if trig else None
+    if not start:
+        return []
+    box = diagrams.layer_boxes(G)
+    weight = diagrams.layer_edges(G, box)  # how much the whole code goes from one box to another: the main path
+    order = ['controllers', 'services', 'repositories']
+    calls = Counter()
+    for mid, d, c, nxt_steps, _ in walk(G, start, 6):
+        for e, nxt, nc in nxt_steps:
+            if c in box and nc in box and box[c] != box[nc]:
+                calls[(c, nc)] += 1
+    cur, seen, steps = G.methods[start]['type'], set(), []
+    while cur in box and box[cur] not in seen:
+        seen.add(box[cur])
+        mod, layer = box[cur]
+        f = G.nodes[cur].get('file')
+        steps.append(f"{len(steps) + 1}. **{diagrams.ROLE_JOB[layer].capitalize()}** ({LAYER_ONE[layer]}{', ' + mod if mod else ''}): "
+                     + (linked(f, out_dir).replace(f'`{f}`', f'`{G.tname(cur)}`') if f else f'`{G.tname(cur)}`'))
+        nxt = [(weight[(box[cur], box[b])], n, b) for (a, b), n in calls.items()
+               if a == cur and box[b] not in seen and order.index(box[b][1]) >= order.index(layer)]  # down, never back up
+        cur = max(nxt, key=lambda x: x[:2])[2] if nxt else None
+    if not steps:
+        return []
+    e = G.methods[start]['entry']
+    wr = reach(G, start)[0]
+    return ([f"## Follow one request: {title.group(1).strip() if title else G.methods[start]['name']}",
+             f"`{e['verb']} {e['path']}` as it moves down the boxes above, one class per box (traced from the code; "
+             f"the whole flow is in [flows](flows.md))." if e['kind'] == 'http' else
+             'One entry point as it moves down the boxes above, one class per box (traced from the code).', '']
+            + steps + ([f"{len(steps) + 1}. **Database**: writes " + ', '.join(f'`{x}`' for x in wr[:6]) + (f' +{len(wr) - 6}' if len(wr) > 6 else '')] if wr else []) + [''])
 
 
 def short(items, n=4):
@@ -479,14 +521,17 @@ def feature_table(G, pairs):
 def architecture_md(ans, files, out_dir, G, diagram=()):
     out = [f"**Summary.** {ans['architecture.summary']}", ''] if ans.get('architecture.summary') else []
     out += list(diagram)  # the picture before the text that explains it
+    out += one_request(G, flows_md(ans['flows']) if ans.get('flows') else '', files, out_dir)
     if ans.get('overview.start_files'):  # code names start on this page, so the files to open first do too
-        out += ['## Start in the code'] + start_list(ans['overview.start_files'], files, out_dir) + ['']
-    for title, body in [('Layers and request path', [ans['architecture.layers']] if ans.get('architecture.layers') else []),
-                        ('Cross-cutting parts', bold_pairs(ans.get('architecture.cross_cutting') or [])),
-                        ('Where each feature lives', feature_table(G, ans.get('architecture.feature_map') or [])),
-                        ('Where the code breaks its own pattern', [f'- {x}' for x in ans.get('architecture.exceptions') or []])]:
+        out += ['## Files to open first', 'Open these to get your bearings before reading further:'] + \
+            start_list(ans['overview.start_files'], files, out_dir) + ['']
+    for title, lead, body in [
+            ('Each layer in detail', None, [ans['architecture.layers']] if ans.get('architecture.layers') else []),
+            ('Where each feature lives', None, feature_table(G, ans.get('architecture.feature_map') or [])),
+            ('Shared concerns', 'Handled once for the whole app, not in each feature:', bold_pairs(ans.get('architecture.cross_cutting') or [])),
+            ('Where the code breaks its own pattern', None, [f'- {x}' for x in ans.get('architecture.exceptions') or []])]:
         if body:
-            out += [f'## {title}'] + body + ['']
+            out += [f'## {title}'] + ([lead] if lead else []) + body + ['']
     return '\n'.join(out).strip() if len(out) > len(diagram) else ''
 
 
@@ -596,9 +641,12 @@ def main():
     r += ['', '**Next:** [architecture](architecture.md): how the code is built, and the files to open first.']
     written['README.md'] = r
 
-    lay = diagrams.layers(G)
-    lay = (['## Diagram: modules and layers', 'Boxes are classes by role (count in brackets); arrows are calls between them, '
-            'found in the code.', ''] + lay + ['']) if lay else []
+    dbs = sorted({d['name'] for d in g.get('databases', []) if d.get('where') != 'tests'})
+    lay = diagrams.layers(G, 'database: ' + ', '.join(dbs) if dbs else 'database')
+    shown = {m for m in re.findall(r'subgraph \w+\["([^"]+)"\]', '\n'.join(lay))}
+    notes = [f'- **`{k.strip("`")}`:** {v}' for k, v in ans.get('overview.modules') or [] if k.strip('`') in shown]
+    lay = (['## How a request moves through the code', 'Each box is one kind of class (how many in brackets), grouped by '
+            'build module; arrows are calls found in the code.', ''] + lay + [''] + notes + ([''] if notes else [])) if lay else []
     arch = architecture_md(ans, files, out, G, lay)
     written['architecture.md'] = ['# Architecture', nav, '', arch or '\n'.join([NO_ANSWER, ''] + lay).strip()]
     written['flows.md'] = ['# Key flows', nav, '', 'Table and entity names are explained in [data-model](data-model.md).', '', flows_with_diagrams(G, flows_md(ans['flows'])) if ans.get('flows') else NO_ANSWER,
