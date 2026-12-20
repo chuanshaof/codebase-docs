@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://accounts-db:5432/accounts
+accounts:
+  page-size: 50

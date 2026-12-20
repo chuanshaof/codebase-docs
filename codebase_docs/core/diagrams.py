@@ -94,7 +94,7 @@ def flow(G, start, walk_fn, reach_fn, path_fn, cap=8):
         out.append(f'  W[("flow writes: {esc(", ".join(wr[:6]))}{" +" + str(len(wr) - 6) if len(wr) > 6 else ""}")]')
         out.append(f'  {nid(sink)} -.-> W')
     if ext:
-        out.append(f'  X{{{{"flow calls outside: {esc(", ".join(x.rsplit(".", 1)[-1] for x in ext[:4]))}"}}}}')
+        out.append(f'  X{{{{"flow uses libraries and services: {esc(", ".join(x.rsplit(".", 1)[-1] for x in ext[:4]))}"}}}}')
         out.append(f'  {nid(sink)} -.-> X')
     return fence(out)
 

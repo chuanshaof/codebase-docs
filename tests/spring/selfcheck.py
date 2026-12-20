@@ -268,6 +268,25 @@ def databases_case():
         return sorted((d['name'], d['where']) for d in extract.databases(Path(tmp))), json.dumps(extract.databases(Path(tmp)))
 
 
+def switch_graph():
+    """The deployment-switch mock (a web app and Lambda functions, one switch) extracted to a graph."""
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run([sys.executable, str(ROOT / 'codebase_docs' / 'spring' / 'extract.py'), str(HERE / 'mock-switch'),
+                        '-o', str(Path(tmp) / 'graph.json')], check=True, capture_output=True)
+        return json.loads((Path(tmp) / 'graph.json').read_text('utf-8'))
+
+
+def flow_layout_case():
+    """flows_md on one flow, and what the freeze flow of the switch mock uses outside the project."""
+    sys.path.insert(0, str(CORE))
+    import docs
+    from report import Graph
+    text = docs.flows_md([{'name': 'Freeze', 'Trigger': 'x', 'Steps': '1. a\n2. b', 'Reads': 'R', 'Writes': 'W'}])
+    G = Graph(switch_graph(), include_tests=False)
+    start = next(m for m in G.methods if m.endswith('AdminController#freeze(String)'))
+    return text, docs.reach(G, start)[2]
+
+
 def core_stack_words():
     """String literals in core/*.py (docstrings and comments aside) that name Spring things: these belong in spring/rules.py."""
     import ast
@@ -284,7 +303,12 @@ def core_stack_words():
 
 entries = {n['id'].split('.')[-1]: n['entry'] for n in g['nodes'] if n.get('entry')}
 dbs = databases_case()
+flow_text, flow_uses = flow_layout_case()
 checks = {
+    'docs: the Reads, Writes... lines of a flow stand apart from its steps, one per line':
+        '2. b\n\n- **Reads:** R\n- **Writes:** W' in flow_text,
+    'docs: what a flow uses outside leaves out framework plumbing (ApplicationEventPublisher)':
+        'ApplicationEventPublisher' not in flow_uses,
     'extract: databases from connection strings and driver classes, by setup; comments, placeholders and secrets left out':
         dbs is not None and dbs[0] == [('H2', 'docker profile'), ('H2', 'tests'), ('MongoDB', 'src/main/resources/mongo.yml'),
                                        ('MySQL', 'dev profile'), ('PostgreSQL', 'main config')]

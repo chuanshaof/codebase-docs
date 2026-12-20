@@ -262,7 +262,7 @@ def reach(G, start, depth=6):
                 ent = generic_repo_entity(G, mid, c, n['type'])
                 if ent:
                     entity_write(G, ent, n['name'], written, read)
-                else:
+                elif not G.rules.IN_PROCESS.match(n['type']):
                     ext.add(n['type'].rsplit('.', 1)[-1])
     return sorted(written), sorted(read - written), sorted(ext)
 
@@ -448,7 +448,7 @@ def flows_md(flows):
         out.append(f"## {f['name']}")
         for k, v in f.items():
             if k != 'name' and v:
-                out.append(v if k.lower() == 'steps' else f'Trigger: {v}' if k.lower() == 'trigger' else f'**{k}:** {v}')
+                out.append(v + '\n' if k.lower() == 'steps' else f'Trigger: {v}' if k.lower() == 'trigger' else f'- **{k}:** {v}')
         out.append('')
     return '\n'.join(out).strip()
 

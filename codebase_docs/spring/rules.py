@@ -19,6 +19,9 @@ NO_TABLE = '- (no @Table)'
 QUERY_SOURCES = 'SQL, JPQL and DynamoDB calls'  # "Tables used from ..."
 KEYS_LABEL = 'DynamoDB keys'  # an entity's 'keys' field
 STORE_OPS = {'DYNAMODB': 'DynamoDB'}  # sql op prefix -> store name; any other op is raw SQL
+# library types that never leave the process: not "calls outside" in a flow (Spring wiring, security, caches, JDK)
+IN_PROCESS = re.compile(r'^(org\.springframework\.(context|core|beans|security|cache|boot\.test)\.|java\.|javax\.cache\.|jakarta\.cache\.'
+                        r'|ThreadLocal$)')
 VERSIONS = {'java': 'Java', 'spring_boot': 'Spring Boot', 'kotlin': 'Kotlin'}  # build module key -> name
 
 # --- naming conventions

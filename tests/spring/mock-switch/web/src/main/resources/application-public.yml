@@ -1,0 +1,4 @@
+accounts:
+  show-staff-notes: false
+  sso:
+    enabled: false

@@ -1,0 +1,74 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Accounts, deployed once per audience
+Parameters:
+  Audience:
+    Type: String
+    AllowedValues: [public, internal]
+    Default: public
+Conditions:
+  IsInternal: !Equals [!Ref Audience, internal]
+Mappings:
+  Network:
+    public:
+      SubnetIds: [subnet-public-a, subnet-public-b]
+      SecurityGroupId: sg-public-api
+    internal:
+      SubnetIds: [subnet-internal-a]
+      SecurityGroupId: sg-internal-api
+Globals:
+  Function:
+    Runtime: java17
+    Environment:
+      Variables:
+        AUDIENCE: !Ref Audience
+    VpcConfig:
+      SubnetIds: !FindInMap [Network, !Ref Audience, SubnetIds]
+      SecurityGroupIds:
+        - !FindInMap [Network, !Ref Audience, SecurityGroupId]
+Resources:
+  WebTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      ContainerDefinitions:
+        - Name: accounts-web
+          Image: accounts-web:2.1.0
+          Environment:
+            - Name: SPRING_PROFILES_ACTIVE
+              Value: !Ref Audience
+  WebService:
+    Type: AWS::ECS::Service
+    Properties:
+      TaskDefinition: !Ref WebTask
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          Subnets: !FindInMap [Network, !Ref Audience, SubnetIds]
+          SecurityGroups:
+            - !FindInMap [Network, !Ref Audience, SecurityGroupId]
+  ExportFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: com.acme.accounts.jobs.ExportHandler::handleRequest
+      Environment:
+        Variables:
+          EXPORT_BUCKET: !Ref ExportBucket
+      Events:
+        Nightly:
+          Type: Schedule
+          Properties:
+            Schedule: cron(0 1 * * ? *)
+  ReconcileFunction:
+    Type: AWS::Serverless::Function
+    Condition: IsInternal
+    Properties:
+      Handler: com.acme.accounts.jobs.ReconcileHandler::handleRequest
+      Events:
+        Queue:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt ReconcileQueue.Arn
+  ReconcileQueue:
+    Type: AWS::SQS::Queue
+    Condition: IsInternal
+  ExportBucket:
+    Type: AWS::S3::Bucket
