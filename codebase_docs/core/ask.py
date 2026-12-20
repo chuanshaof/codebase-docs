@@ -51,18 +51,24 @@ detail, so a reader can stop at any depth. Bullets and short paragraphs; at most
 Reply with exactly these parts, each starting with its marker line, nothing before the first marker:
 
 === README.md ===
-300-500 words, for an engineer's first read, in this order:
-- "**Summary.**" 2-3 lines: what the system is, for whom, and how clients use it.
-- "## What it needs to run": the entry point, the config files, and the outside systems it needs (database, storage,
-  mail, payment...), from the digest. No build commands and no config values: the repo's README covers how to run it.
-- "## Module map": one line per build module or top-level package: what it holds.
-- "## Start here": 5-8 files in reading order, each with why.
-- "## Capabilities": one line per business capability, naming the classes that implement it (controller, service, entity).
-- "## Tech stack": the frameworks and libraries that shape the code, one or two lines.
+At most 300 words: the big picture for a first read, in plain words. No class or method names before section 6;
+detail belongs in the other parts. Exactly these headings, in this order (section 7 is added by a script):
+- "> **In one line:** " what the system is, in at most 15 words.
+- "## 1. What it does": 2-3 sentences. What it stores and does, and how it is used (API, screens, events).
+- "## 2. Who uses it": one bullet per kind of user or calling system, "- **Who:** what they do with it".
+- "## 3. How it works": a plain-text box diagram in a ``` block, at most 10 lines: callers, this system, its
+  database, and the outside services it calls, named by what they do (payment, mail...) and by product when the digest
+  shows it (Stripe, S3...).
+- "## 4. Main features": 5-8 bullets, a few words each.
+- "## 5. How the code is organised": a table "| Module | Holds |", one row per build module or top-level package.
+- "## 6. Where to start reading": 3-5 items: the next pages to read (1-architecture.md, 3-flows.md...) and the
+  one or two files to open first, each with why in a few words.
 
 === architecture.md ===
 500-900 words. Modules and packages and their roles, the request path through the layers, and the cross-cutting
-parts: security, transactions, error handling, caching, validation, events. Point out where the code breaks its own pattern.
+parts: security, transactions, error handling, caching, validation, events. A "## Where each feature lives" list: one
+line per business capability, naming its main classes (controller, service, entity). Point out where the code breaks
+its own pattern.
 
 === flows.md ===
 The 6-10 most important flows, write paths first, 100-200 words each. Per flow: a "## name" heading, the trigger,

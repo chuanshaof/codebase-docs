@@ -399,7 +399,7 @@ def main():
 
     # README: the LLM introduction, then facts from the build
     by_kind = ', '.join(f'{n} {k}' for k, n in sorted(Counter(m['entry']['kind'] for m in other).items()))
-    r = [f"# {meta['root']}", nav, '', ans.get('README.md') or NO_ANSWER, '', '## Facts from the code',
+    r = [f"# {meta['root']}", nav, '', ans.get('README.md') or NO_ANSWER, '', '## 7. Key facts',
          f"- {source_line(g)}",
          f"- {meta['files']} source files{kinds(G)[0]}, {meta['loc']} lines, {len(G.types)} types (tests excluded).",
          (f"- {len(http)} HTTP endpoints in {len(controllers)} controllers"
