@@ -7,7 +7,8 @@ description: Generate onboarding docs for an inherited Spring codebase in Java o
 
 Turns a Java or Kotlin repo into numbered, linked markdown docs. Scripts do the analysis: they parse the code
 (nothing is built or run) and write every table and diagram. One model call, made by a fresh subagent, writes the
-explanations. Config values are never read, only key names (and the database type from a connection string).
+explanations. Config values are never read, only key names (plus the database type from a connection string, and the
+allowed values of a deploy-template switch).
 
 **Input:** `$ARGUMENTS` = one or more repo paths (several repos = one system, linked by HTTP calls and message topics),
 optionally `-o <folder>`. No path given: use the current folder if it has `pom.xml`, `build.gradle` or

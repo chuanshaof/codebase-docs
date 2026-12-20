@@ -190,6 +190,22 @@ def databases_line(g):
     return '; '.join(f"{n} ({', '.join(w)})" for n, w in sorted(by.items()))
 
 
+def switch_facts(G, sw):
+    """One deployment switch as named facts: [(label, {value: [names]} or [names])], empty entries left out."""
+    meth = lambda mid: G.tname(mid.split('#')[0]) + '.' + mid.split('#')[1].split('(')[0]
+    base = lambda f: f.rsplit('/', 1)[-1]
+    facts = [('Deployed only here', sw.get('only', {})),
+             ('Classes active only here (profile)', {v: [G.tname(t) for t in ts] for v, ts in sw.get('classes', {}).items()}),
+             ('Settings file', {v: [base(f) for f in fs] for v, fs in sw.get('settings', {}).items()}),
+             ('Network (VPC, subnets) chosen per deployment by the mapping', sw.get('network', [])),
+             ('Passed to the code as', sw.get('env', [])),
+             ('Settings set per deployment', sw.get('setting_keys', [])),
+             ('Classes those settings switch', [G.tname(t) for t in sw.get('set_by_settings', [])]),
+             ('Code that reads the switch', [G.tname(t) for t in sw.get('readers', [])]),
+             ('Called from', [meth(m) for m in sw.get('used_by', [])])]
+    return [(k, v) for k, v in facts if (any(v.values()) if isinstance(v, dict) else v)]
+
+
 def hotspots(g):
     src = [r['source'] for r in g.get('repos') or []] or [g.get('source', {})]
     return sorted((h for s in src for h in s.get('hotspots', [])), key=lambda h: (-h['commits'], -h['fixes'], h['file']))
@@ -236,6 +252,9 @@ def main():
         'Modules: ' + '; '.join(f"{m['artifact']}{' ' + m['version'] if m.get('version') else ''} (parent {m.get('parent') or '-'})" for m in b['modules']),
         'Dependencies: ' + ', '.join(d.split(':')[1] if ':' in d else d for d in b['dependencies']),
         source_line(g),
+        *[f"Deployment switch `{sw['name']}` ({sw['file']}): one codebase deployed once per value ({', '.join(sw['values'])}). "
+          + '; '.join(f"{k}: " + (', '.join(f"{v}: {', '.join(x) or '-'}" for v, x in val.items()) if isinstance(val, dict) else ', '.join(val))
+                      for k, val in switch_facts(G, sw)) for sw in g.get('switches') or []],
         'Databases in config (type only, from connection strings): ' + (databases_line(g) or 'none found'),
         'Config keys (values omitted): ' + '; '.join(f"{f}: {', '.join(ks)}" for f, ks in g['config_keys'].items()),
     ])

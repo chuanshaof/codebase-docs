@@ -17,7 +17,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # works under python -I too
-from report import Graph, databases_line, dead_code, hotspots, kinds, source_line  # noqa: E402
+from report import Graph, switch_facts, databases_line, dead_code, hotspots, kinds, source_line  # noqa: E402
 import answer  # noqa: E402
 import cite  # noqa: E402
 import diagrams  # noqa: E402
@@ -419,7 +419,24 @@ def activity_line(g):
     return f'- Activity: {when}. Tests: {tests} test classes.'
 
 
-def overview_md(ans, files, out, parts=([], [], set())):
+def deployments_md(G, g):
+    """Each deployment switch as a table, one column per value, then the facts shared by every value. From the code
+    and the deploy template only."""
+    lines = []
+    for sw in g.get('switches') or []:
+        lines += [f"One codebase, deployed once per value of `{sw['name']}` (set in `{sw['file']}`).", '']
+        facts = switch_facts(G, sw)
+        rows = [(k, v) for k, v in facts if isinstance(v, dict)]
+        if rows:
+            lines += ['| | ' + ' | '.join(f'`{v}`' for v in sw['values']) + ' |', '|---' * (len(sw['values']) + 1) + '|']
+            lines += [f'| {k} | ' + ' | '.join(', '.join(f'`{x}`' for x in v.get(val, [])) or '-' for val in sw['values']) + ' |'
+                      for k, v in rows]
+            lines.append('')
+        lines += [f"- **{k}:** {', '.join(f'`{x}`' for x in v)}" for k, v in facts if not isinstance(v, dict)] + ['']
+    return lines[:-1] if lines else []
+
+
+def overview_md(ans, files, out, parts=([], [], set()), deploy=()):
     """The overview's numbered sections, from the fields the answer has: -> (lines, sections written)."""
     uses, mods = ans.get('overview.uses') or [], ans.get('overview.modules')
     how = (system_map(ans['overview.called_by'], ans['overview.system'], uses, parts) if ans.get('overview.called_by') and ans.get('overview.system')
@@ -427,6 +444,7 @@ def overview_md(ans, files, out, parts=([], [], set())):
     parts = [('What it does', [ans['overview.what_it_does']] if ans.get('overview.what_it_does') else []),
              ('Who uses it', bold_pairs(ans.get('overview.users') or [])),
              ('How it works', how),
+             ('Deployments', list(deploy)),
              ('Main features', [f'- {x}' for x in ans.get('overview.features') or []]),
              ('Key terms', bold_pairs(ans.get('overview.terms') or [])),
              ('How the code is organised', ['| Module | Holds |', '|---|---|'] + [f'| `{k}` | {v} |' for k, v in mods] if mods else [])]
@@ -526,7 +544,7 @@ def main():
     files = {t['file'] for t in G.types.values()} | set(g['config_keys'])
     ans = {part: mapv(v, lambda text: full_paths(text, files, out)) for part, v in ans.items()}
     ctrl_notes, ent_notes = dict(ans.get('controllers') or []), dict(ans.get('entities') or [])
-    intro, nsec = overview_md(ans, files, out, parts_of(G, g))
+    intro, nsec = overview_md(ans, files, out, parts_of(G, g), deployments_md(G, g))
     meta, b = g['meta'], g['build']
     link = lambda k: f'[{FILES[k][:-3]}]({FILES[k]})'
     nav = 'Read in order: ' + ' > '.join(link(k) for k in READ) + ' | Look up: ' + ' · '.join(link(k) for k in LOOKUP)

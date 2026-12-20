@@ -304,7 +304,41 @@ def core_stack_words():
 entries = {n['id'].split('.')[-1]: n['entry'] for n in g['nodes'] if n.get('entry')}
 dbs = databases_case()
 flow_text, flow_uses = flow_layout_case()
+sw_graph = switch_graph()
+
+
+def switch_pages():
+    """The switch mock's overview and digest, built with no answer."""
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / 'graph.json').write_text(json.dumps(sw_graph), 'utf-8')
+        subprocess.run([sys.executable, str(CORE / 'docs.py'), 'graph.json', '-o', 'docs'], check=True, capture_output=True, cwd=tmp)
+        subprocess.run([sys.executable, str(CORE / 'report.py'), 'graph.json', '-o', 'digest.md'], check=True, capture_output=True, cwd=tmp)
+        return (Path(tmp) / 'docs' / '0-overview.md').read_text('utf-8'), (Path(tmp) / 'digest.md').read_text('utf-8')
+
+
+sw_page, sw_digest = switch_pages()
+sw = (sw_graph.get('switches') or [{}])[0]
 checks = {
+    'extract: a deploy-template parameter with several values is a deployment switch, with what each value adds':
+        sw.get('name') == 'Audience' and sw.get('values') == ['public', 'internal']
+        and sw.get('only') == {'public': [], 'internal': ['ReconcileFunction', 'ReconcileQueue']}
+        and sw.get('env') == ['AUDIENCE', 'SPRING_PROFILES_ACTIVE'] and sw.get('network') == ['Network'],
+    'extract: the code that follows the switch: profile classes, settings files, readers and their callers':
+        sw.get('classes') == {'public': ['com.acme.accounts.partner.PartnerController'], 'internal': ['com.acme.accounts.admin.AdminController']}
+        and sw.get('settings', {}).get('internal') == ['web/src/main/resources/application-internal.yml']
+        and sw.get('set_by_settings') == ['com.acme.accounts.security.ApiKeyConfig', 'com.acme.accounts.security.SsoConfig',
+                                          'com.acme.accounts.service.AccountService']
+        and sw.get('readers') == ['com.acme.accounts.jobs.Audience'] and len(sw.get('used_by', [])) == 1,
+    'extract: no network ids, only names, are kept from the template':
+        'subnet-' not in json.dumps(sw_graph) and 'sg-' not in json.dumps(sw_graph),
+    'docs: the overview shows the deployments side by side, one column per switch value':
+        re.search(r'## \d+\. Deployments\nOne codebase, deployed once per value of `Audience` \(set in `infra/template\.yaml`\)\.\n\n'
+                  r'\| \| `public` \| `internal` \|\n\|---\|---\|---\|\n\| Deployed only here \| - \| `ReconcileFunction`, `ReconcileQueue` \|',
+                  sw_page) is not None
+        and '| Classes active only here (profile) | `PartnerController` | `AdminController` |' in sw_page,
+    'digest: the model gets the same switch facts': 'Deployment switch `Audience` (infra/template.yaml)' in sw_digest
+        and 'Deployed only here: public: -, internal: ReconcileFunction, ReconcileQueue' in sw_digest,
+    'docs: no Deployments section when the code has no switch': 'Deployments' not in docs['overview.md'],
     'docs: the Reads, Writes... lines of a flow stand apart from its steps, one per line':
         '2. b\n\n- **Reads:** R\n- **Writes:** W' in flow_text,
     'docs: what a flow uses outside leaves out framework plumbing (ApplicationEventPublisher)':

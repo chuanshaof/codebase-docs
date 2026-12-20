@@ -65,6 +65,7 @@ SDK_CLIENT = re.compile(r'^(software\.amazon\.awssdk\.services|com\.amazonaws\.s
 HANDLER_VALUE = r'''["']?([A-Za-z_][\w$]*(?:\.[A-Za-z_][\w$]*)+)(?:::([A-Za-z_]\w*))?["']?'''
 DEPLOY_HANDLER = re.compile(r'''^\s*-?\s*["']?[Hh]andler["']?\s*[:=]\s*''' + HANDLER_VALUE + r'\s*,?\s*(#.*)?$')
 CDK_HANDLER = re.compile(r'\.handler\(\s*' + HANDLER_VALUE + r'\s*\)')  # in .java/.kt: `handler = x.y` there is code, not config
+PROFILE_ENV = 'SPRING_PROFILES_ACTIVE'  # a deploy variable that picks the profile
 DEPLOY_FILES = re.compile(r'.*\.(ya?ml|json|tf|java|kt)$')
 # an attribute value of the low-level DynamoDB client: AttributeValue.builder().s(..), AttributeValue.fromN(..), v1 withS(..)
 AV_TYPE = re.compile(r'AttributeValue(?:\.builder\(\)\s*\.|\.from|\(\)\s*\.with)(s|n|b|bool|ss|ns|bs|l|m|nul)\(', re.I)
@@ -91,7 +92,7 @@ SQL_SHAPE = re.compile(r'\bSELECT\b.+\bFROM\b|\bUPDATE\s+[\w.]+\s+SET\b|\bINSERT
                        r'|\bFROM\s+[\w.]+(\s+(AS\s+)?\w+)?\s+(WHERE|JOIN|LEFT|INNER|ORDER\s+BY|GROUP\s+BY)\b', re.I)
 SQL_OP_RE = re.compile(r'^\s*(SELECT|INSERT|UPDATE|DELETE|MERGE|WITH|CALL)\b', re.I)
 LOG_CALLS = {'print', 'println', 'printf', 'trace', 'debug', 'info', 'warn', 'warning', 'error', 'fatal', 'log'}
-GETENV_RE = re.compile(r'^System\.getenv\(\s*"([^"]+)"\s*\)$')  # a value set at deploy time: only its name is kept
+GETENV_RE = re.compile(r'^System\.getenv(?:\(\)\.getOrDefault)?\(\s*"([^"]+)"\s*(?:\)|,.*\))$')  # a value set at deploy time: only its name is kept
 # names the code mentions only as text, for the citation check: short identifier- or path-like string literals
 # (deploy ids "ApiUrl", env names "TABLE_NAME", routes "/{id}"; no spaces, so no messages or SQL) and library
 # constants (Runtime.JAVA_21). Kept in graph.json only, never in the prompt.
@@ -985,6 +986,109 @@ def databases(root, prefix=''):
     return out
 
 
+def yaml_pairs(text):
+    """Block YAML -> [(key path, value text)]; list items are keys '#0', '#1'... Enough for deploy templates: tags
+    (!Ref X) and flow lists stay text. Comment lines are skipped."""
+    out, stack, counters = [], [], {}
+    for line in text.splitlines():
+        s = line.strip()
+        if not s or s.startswith('#') or s in ('---', '...'):
+            continue
+        ind = len(line) - len(line.lstrip())
+        if s == '-' or s.startswith('- '):
+            stack = [x for x in stack if x[0] < ind]
+            parent = tuple(k for _, k in stack)
+            counters[parent] = counters.get(parent, -1) + 1
+            stack.append((ind, f'#{counters[parent]}'))
+            s, ind = s[1:].strip(), ind + 2
+            if not s:
+                continue
+        m = re.match(r'^(["\']?)([\w.\-/]+)\1\s*:(?:\s+(.*))?$', s)
+        if m:
+            stack = [x for x in stack if x[0] < ind] + [(ind, m.group(2))]
+            if m.group(3) and not m.group(3).startswith('#'):
+                out.append((tuple(k for _, k in stack), m.group(3).strip()))
+        else:
+            out.append((tuple(k for _, k in stack), s))
+    return out
+
+
+def switches(root, prefix=''):
+    """Deploy-template parameters that make one codebase several deployments ('Audience: public | internal'):
+    [{'name', 'file', 'values', 'only': {value: [resources]}, 'env': [variables set from it], 'network': [mappings]}].
+
+    Only names are kept: the parameter, its allowed values, resource and variable names, and the mapping that holds
+    each value's network. Subnet, VPC and security-group ids and every other value stay out.
+    """
+    out = []
+    for f in sorted(root.rglob('*')):
+        rel = f.relative_to(root)
+        if SKIP_DIRS & set(rel.parts) or 'cdk.out' in rel.parts or not f.is_file() or f.suffix not in ('.yml', '.yaml'):
+            continue
+        pairs = yaml_pairs(f.read_text('utf-8', 'replace'))
+        if not any(p[0] == 'Resources' for p, _ in pairs):
+            continue
+        value = dict(pairs)
+        params = {}
+        for p, v in pairs:
+            if len(p) >= 3 and p[0] == 'Parameters' and p[2] == 'AllowedValues':
+                params.setdefault(p[1], []).extend(re.findall(r'[\w\-]+', v) if v.startswith('[') else [v.strip('"\'')])
+        for name, values in params.items():
+            if len(values) < 2:
+                continue
+            ref = re.compile(r'!Ref\s+' + re.escape(name) + r'\b|\{\s*"?Ref"?\s*:\s*"?' + re.escape(name) + r'\b')
+            conds = {}  # condition -> the value it tests for (shortcut: only !Equals [!Ref P, value], either order)
+            for p, v in pairs:
+                m = len(p) == 2 and p[0] == 'Conditions' and re.match(
+                    r'!Equals\s*\[\s*(?:!Ref\s+' + re.escape(name) + r'\s*,\s*["\']?([\w\-]+)|["\']?([\w\-]+)["\']?\s*,\s*!Ref\s+'
+                    + re.escape(name) + r')\s*\]', v)
+                if m:
+                    conds[p[1]] = m.group(1) or m.group(2)
+            only = {v: [] for v in values}
+            for p, v in pairs:
+                if len(p) == 3 and p[0] == 'Resources' and p[2] == 'Condition' and conds.get(v) in only:
+                    only[conds[v]].append(p[1])
+            env, network = set(), set()
+            for p, v in pairs:
+                if not ref.search(v):
+                    continue
+                if v.strip() == ref.search(v).group(0) and 'Variables' in p:
+                    env.add(p[-1])
+                elif v.strip() == ref.search(v).group(0) and p[-1] == 'Value' and value.get(p[:-1] + ('Name',)):
+                    env.add(value[p[:-1] + ('Name',)])
+                if re.search(r'Subnet|SecurityGroup|Vpc', ' '.join(p)):
+                    network.update(re.findall(r'FindInMap\W+(\w+)', v) or ['(set from the parameter)'])
+            out.append({'name': name, 'file': prefix + rel.as_posix(), 'values': values, 'only': only,
+                        'env': sorted(env), 'network': sorted(network)})
+    return out
+
+
+def switch_code(sw, types, calls, methods, config_keys):
+    """What in the code follows a switch: classes live under one value's profile, the settings file per value and the
+    classes its keys switch, and the classes that read the switch's variables, with their callers."""
+    values = sw['values']
+    sw['classes'] = {v: [] for v in values}
+    if PROFILE_ENV in sw['env']:  # the switch picks the profile: application-<value>.yml and @Profile("<value>")
+        for t in types.values():
+            for a in t['annotations']:
+                if a['name'] == 'Profile':
+                    for want in re.findall(r'"(!?[\w\-]+)"', a['args'].get('value', '')):
+                        for v in values:
+                            if (want == v or want.startswith('!') and want[1:] != v) and t['id'] not in sw['classes'][v]:
+                                sw['classes'][v].append(t['id'])
+        sw['settings'] = {v: [f for f in config_keys if re.search(rf'(application|bootstrap)-{re.escape(v)}\.(ya?ml|properties)$', f)]
+                          for v in values}
+        keys = sorted({k for fs in sw['settings'].values() for f in fs for k in config_keys[f]})
+        sw['setting_keys'] = keys
+        sw['set_by_settings'] = sorted(t['id'] for t in types.values() if set(t.get('config_keys') or []) & set(keys) or any(
+            a['name'].startswith('Conditional') and any(k in a['args'].get('name', a['args'].get('value', '')) for k in keys)
+            for a in t['annotations']))
+    readers = sorted(t['id'] for t in types.values() if any(f.get('env') in sw['env'] for f in t['fields'].values()))
+    mine = {m['id'] for m in methods.values() if m['type'] in readers}
+    sw['readers'] = readers
+    sw['used_by'] = sorted(src for src, dsts in calls.items() if dsts & mine and src in methods and methods[src]['type'] not in readers)
+
+
 def deploy_handlers(root):
     """Lambda handlers named in deploy config: (class, method or None, function name or None, file:line).
 
@@ -1043,6 +1147,7 @@ def main():
         repos.append({'name': root.name, 'prefix': prefix, 'files': len(files), 'loc': rloc, 'kotlin_files': len(kotlin),
                       'source': git_info(root), 'build': build_info(root, prefix), 'config_keys': config_keys(root, prefix),
                       'databases': databases(root, prefix),
+                      'switches': switches(root, prefix),
                       # how to build and run is the README's job: the docs link it, never restate it
                       'readme': next((prefix + p.name for p in sorted(root.iterdir()) if p.is_file() and p.name.lower().startswith('readme')), None)})
     print(f'[extract] parsed {loc} lines, {len(types)} types; files with syntax errors: {len(parse_errors)}')
@@ -1092,6 +1197,9 @@ def main():
     for e in edges:
         if e['kind'] == 'calls':
             calls[e['src']].add(e['dst'])
+    all_switches = [sw for r in repos for sw in r['switches']]
+    for sw in all_switches:
+        switch_code(sw, types, calls, methods, {k: v for r in repos for k, v in r['config_keys'].items()})
     item_shapes = {}  # low-level DynamoDB table -> the keys and attributes this code writes (no entity class to read)
     for m in methods.values():
         tnames = {tn for _, ent, tn in m.get('_dynamo', []) if ent is None and tn}
@@ -1132,7 +1240,8 @@ def main():
         'build': {'modules': [m for r in repos for m in r['build']['modules']],
                   'dependencies': sorted({d for r in repos for d in r['build']['dependencies']})},
         'source': repos[0]['source'],
-        'repos': [{k: v for k, v in r.items() if k not in ('build', 'config_keys', 'databases')} for r in repos],
+        'repos': [{k: v for k, v in r.items() if k not in ('build', 'config_keys', 'databases', 'switches')} for r in repos],
+        'switches': all_switches,
         'databases': [d for r in repos for d in r['databases']],
         'config_keys': {k: v for r in repos for k, v in r['config_keys'].items()},
         'links': links,
