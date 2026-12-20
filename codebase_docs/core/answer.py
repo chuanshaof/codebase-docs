@@ -31,17 +31,18 @@ FIELDS = [
     ('architecture.summary', 'text', 60, 'How the code is organised and how a request moves through it.'),
     ('architecture.layers', 'pairs', 8, '"- <layer or part of one (controllers, facades, services, repositories, '
                                         'integrations...)>: its job, where it lives (module or package), and the one rule a '
-                                        'newcomer must know there, in at most 30 words". The pages already draw the request path '
+                                        'newcomer must know there (such as what a URL prefix means, or what scopes the data a call '
+                                        'sees), in at most 30 words". The pages already draw the request path '
                                         'and list each feature\'s classes and the exceptions: do not repeat them.'),
     ('architecture.cross_cutting', 'pairs', 8, '"- <Security, Transactions, Error handling, Caching, Validation, Events>: how '
-                                               'the code does it, naming the classes".'),
+                                               'the code does it, gist first, in at most 20 words, naming at most 2 classes".'),
     ('architecture.feature_map', 'pairs', 15, '"- <business capability>: its main classes (controller, service, entity)".'),
-    ('architecture.exceptions', 'list', 8, 'Where the code breaks its own pattern, naming the class.'),
+    ('architecture.exceptions', 'list', 8, 'Where the code breaks its own pattern: the class, then what is odd, in at most 20 words.'),
     ('flows', 'records', 10, 'The 6-10 most important flows, write paths first, 100-200 words each. Per flow: "Flow: <name>", '
                              '"Trigger: <endpoint or event> -> <Class.method>", "Steps:" then numbered steps as Class.method, '
                              '"Reads: ...", "Writes: ...", "Outside calls: ...", "On failure: ...".'),
     ('risks', 'records', 10, 'Top risks, most impact first. Per risk: "Risk: <what, in a few words>", "Where: <Class.method>", '
-                             '"Why: <why it matters>". Unused code is listed separately: mention it only for a risk.'),
+                             '"Why: <why it matters, one sentence of at most 25 words>". Unused code is listed separately: mention it only for a risk.'),
     ('risks.questions', 'list', 8, 'Questions for the previous team.'),
     ('controllers', 'pairs', None, '"- Name: what it is for, in at most 15 words", one line per controller. Controllers: {controllers}'),
     ('entities', 'pairs', None, '"- Name: what it represents, in at most 15 words", one line per entity. Entities: {entities}'),
