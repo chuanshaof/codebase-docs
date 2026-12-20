@@ -48,10 +48,10 @@ flowchart LR
 | `shopizer (parent)` | Maven parent on Spring Boot 2.5.12 and Java 11. |
 
 ## 6. Where to start reading
-- `sm-shop/src/main/java/com/salesmanager/shop/application/ShopApplication.java`: application entry point.
-- `sm-shop/src/main/resources/application.properties`: ports, logging, actuator and upload settings.
-- `sm-shop/src/main/java/com/salesmanager/shop/store/controller/order/facade/OrderFacadeImpl.java`: checkout and order logic hub.
-- `sm-core/src/main/java/com/salesmanager/core/business/services/common/generic/SalesManagerEntityServiceImpl.java`: base service every entity service extends.
+1. **`ShopApplication.java`** (sm-shop): application entry point.
+2. **`application.properties`** (sm-shop): ports, logging, actuator and upload settings.
+3. **`OrderFacadeImpl.java`** (sm-shop): checkout and order logic hub.
+4. **`SalesManagerEntityServiceImpl.java`** (sm-core): base service every entity service extends.
 
 ## 7. Key facts
 - Analysed: commit 6a4a0a65a340 on HEAD (2025-03-23). Versions: Java 11, Spring Boot 2.5.12.
