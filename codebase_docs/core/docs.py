@@ -304,14 +304,18 @@ def linked(path, out):
     return f'[`{path}`](../{path})' if (out / '..' / path).is_file() else f'`{path}`'
 
 
+def resolve(path, files):
+    """A path as the model wrote it (whole, or shortened with ...) -> the one repo file it names, or None."""
+    pieces = [p.strip('/') for p in path.split('...') if p.strip('/')]
+    hits = [f for f in files if all(p in f for p in pieces) and f.endswith(pieces[-1])] if pieces else []
+    return hits[0] if len(hits) == 1 else None
+
+
 def full_paths(text, files, out):
     """`sm-shop/.../Foo.java` -> the full path, linked when the docs sit inside the repo; left alone unless one file matches."""
     def full(m):
-        pieces = [p.strip('/') for p in m.group(1).split('...') if p.strip('/')]
-        hits = [f for f in files if all(p in f for p in pieces) and f.endswith(pieces[-1])]
-        if len(hits) != 1:
-            return m.group(0)
-        return linked(hits[0], out)
+        hit = resolve(m.group(1), files)
+        return linked(hit, out) if hit else m.group(0)
     return re.sub(r'`([^`\n]*\.\.\./[^`\n]*)`', full, text)
 
 
@@ -383,13 +387,20 @@ def overview_md(ans, files, out, parts=([], [], set())):
     uses, starts, mods = ans.get('overview.uses') or [], ans.get('overview.start_files'), ans.get('overview.modules')
     how = (system_map(ans['overview.called_by'], ans['overview.system'], uses, parts) if ans.get('overview.called_by') and ans.get('overview.system')
            else bold_pairs(uses))
-    start = lambda p: linked(p.strip('`'), out) if p.strip('`') in files else full_paths(f"`{p.strip('`')}`", files, out)
+
+    def start(i, path, why):  # the file name first, its module after: full paths bury both
+        full = resolve(path.strip('`'), files)
+        if not full:
+            return f"{i}. `{path.strip('`')}`: {why}"
+        name, module = full.rsplit('/', 1)[-1], full.split('/src/')[0] if '/src/' in full else ''
+        link = f'[**`{name}`**](../{full})' if (out / '..' / full).is_file() else f'**`{name}`**'
+        return f"{i}. {link}" + (f' ({module})' if module else '') + f': {why}'
     parts = [('What it does', [ans['overview.what_it_does']] if ans.get('overview.what_it_does') else []),
              ('Who uses it', bold_pairs(ans.get('overview.users') or [])),
              ('How it works', how),
              ('Main features', [f'- {x}' for x in ans.get('overview.features') or []]),
              ('How the code is organised', ['| Module | Holds |', '|---|---|'] + [f'| `{k}` | {v} |' for k, v in mods] if mods else []),
-             ('Where to start reading', [f'- {start(k)}: {v}' for k, v in starts or []])]
+             ('Where to start reading', [start(i, k, v) for i, (k, v) in enumerate(starts or [], 1)])]
     lines = [f"> **In one line:** {ans['overview.one_line']}", ''] if ans.get('overview.one_line') else []
     n = 0
     for title, body in parts:

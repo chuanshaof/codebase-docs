@@ -316,7 +316,7 @@ checks = {
     'ask: the model is asked for content fields, never layout': 'no headings, section numbers, tables or diagrams' in prompt
         and '=== overview.uses ===' in prompt and 'Put every code name in backticks' in prompt and '=== architecture.feature_map ===' in prompt and '## ' not in prompt.split('<source_excerpts>')[-1].split('</source_excerpts>')[-1],
     'docs: the script lays out the pages from the fields': re.search(r'> \*\*In one line:\*\* ONE-LINE\n\n## 1\. What it does\nREADME-TEXT.*## 2\. Who uses it\n- \*\*Shoppers:\*\* place orders.*'
-        r'## 5\. How the code is organised\n\| Module \| Holds \|\n\|---\|---\|\n\| `shop-orders` \| the order service \|.*## 6\. Where to start reading\n- `src/main/java/com/acme/shop/domain/Order\.java`: the central entity',
+        r'## 5\. How the code is organised\n\| Module \| Holds \|\n\|---\|---\|\n\| `shop-orders` \| the order service \|.*## 6\. Where to start reading\n1\. \*\*`Order\.java`\*\*: the central entity',
         docs['overview.md'], re.S) is not None
         and '## Where each feature lives\n- **Orders:** `OrderController`, `OrderServiceImpl`' in docs['architecture.md']
         and '## Placing an order\nTrigger: `POST /api/orders` -> `OrderController.create`' in docs['flows.md'] and '```mermaid' in docs['flows.md']
