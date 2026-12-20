@@ -3445,6 +3445,7 @@
    "readme": "README.md"
   }
  ],
+ "switches": [],
  "databases": [
   {
    "name": "H2",
@@ -266553,7 +266554,7 @@
   },
   {
    "src": "com.salesmanager.shop.store.facade.catalog.CatalogFacadeImpl",
-   "dst": "com.salesmanager.shop.mapper.Mapper",
+   "dst": "com.salesmanager.core.model.catalog.catalog.CatalogCategoryEntry",
    "kind": "has_field",
    "detail": "persistableCatalogEntryMapper"
   },
@@ -266565,7 +266566,7 @@
   },
   {
    "src": "com.salesmanager.shop.store.facade.catalog.CatalogFacadeImpl",
-   "dst": "com.salesmanager.core.model.catalog.catalog.CatalogCategoryEntry",
+   "dst": "com.salesmanager.shop.mapper.Mapper",
    "kind": "has_field",
    "detail": "persistableCatalogEntryMapper"
   },
@@ -266703,7 +266704,7 @@
   },
   {
    "src": "com.salesmanager.shop.store.facade.manufacturer.ManufacturerFacadeImpl",
-   "dst": "com.salesmanager.shop.mapper.Mapper",
+   "dst": "com.salesmanager.core.model.catalog.product.manufacturer.Manufacturer",
    "kind": "has_field",
    "detail": "readableManufacturerConverter"
   },
@@ -266715,7 +266716,7 @@
   },
   {
    "src": "com.salesmanager.shop.store.facade.manufacturer.ManufacturerFacadeImpl",
-   "dst": "com.salesmanager.core.model.catalog.product.manufacturer.Manufacturer",
+   "dst": "com.salesmanager.shop.mapper.Mapper",
    "kind": "has_field",
    "detail": "readableManufacturerConverter"
   },
