@@ -33,6 +33,8 @@ there is no follow-up, so put everything into this answer.
 
 Rules:
 - Base every statement on the digest or the excerpts. Name the class/method it comes from.
+- Put every code name in backticks: classes, methods, files, paths, endpoints, tables, config keys (`OrderService.place`,
+  `POST /orders`). A script checks each one against the code; a name without backticks goes unchecked.
 - Mark anything you infer rather than read as "(inferred)". Do not invent behaviour, configuration values or business rules.
 - The digest lists its own analysis gaps; when a conclusion depends on one, say so.
 - <data_access> lists, per entry point, the tables it may write and the tables it only reads (static:

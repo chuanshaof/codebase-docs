@@ -171,8 +171,10 @@ def partial_case():
         part = run(re.sub(r'=== overview.users ===\n[^=]*', '', ANSWER))
         page = (Path(tmp) / 'docs' / '0-overview.md').read_text('utf-8')
         old = run('=== README.md ===\nold page\n')
+        bare = run(ANSWER.replace('`', ''))  # names without backticks cannot be checked: say so
         return ('## 2. How it works' in page and 'Who uses it' not in page, 'no overview.users' in part.stdout,
-                'unknown field README.md' in old.stdout)
+                'unknown field README.md' in old.stdout, 'cites no code names in backticks' in bare.stdout
+                and 'cites no code names' not in part.stdout)
 
 
 def stale_left():
@@ -302,7 +304,7 @@ checks = {
     'docs: the repo README is pointed to for build and run, not restated': '- How to build and run: `README.md`' in docs['overview.md']
         and '## 7. Key facts' in docs['overview.md'],
     'ask: the model is asked for content fields, never layout': 'no headings, section numbers, tables or diagrams' in prompt
-        and '=== overview.uses ===' in prompt and '=== architecture.feature_map ===' in prompt and '## ' not in prompt.split('<source_excerpts>')[-1].split('</source_excerpts>')[-1],
+        and '=== overview.uses ===' in prompt and 'Put every code name in backticks' in prompt and '=== architecture.feature_map ===' in prompt and '## ' not in prompt.split('<source_excerpts>')[-1].split('</source_excerpts>')[-1],
     'docs: the script lays out the pages from the fields': re.search(r'> \*\*In one line:\*\* ONE-LINE\n\n## 1\. What it does\nREADME-TEXT.*## 2\. Who uses it\n- \*\*Shoppers:\*\* place orders.*'
         r'## 5\. How the code is organised\n\| Module \| Holds \|\n\|---\|---\|\n\| `shop-orders` \| the order service \|.*## 6\. Where to start reading\n- `src/main/java/com/acme/shop/domain/Order\.java`: the central entity',
         docs['overview.md'], re.S) is not None
@@ -310,8 +312,8 @@ checks = {
         and '## Placing an order\nTrigger: `POST /api/orders` -> `OrderController.create`' in docs['flows.md'] and '```mermaid' in docs['flows.md']
         and '1. **RISK-TEXT** (`OrderServiceImpl.placeOrder`): money is rounded twice' in docs['risks.md']
         and '## Questions for the previous team\n- Who uses the legacy servlet?' in docs['risks.md'],
-    'docs: a missing field leaves its section out, numbering closes up, the warning names it; an old-format answer is reported':
-        partial_case() == (True, True, True),
+    'docs: a missing field leaves its section out, numbering closes up, the warning names it; an old-format answer and an answer citing no names are reported':
+        partial_case() == (True, True, True, True),
     'docs: a file two folders up is not linked as the repo\'s': deep_link == '`README.md`',
     'docs: the overview\'s "How it works" list drawn as a tree, one item per line':
         '## 3. How it works\n```\nshop front end\n   │\n   ▼\nthe order service\n   ├── Database: PostgreSQL\n   └── Payments: a card gateway\n```' in docs['overview.md'],

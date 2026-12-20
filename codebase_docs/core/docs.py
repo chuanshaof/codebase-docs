@@ -442,6 +442,9 @@ def main():
         cpath = Path(a.graph).with_name('citations.md')  # a working file: next to the graph, never in the docs for people
         cpath.write_text('\n'.join(rep) + '\n', 'utf-8')
         print(f'[docs] citations: {total} checked, {total - nbad} found, {nbad} not found (see {cpath})')
+        if not total:
+            print('[docs] WARNING: the answer cites no code names in backticks, so none could be checked against the code. '
+                  'Check the names by hand, or rerun the model step.')
         if nbad:
             print('[docs] WARNING: not found in code: ' + ', '.join(t for b in bad.values() for t in b)[:400])
     files = {t['file'] for t in G.types.values()} | set(g['config_keys'])
