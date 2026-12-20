@@ -47,13 +47,7 @@ flowchart LR
 | `sm-shop` | Spring Boot application, REST controllers, facades, mappers, populators and security. |
 | `shopizer (parent)` | Maven parent on Spring Boot 2.5.12 and Java 11. |
 
-## 6. Where to start reading
-1. **`ShopApplication.java`** (sm-shop): application entry point.
-2. **`application.properties`** (sm-shop): ports, logging, actuator and upload settings.
-3. **`OrderFacadeImpl.java`** (sm-shop): checkout and order logic hub.
-4. **`SalesManagerEntityServiceImpl.java`** (sm-core): base service every entity service extends.
-
-## 7. Key facts
+## 6. Key facts
 - Analysed: commit 6a4a0a65a340 on HEAD (2025-03-23). Versions: Java 11, Spring Boot 2.5.12.
 - 1204 source files (Java), 114489 lines, 1193 types (tests excluded).
 - 313 HTTP endpoints in 56 controllers, 2 other entry points (1 event, 1 main): see [api](5-api.md).
@@ -61,3 +55,5 @@ flowchart LR
 - 6 build modules and 64 dependencies: see [integrations](6-integrations.md#build).
 - Config files: `sm-shop/src/test/resources/application-test.properties`, `sm-shop/src/main/resources/application.properties`, `sm-core/src/test/resources/application.properties` (keys in [integrations](6-integrations.md))
 - How to build and run: `README.md`
+
+**Next:** [architecture](1-architecture.md): how the code is built, and the files to open first.

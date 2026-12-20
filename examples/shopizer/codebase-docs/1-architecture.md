@@ -3,6 +3,12 @@ Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md)
 
 **Summary.** A layered Maven build. REST controllers in `sm-shop` call facades. Facades convert API models with mappers or populators and call services in `sm-core`. Services extend `SalesManagerEntityServiceImpl` and use Spring Data repositories over JPA entities from `sm-core-model`. Integrations sit behind module interfaces such as `PaymentModule`, `ShippingQuoteModule` and `FileGet`.
 
+## Start in the code
+1. **`ShopApplication.java`** (sm-shop): application entry point.
+2. **`application.properties`** (sm-shop): ports, logging, actuator and upload settings.
+3. **`OrderFacadeImpl.java`** (sm-shop): checkout and order logic hub.
+4. **`SalesManagerEntityServiceImpl.java`** (sm-core): base service every entity service extends.
+
 ## Layers and request path
 The app starts in `ShopApplication.main`. `sm-shop` holds the web layer: controllers such as `OrderApi`, `ProductApi` and `CustomerApi` under `/api/v1` and `/api/v2`. Public paths serve shoppers; `/private` paths serve admins; `/auth` paths need a logged-in customer.
 
