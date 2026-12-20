@@ -1,6 +1,15 @@
 # Architecture
 Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md) > [2-data-model](2-data-model.md) > [3-flows](3-flows.md) > [4-risks](4-risks.md) | Look up: [5-api](5-api.md) · [6-integrations](6-integrations.md)
 
+**On this page:**
+1. [How a request moves through the code](#how-a-request-moves-through-the-code): the big picture of the layers a request passes through, and the modules they sit in
+2. [Follow one request: Checkout a cart](#follow-one-request-checkout-a-cart): one real request, class by class, down those layers
+3. [Files to open first](#files-to-open-first): where to start reading the code
+4. [Each layer in detail](#each-layer-in-detail): what each layer does and where it lives (folded: open it when you need it)
+5. [Where each feature lives](#where-each-feature-lives): which classes hold each feature
+6. [Shared concerns](#shared-concerns): security, errors, caching and the like, which every feature relies on
+7. [Where the code breaks its own pattern](#where-the-code-breaks-its-own-pattern): the exceptions to all of the above
+
 **Summary.** A layered Spring Boot app split into Maven modules. A request hits a REST controller in `sm-shop`, which calls a facade. The facade converts API models with mappers or populators and calls services in `sm-core`. Services use Spring Data repositories over JPA entities from `sm-core-model`, and pluggable modules for payment, shipping, files and search.
 
 ## How a request moves through the code
@@ -45,6 +54,8 @@ Open these to get your bearings before reading further:
 4. **`SalesManagerEntityServiceImpl.java`** (sm-core): base save, delete and lookup every service inherits.
 
 ## Each layer in detail
+<details><summary>Show the text (153 words)</summary>
+
 Controllers live in `sm-shop` under `com.salesmanager.shop.store.api.v1` and `v2`, plus a few older ones like `FilesController`, `ImagesController` and `SystemRESTController`. Public paths start with `/api/v1`; admin paths contain `/private`; logged-in customer paths contain `/auth`.
 
 Controllers receive the current `MerchantStore` and `Language` as hidden parameters (`@ApiIgnore`), so every call is scoped to one store (inferred: resolved from the `store` and `lang` request parameters).
@@ -56,6 +67,8 @@ Services in `sm-core` (`OrderServiceImpl`, `ShoppingCartServiceImpl`, `PaymentSe
 Repositories such as `CustomerRepository` and `ShoppingCartRepository` use JPQL queries plus some custom `*RepositoryImpl` classes.
 
 Integrations sit behind interfaces: `PaymentModule`, `ShippingQuoteModule`, `FileGet` and `SearchModule`. Their per-store settings are stored as encrypted JSON in `MERCHANT_CONFIGURATION`, read by `ConfigurationModulesLoader.loadIntegrationConfigurations`.
+
+</details>
 
 ## Where each feature lives
 | Feature | API | Logic | Entity |
