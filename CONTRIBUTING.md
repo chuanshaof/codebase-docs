@@ -12,8 +12,10 @@ goes, how to add a stack, and what every change must keep true.
   exploring the code, no second call to "fix up" the first.
 - **Nothing is built or run.** Analysis reads source files only. A repo that does not compile must
   still give a (partial) graph.
-- **Config values are never read**, only key names. Secrets must not be able to reach the prompt. The one exception
-  is a Lambda `handler` value in deploy config, matched against the classes in the code; only a match is kept.
+- **Config values are never read**, only key names. Secrets must not be able to reach the prompt. Two exceptions,
+  each kept only as a name: a Lambda `handler` value in deploy config, matched against the classes in the code (only a
+  match is kept); and a database connection string or driver class, of which only the database type is kept (MySQL,
+  H2...), never a host, user or password.
 - **Facts come from the graph, prose from the model.** Tables, lists and diagrams in the docs are
   made from `graph.json`. The model writes explanations only, and every name it cites is checked
   against the graph (`core/cite.py`).

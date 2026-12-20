@@ -182,6 +182,14 @@ def source_line(g):
     return _source_line(g.get('source', {}), g['build']['modules'], names)
 
 
+def databases_line(g):
+    """'H2 (tests, docker profile); MySQL (local profile)': the databases config files connect to, or '' if none."""
+    by = {}
+    for d in g.get('databases') or []:
+        by.setdefault(d['name'], []).append(d['where'])
+    return '; '.join(f"{n} ({', '.join(w)})" for n, w in sorted(by.items()))
+
+
 def hotspots(g):
     src = [r['source'] for r in g.get('repos') or []] or [g.get('source', {})]
     return sorted((h for s in src for h in s.get('hotspots', [])), key=lambda h: (-h['commits'], -h['fixes'], h['file']))
@@ -228,6 +236,7 @@ def main():
         'Modules: ' + '; '.join(f"{m['artifact']}{' ' + m['version'] if m.get('version') else ''} (parent {m.get('parent') or '-'})" for m in b['modules']),
         'Dependencies: ' + ', '.join(d.split(':')[1] if ':' in d else d for d in b['dependencies']),
         source_line(g),
+        'Databases in config (type only, from connection strings): ' + (databases_line(g) or 'none found'),
         'Config keys (values omitted): ' + '; '.join(f"{f}: {', '.join(ks)}" for f, ks in g['config_keys'].items()),
     ])
 

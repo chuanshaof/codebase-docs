@@ -109,8 +109,9 @@ Spring knowledge. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps for a new sta
   versions, and change hotspots (files with most commits and fix commits in 12 months). A shallow
   clone gets a warning: no hotspots without history.
 - **Config files:** only the keys of `application*.yml/.properties` are read. Values are never read,
-  so secrets cannot reach the digest. The one exception is a Lambda `handler` value in deploy config: it is matched
-  against the classes in the code, and only a match is kept.
+  so secrets cannot reach the digest. Two exceptions: a Lambda `handler` value in deploy config is matched against the
+  classes in the code, and only a match is kept; a database connection string or driver class keeps only the
+  database type (MySQL, H2...), never a host, user or password.
 - **Report:** prints the call resolution rate, the top unresolved receivers and parse errors. It
   warns when there are no entry points or when resolution is below 70%.
 - **Other Java frameworks:** all framework knowledge sits in the tables at the top of the file

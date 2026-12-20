@@ -250,6 +250,24 @@ def cascade_case():
     return docs.cascaded(G, 'P', False), docs.cascaded(G, 'P', True)
 
 
+def databases_case():
+    """databases() on a hand-made repo: URLs, escaped colons, driver classes, comments and placeholders."""
+    sys.path.insert(0, str(ROOT / 'codebase_docs' / 'spring'))
+    import extract
+    if not hasattr(extract, 'databases'):
+        return None
+    files = {'src/main/resources/application.yml': 'spring:\n  datasource:\n    url: jdbc:postgresql://db/shop\n',
+             'src/main/resources/profiles/dev/db.properties': 'db.url=${DB_URL}\ndb.driver=com.mysql.cj.jdbc.Driver\n',
+             'src/main/resources/application-docker.properties': '#db.url=jdbc:oracle:thin:@x\ndb.url=jdbc\\:h2\\:mem\\:t\n',
+             'src/test/resources/test.properties': 'db.url=jdbc:h2:mem:t;USER=secret-user\n',
+             'src/main/resources/mongo.yml': 'uri: mongodb+srv://u:p@cluster/x\n'}
+    with tempfile.TemporaryDirectory() as tmp:
+        for f, text in files.items():
+            (Path(tmp) / f).parent.mkdir(parents=True, exist_ok=True)
+            (Path(tmp) / f).write_text(text, 'utf-8')
+        return sorted((d['name'], d['where']) for d in extract.databases(Path(tmp))), json.dumps(extract.databases(Path(tmp)))
+
+
 def core_stack_words():
     """String literals in core/*.py (docstrings and comments aside) that name Spring things: these belong in spring/rules.py."""
     import ast
@@ -265,7 +283,13 @@ def core_stack_words():
 
 
 entries = {n['id'].split('.')[-1]: n['entry'] for n in g['nodes'] if n.get('entry')}
+dbs = databases_case()
 checks = {
+    'extract: databases from connection strings and driver classes, by setup; comments, placeholders and secrets left out':
+        dbs is not None and dbs[0] == [('H2', 'docker profile'), ('H2', 'tests'), ('MongoDB', 'src/main/resources/mongo.yml'),
+                                       ('MySQL', 'dev profile'), ('PostgreSQL', 'main config')]
+        and 'secret' not in dbs[1] and 'cluster' not in dbs[1],
+    'digest and docs: the databases config files name': 'Databases in config (type only, from connection strings): PostgreSQL (main config)' in md,
     'POST endpoint with class prefix': entries.get('OrderController#create(CreateOrderRequest)') == {'kind': 'http', 'verb': 'POST', 'path': '/api/orders'},
     'RequestMapping(method=POST)': entries.get('PaymentWebhookController#onPaymentResult(PaymentResult)', {}).get('verb') == 'POST',
     'kafka listener': entries.get('RestockListener#onRestock(String)', {}).get('kind') == 'kafka',
@@ -334,6 +358,8 @@ checks = {
         '  S --> U1["Payments: a card gateway"]\n```' in docs['overview.md'],
     'docs: the overview explains key terms in their own section':
         '## 5. Key terms\n- **Facade:** TERM-TEXT' in docs['overview.md'],
+    'docs: Key facts name the databases the config files connect to':
+        '- Database (from config files): PostgreSQL (main config)' in docs['overview.md'],
     'docs: Key facts say how active the repo is and how many test classes it has':
         re.search(r'- Activity: (no commits|\d+ (or more )?commits) in the 12 months before this analysis ran\. Tests: \d+ test classes\.',
                   docs['overview.md']) is not None,

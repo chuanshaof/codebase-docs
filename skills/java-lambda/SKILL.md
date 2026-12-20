@@ -10,7 +10,7 @@ code (`RequestHandler`, `RequestStreamHandler`) and from the deploy config (`Han
 `handler:` in serverless.yml, `handler =` in Terraform, `.handler("...")` in CDK), which also gives each its function
 name. Scripts do the analysis: they parse the code
 (nothing is built or run) and write every table and diagram. One model call, made by a fresh subagent, writes the
-explanations. Config values are never read, only key names.
+explanations. Config values are never read, only key names (and the database type from a connection string).
 
 **Input:** `$ARGUMENTS` = one or more repo paths (several repos = one system, linked by HTTP calls and message topics),
 optionally `-o <folder>`. No path given: use the current folder if it has `pom.xml`, `build.gradle` or

@@ -950,6 +950,41 @@ def config_keys(root, prefix=''):
     return out
 
 
+# connection-string scheme -> database name; jdbc\\: covers the escaped colons .properties files allow
+DB_URL = re.compile(r'\b(?:jdbc|r2dbc)\\?:(\w+)|\b(mongodb)(?:\+srv)?://|\b(rediss?)://')
+DB_NAMES = {'mysql': 'MySQL', 'mariadb': 'MariaDB', 'postgresql': 'PostgreSQL', 'h2': 'H2', 'hsqldb': 'HSQLDB', 'derby': 'Derby',
+            'oracle': 'Oracle', 'sqlserver': 'SQL Server', 'db2': 'Db2', 'sqlite': 'SQLite', 'mongodb': 'MongoDB', 'redis': 'Redis',
+            'rediss': 'Redis'}
+DB_DRIVER = re.compile(r'\b(com\.mysql|org\.mariadb|org\.postgresql|org\.h2|org\.hsqldb|org\.apache\.derby|oracle\.jdbc|'
+                       r'com\.microsoft\.sqlserver|com\.ibm\.db2|org\.sqlite)\.[\w.]*Driver\b')  # a driver class names it too
+
+
+def databases(root, prefix=''):
+    """Databases named by connection strings or driver classes in config files: [{'name', 'where', 'file'}].
+
+    Only the database type is kept from a connection string, never its host, user or password. Commented-out lines
+    and placeholders (${DB_URL}) name nothing. 'where' says which setup uses it: tests, a profile, or the file.
+    """
+    out = []
+    for f in sorted(root.rglob('*')):
+        if SKIP_DIRS & set(f.parts) or not f.is_file() or f.suffix not in ('.properties', '.yml', '.yaml', '.xml'):
+            continue
+        rel = prefix + f.relative_to(root).as_posix()
+        profile = re.search(r'/profiles?/([^/]+)/', '/' + rel) or re.match(r'(?:application|bootstrap)-([\w-]+)\.', f.name)
+        where = ('tests' if '/src/test/' in '/' + rel else f'{profile.group(1)} profile' if profile
+                 else 'main config' if re.match(r'(application|bootstrap)\.', f.name) else rel)
+        for line in f.read_text('utf-8', 'replace').splitlines():
+            if re.match(r'\s*(#|!|//|<!--)', line):
+                continue
+            found = [m.group(1) or m.group(2) or m.group(3) for m in DB_URL.finditer(line)]
+            found += [m.group(1).split('.')[-1] for m in DB_DRIVER.finditer(line)]
+            for key in found:
+                name = DB_NAMES.get({'jdbc': 'oracle'}.get(key.lower(), key.lower()))  # oracle.jdbc.Driver
+                if name and not any(d['name'] == name and d['where'] == where for d in out):
+                    out.append({'name': name, 'where': where, 'file': rel})
+    return out
+
+
 def deploy_handlers(root):
     """Lambda handlers named in deploy config: (class, method or None, function name or None, file:line).
 
@@ -1007,6 +1042,7 @@ def main():
         nfiles += len(files) + len(kotlin)
         repos.append({'name': root.name, 'prefix': prefix, 'files': len(files), 'loc': rloc, 'kotlin_files': len(kotlin),
                       'source': git_info(root), 'build': build_info(root, prefix), 'config_keys': config_keys(root, prefix),
+                      'databases': databases(root, prefix),
                       # how to build and run is the README's job: the docs link it, never restate it
                       'readme': next((prefix + p.name for p in sorted(root.iterdir()) if p.is_file() and p.name.lower().startswith('readme')), None)})
     print(f'[extract] parsed {loc} lines, {len(types)} types; files with syntax errors: {len(parse_errors)}')
@@ -1096,7 +1132,8 @@ def main():
         'build': {'modules': [m for r in repos for m in r['build']['modules']],
                   'dependencies': sorted({d for r in repos for d in r['build']['dependencies']})},
         'source': repos[0]['source'],
-        'repos': [{k: v for k, v in r.items() if k not in ('build', 'config_keys')} for r in repos],
+        'repos': [{k: v for k, v in r.items() if k not in ('build', 'config_keys', 'databases')} for r in repos],
+        'databases': [d for r in repos for d in r['databases']],
         'config_keys': {k: v for r in repos for k, v in r['config_keys'].items()},
         'links': links,
         'item_shapes': {tn: {'keys': sorted(s['keys']), 'attributes': dict(sorted(s['attributes'].items()))}

@@ -17,7 +17,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # works under python -I too
-from report import Graph, dead_code, hotspots, kinds, source_line  # noqa: E402
+from report import Graph, databases_line, dead_code, hotspots, kinds, source_line  # noqa: E402
 import answer  # noqa: E402
 import cite  # noqa: E402
 import diagrams  # noqa: E402
@@ -532,6 +532,7 @@ def main():
     r = [f"# {meta['root']}", nav, ''] + (intro or [NO_ANSWER, '']) + [f'## {nsec + 1}. Key facts',
          f"- {source_line(g)}",
          activity_line(g),
+         *([f'- Database (from config files): {databases_line(g)}'] if databases_line(g) else []),
          f"- {meta['files']} source files{kinds(G)[0]}, {meta['loc']} lines, {len(G.types)} types (tests excluded).",
          (f"- {len(http)} HTTP endpoints in {len(controllers)} controllers"
           + (f", {len(other)} other entry points ({by_kind})" if other else '') + ": see [api](api.md)." if http else
