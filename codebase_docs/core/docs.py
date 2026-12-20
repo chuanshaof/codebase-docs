@@ -535,24 +535,63 @@ def contents(lines, parts):
                                     for i, h in enumerate(heads, 1)] + [''] if len(heads) > 2 else []
 
 
-def all_tables(tabled, bare, notes, shape_note):
-    """Every table, one small table per business area (the package level below what all entities share), biggest
-    area first, with links to jump to each; tables only queries name (no entity class) last."""
-    pk = [t.get('package', '').split('.') for t in tabled]
-    cut = len(os.path.commonprefix(pk)) if len(tabled) > 1 else 0
-    area = lambda t: (t.get('package', '').split('.')[cut:] or [''])[0]
-    groups = defaultdict(list)
-    for t in tabled:
-        groups[area(t)].append(t)
-    head, row = ['| table | entity | meaning |', '|---|---|---|'], lambda t: (
-        f"| `{t['table']}` | [{t['name']}](reference/data-model.md#{t['name'].lower()}) | {notes.get(t['name'], t.get('doc') or '')} |")
-    parts = [(f"{k.capitalize() if k else 'Other'} ({len(v)})", [row(t) for t in sorted(v, key=lambda t: t['table'])])
-             for k, v in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0]))]
-    parts += [(f'No entity class ({len(bare)})', [f"| `{tb}` | - | {shape_note(tb)} |" for tb in bare])] if bare else []
-    if len(parts) == 1:
-        return ['## All tables'] + head + parts[0][1]
-    return (['## All tables', 'By area, from the packages the entities sit in: ' + ' · '.join(f'[{h}](#{anchor(h)})' for h, _ in parts), '']
-            + [x for h, rows in parts for x in [f'### {h}'] + head + rows + ['']])
+def entity_areas(entities, big=15):
+    """Entity name -> its area: the package level below what all entities share (catalog, order...); an area with more
+    than `big` entities is split one level further down (catalog.product)."""
+    pk = [t.get('package', '').split('.') for t in entities]
+    cut = len(os.path.commonprefix(pk)) if len(entities) > 1 else 0
+    seg = lambda t, i: (t.get('package', '').split('.')[cut + i:cut + i + 1] or [''])[0]
+    first = Counter(seg(t, 0) for t in entities)
+    return {t['name']: '.'.join(x for x in (seg(t, 0), seg(t, 1) if first[seg(t, 0)] > big else '') if x) for t in entities}
+
+
+def data_model_md(entities, bare, notes, shape_note):
+    """Entities by business area: a map of the areas, then per area its diagram and its entities with their tables. Join
+    tables are drawn as the links they are; an entity with no table of its own says whose table holds it."""
+    rel = diagrams.relations(entities)
+    hub = set(diagrams.hubs(entities, rel))
+    area = entity_areas(entities)
+    table = {t['name']: t.get('table') for t in entities}
+    holder = defaultdict(list)
+    for a, b, many, _ in rel:  # an entity with no table of its own lives in the tables of the entities that hold it
+        if not table.get(b) and table.get(a) and not many:
+            holder[b].append(f'`{table[a]}`')
+    inside = lambda n: 'inside ' + (', '.join(sorted(holder[n])) if len(holder[n]) <= 2 else f'{len(holder[n])} tables')
+    members = defaultdict(list)
+    for t in entities:
+        members[area[t['name']]].append(t)
+    top = Counter()
+    for k, v in members.items():
+        top[k.split('.')[0]] += len(v)
+    order = sorted(members, key=lambda k: (-top[k.split('.')[0]], k.split('.')[0], -len(members[k]), k))  # a split area stays together
+    label = {k: (': '.join(x.capitalize() if i == 0 else x for i, x in enumerate(k.split('.'))) or 'Other') + f' ({len(members[k])})'
+             for k in order}
+    joins = sorted({j for *_, j in rel if j})
+    out = [f"An entity is a class the code works with; each object is one row in its table. {len(entities)} entities, "
+           f"{sum(1 for t in entities if t.get('table'))} with their own table"
+           + (f", {len(joins)} join table{'s' if len(joins) > 1 else ''} (linking two entities, with no class of its own)" if joins else '')
+           + '. Fields, relations, enum values and repository queries per entity: [reference/data-model](reference/data-model.md).', '']
+    if hub:
+        out += ['Left out of the diagrams because most entities point to them: ' + ', '.join(f'`{x}`' for x in sorted(hub)) + '.', '']
+    drawn = [r for r in rel if table.get(r[0]) and table.get(r[1])]  # a piece stored inside another table is not a link
+    amap = diagrams.area_map(area, drawn, hub, {k: label[k] for k in order})
+    if len(order) > 1:
+        out += (['## Areas', 'Each box is an area: the package its entities sit in (how many entities). An arrow means entities '
+                 'in one area point to entities in another (how many links).', ''] + amap + [''] if amap else []) + [
+            'Jump to: ' + ' · '.join(f'[{label[k]}](#{anchor(label[k])})' for k in order), '']
+    for k in order:
+        names = {t['name'] for t in members[k]}
+        er = diagrams.area_er(names, drawn, hub, table)
+        rows = [f"| [{t['name']}](reference/data-model.md#{t['name'].lower()}) | "
+                + (f"`{t['table']}`" if t.get('table') else inside(t['name']) if holder.get(t['name']) else '-')
+                + f" | {notes.get(t['name'], t.get('doc') or '')} |" for t in sorted(members[k], key=lambda t: t['name'])]
+        links = [f"`{j}` links `{a}` and `{b}`" for a, b, _, j in rel if j and (a in names or b in names)]
+        out += ([f'## {label[k]}'] if len(order) > 1 else ['## Entities']) + ([''] + er + [''] if er else []) + [
+            '| entity | table | meaning |', '|---|---|---|'] + rows + ([''] + ['Join tables: ' + '; '.join(links) + '.'] if links else []) + ['']
+    if bare:
+        out += [f'## Tables with no entity class ({len(bare)})', 'Named by queries or written directly by the code.', '',
+                '| table | what the code writes |', '|---|---|'] + [f"| `{tb}` | {shape_note(tb) or '-'} |" for tb in bare] + ['']
+    return out
 
 
 def pair_table(pairs, head):
@@ -815,13 +854,7 @@ def main():
         return '; '.join(x for x in (('key ' if len(sh['keys']) == 1 else 'keys ') + ', '.join(f'`{k}`' for k in sh['keys']) if sh['keys'] else '',
                                      'attributes this code writes: ' + ', '.join(f'`{a}` {ty}' for a, ty in sh['attributes'].items())
                                      if sh['attributes'] else '') if x)
-    erd = diagrams.er(G, entities)
-    tabled = [t for t in entities if t.get('table')]
-    written['data-model.md'] = ['# Data model', nav, '',
-        f"{len(entities)} entities, {len(tabled)} with their own table. Fields, relations, enum values and repository "
-        'queries per entity: [reference/data-model](reference/data-model.md).'] + (
-        ['', '## Core entities', 'The most connected entities and how they relate (one-to-many: `||--o{`).', ''] + erd if erd else []) + [
-        ''] + all_tables(tabled, sorted(set(sqlt) - tabled_names), ent_notes, shape_note)
+    written['data-model.md'] = ['# Data model', nav, ''] + data_model_md(entities, sorted(set(sqlt) - tabled_names), ent_notes, shape_note)
 
     # integrations
     ext = defaultdict(lambda: defaultdict(set))

@@ -123,8 +123,8 @@ checks = {
     'docs: with several functions, How it works shows one box per function and its trigger':
         '    F0["DailyReportFunction (Map)"]\n    F1["IngestOrdersFunction (SQSEvent)"]\n  end\n  C --> F0\n  C --> F1' in docs['0-overview.md'],
     'docs: every table on the readable data-model page, with the item shape when there is no entity class':
-        '| `${AUDIT_TABLE}` | - | key `orderId`; attributes this code writes: `TTL` number, `at` number, `orderId` string |' in docs['2-data-model.md']
-        and '| `orders` | [OrderRecord]' in docs['2-data-model.md'],
+        '| `${AUDIT_TABLE}` | key `orderId`; attributes this code writes: `TTL` number, `at` number, `orderId` string |' in docs['2-data-model.md']
+        and '| [OrderRecord](reference/data-model.md#orderrecord) | `orders` |' in docs['2-data-model.md'],
     'cite: names the code mentions only as text are real, invented ones are not': cite_cases(g) == ([], []),
     'docs: each function with the tables and services it reaches':
         '| lambda | SQSEvent, function IngestOrdersFunction | `IngestHandler.handleRequest`' in docs['reference/api.md']

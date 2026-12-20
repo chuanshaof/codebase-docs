@@ -155,10 +155,10 @@ def flow(G, start, walk_fn, reach_fn, path_fn, cap=8):
     return fence(out)
 
 
-def er(G, entities, cap=14):
-    """Core entities and their relations: the most connected entities that have a table."""
-    names = {t['name']: t for t in entities}
-    rel = []
+def relations(entities):
+    """(entity, entity it points to, to-many?, link table or None) from entity fields, one per pair of entities."""
+    names = {t['name'] for t in entities}
+    rel, seen = [], {}
     for t in entities:
         for f in t['fields'].values():
             if f['static']:
@@ -166,34 +166,50 @@ def er(G, entities, cap=14):
             many = bool(re.match(r'(Set|List|Collection|Map|Iterable)\b', f['type_raw']))
             for w in re.findall(r'[A-Z]\w*', f['type_raw']):
                 if w in names and w != t['name']:
-                    rel.append((t['name'], w, many))
-    # an entity most others point to (the store, the language) turns the picture into a star: name it, don't draw it
-    # "most" = pointed to from many different packages (domains), not from one domain's own child tables
+                    key = frozenset((t['name'], w))
+                    if key not in seen:
+                        seen[key] = len(rel)
+                        rel.append((t['name'], w, many, f.get('join_table')))
+                    elif f.get('join_table') and not rel[seen[key]][3]:  # the side that names the link table
+                        rel[seen[key]] = (t['name'], w, many, f['join_table'])
+    return rel
+
+
+def hubs(entities, rel):
+    """Entities most others point to (the store, the language): pointed to from many packages (domains), not from one
+    domain's own child tables. Drawn everywhere, they turn every picture into a star: name them once instead."""
+    pkg = {t['name']: t.get('package') for t in entities}
+    tabled = {t['name'] for t in entities if t.get('table')}  # a piece embedded in others' tables is not a hub
     from_pkgs = defaultdict(set)
-    for a, b, many in rel:
+    for a, b, many, _ in rel:
         if not many:
-            from_pkgs[b].add(names[a].get('package'))
-    pkgs = len({t.get('package') for t in entities if t.get('table')})
-    shared = sorted(n for n, ps in from_pkgs.items() if names[n].get('table') and len(ps) >= max(3, pkgs // 3))
-    rel = [(a, b, m) for a, b, m in rel if a not in shared and b not in shared]
-    deg = Counter()
-    for a, b, _ in rel:
-        deg[a] += 1
-        deg[b] += 1
-    core = [n for n, _ in deg.most_common() if names[n].get('table')][:cap]
-    if not core:
+            from_pkgs[b].add(pkg[a])
+    n = len({t.get('package') for t in entities if t.get('table')})
+    return sorted(x for x, ps in from_pkgs.items() if x in tabled and len(ps) >= max(3, n // 3))
+
+
+def area_map(area, rel, hub, labels):
+    """Areas as boxes, an arrow where an entity in one area points to an entity in another."""
+    links = Counter((area[a], area[b]) for a, b, _, _ in rel if a not in hub and b not in hub and area[a] != area[b])
+    if not links:
+        return []
+    out = ['flowchart LR'] + [f'  {nid("A_" + k)}["{esc(v)}"]' for k, v in labels.items()]
+    out += [f'  {nid("A_" + a)} -->|{c}| {nid("A_" + b)}' for (a, b), c in sorted(links.items(), key=lambda x: -x[1])[:20]]
+    return fence(out)
+
+
+def area_er(members, rel, hub, table):
+    """One area's entities, their links to each other and to entities of other areas (drawn as plain boxes)."""
+    mine = [(a, b, m, j) for a, b, m, j in rel if (a in members or b in members) and a not in hub and b not in hub]
+    if not mine:
         return []
     out = ['erDiagram']
-    seen = set()
-    for a, b, many in rel:
-        if a in core and b in core and (a, b) not in seen and (b, a) not in seen:
-            seen.add((a, b))
-            out.append(f'  {nid(a)} {"||--o{" if many else "}o--||"} {nid(b)} : has')
-    for n in core:
-        if not any(n in p for p in seen):
-            out.append(f'  {nid(n)} {{ string table "{names[n]["table"]}" }}')
-    note = [f"Not drawn, because most entities point to them: {', '.join(f'`{x}`' for x in shared)}.", ''] if shared else []
-    return note + fence(out)
+    for a, b, many, jt in mine:
+        shape = '}o--o{' if jt else '||--o{' if many else '}o--||'
+        out.append(f'  {nid(a)} {shape} {nid(b)} : "{jt or "has"}"')
+    drawn = {x for a, b, _, _ in mine for x in (a, b)}
+    out += [f'  {nid(n)} {{ string table "{table[n]}" }}' for n in sorted(members) if n not in drawn and table.get(n)]
+    return fence(out)
 
 
 def endpoint_index(G, http, reach_fn, notes):

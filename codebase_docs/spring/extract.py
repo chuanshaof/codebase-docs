@@ -432,6 +432,10 @@ def link_types():
             t['table'] = (strings(tb['args'].get('name', '')) or strings(tb['args'].get('value', '')) or [t['name']])[0]
         elif ann(t, 'Entity'):
             t['table'] = t['name']
+        for f in t['fields'].values():  # a many-to-many link: a real table with no entity class of its own
+            jt = ann(f, 'JoinTable')
+            if jt and strings(jt['args'].get('name', '')):
+                f['join_table'] = strings(jt['args']['name'])[0]
     for fqn, t in types.items():  # interfaces/abstract bases take the role of their implementors
         if t['role'] is None and t['type_kind'] in ('interface', 'class'):
             impl_roles = {types[e['src']]['role'] for e in edges

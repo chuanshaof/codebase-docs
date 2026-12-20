@@ -189,6 +189,35 @@ def partial_case():
                 and 'cites no code names' not in part.stdout)
 
 
+def area_case():
+    """A repo with two business areas, a many-to-many link table and an address embedded in two tables: the data-model
+    page built from it, with no answer."""
+    files = {
+        'shop/sales/Invoice.java': 'package com.acme.shop.sales;\nimport jakarta.persistence.*;\nimport java.util.Set;\n'
+            'import com.acme.shop.common.Address;\nimport com.acme.shop.people.Person;\n'
+            '@Entity @Table(name = "INVOICE")\npublic class Invoice {\n  @Id Long id;\n  @Embedded Address billTo;\n'
+            '  @ManyToOne Person buyer;\n  @OneToMany(mappedBy = "invoice") Set<InvoiceLine> lines;\n}\n',
+        'shop/sales/InvoiceLine.java': 'package com.acme.shop.sales;\nimport jakarta.persistence.*;\n'
+            '@Entity @Table(name = "INVOICE_LINE")\npublic class InvoiceLine {\n  @Id Long id;\n  @ManyToOne Invoice invoice;\n}\n',
+        'shop/people/Person.java': 'package com.acme.shop.people;\nimport jakarta.persistence.*;\nimport java.util.Set;\n'
+            'import com.acme.shop.common.Address;\n@Entity @Table(name = "PERSON")\npublic class Person {\n  @Id Long id;\n'
+            '  @Embedded Address home;\n  @ManyToMany @JoinTable(name = "PERSON_TEAM") Set<Team> teams;\n}\n',
+        'shop/people/Team.java': 'package com.acme.shop.people;\nimport jakarta.persistence.*;\n'
+            '@Entity @Table(name = "TEAM")\npublic class Team {\n  @Id Long id;\n}\n',
+        'shop/common/Address.java': 'package com.acme.shop.common;\nimport jakarta.persistence.*;\n'
+            '@Embeddable\npublic class Address {\n  String street;\n}\n'}
+    with tempfile.TemporaryDirectory() as tmp:
+        for f, text in files.items():
+            (Path(tmp) / 'repo' / 'src' / 'main' / 'java' / 'com' / 'acme' / f).parent.mkdir(parents=True, exist_ok=True)
+            (Path(tmp) / 'repo' / 'src' / 'main' / 'java' / 'com' / 'acme' / f).write_text(text, 'utf-8')
+        (Path(tmp) / 'repo' / 'pom.xml').write_text('<project><artifactId>repo</artifactId></project>', 'utf-8')
+        subprocess.run([sys.executable, str(STACK / 'extract.py'), str(Path(tmp) / 'repo'), '-o', str(Path(tmp) / 'graph.json')],
+                       check=True, capture_output=True)
+        subprocess.run([sys.executable, str(CORE / 'docs.py'), str(Path(tmp) / 'graph.json'), '-o', str(Path(tmp) / 'docs')],
+                       check=True, capture_output=True)
+        return (Path(tmp) / 'docs' / '2-data-model.md').read_text('utf-8')
+
+
 def stale_left():
     """Run docs.py into a folder holding a page it wrote under an older numbering; True if that page is still there."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -507,7 +536,7 @@ checks = {
         and 'goes through (nearest first)' not in mpages.get('api.md', ''),
     'diagrams: layers in architecture, ER of core entities in data model':
         '```mermaid\nflowchart TD' in mpages.get('architecture.md', '') and 'controllers (' in mdocs.get('architecture.md', '')
-        and 'erDiagram' in mpages.get('data-model.md', '') and 'Order ||--o{ OrderItem : has' in mpages.get('data-model.md', ''),
+        and 'erDiagram' in mpages.get('data-model.md', '') and 'Order ||--o{ OrderItem : "has"' in mpages.get('data-model.md', ''),
     'diagrams: the layer picture draws a call on an interface to the classes behind it, with no box for the interface':
         'services (6): business logic' in docs['architecture.md'] and 'controllers --> services' in docs['architecture.md']
         and 'DB[("database: PostgreSQL")]' in docs['architecture.md'],
@@ -520,10 +549,16 @@ checks = {
         "## Shared concerns\nHandled once for the whole app, not in each feature:\n\n| Concern | How it's done |\n|---|---|\n| Security | None found |" in docs['architecture.md']
         and "## Where the code breaks its own pattern\nPlaces that do not work like the rest of the code: check them before you change them.\n\n"
             "| Where | What's odd |\n|---|---|\n| `OrderController.rounding` | Skips the service. |" in docs['risks.md'],
-    'docs: all tables grouped by package area, biggest first, with links to each group; tables with no entity class last':
-        '## All tables\nBy area, from the packages the entities sit in: [Domain (2)](#domain-2) · [Loyalty (2)](#loyalty-2) · '
-        '[No entity class (3)](#no-entity-class-3)\n\n### Domain (2)\n| table | entity | meaning |\n|---|---|---|\n| `order_items` |' in docs['data-model.md']
-        and '### No entity class (3)\n| table | entity | meaning |\n|---|---|---|\n| `item_archive` | - |' in docs['data-model.md'],
+    'docs: entities by package area, each area its diagram and its entities with their tables; tables with no entity class last':
+        'Jump to: [Domain (2)](#domain-2) · [Loyalty (2)](#loyalty-2)\n\n## Domain (2)\n\n```mermaid\nerDiagram\n  Order ||--o{ OrderItem : "has"\n```\n\n'
+        '| entity | table | meaning |\n|---|---|---|\n| [Order](reference/data-model.md#order) | `orders` | ENT-NOTE |' in docs['data-model.md']
+        and '## Areas' not in docs['data-model.md'].split('# Data model reference')[0]  # no links between the areas: no map
+        and '## Tables with no entity class (3)\n' in docs['data-model.md'] and '| `stock` | - |' in docs['data-model.md'],
+    'docs: the area map links areas; a link table is drawn as the many-to-many link it is; an embedded class says which tables hold it':
+        '## Areas\n' in (ac := area_case()) and 'A_sales -->|1| A_people' in ac
+        and 'Person }o--o{ Team : "PERSON_TEAM"' in ac and 'Join tables: `PERSON_TEAM` links `Person` and `Team`.' in ac
+        and '| [Address](reference/data-model.md#address) | inside `INVOICE`, `PERSON` |' in ac and 'Address' not in ac.split('```mermaid')[1].split('```')[0]
+        and '1 join table (linking two entities' in ac,
     'docs: the first flow is walked down the layers by its real calls, drawn as what each layer hands the next and gets back':
         '**One real request: what each layer hands the next** (Placing an order; types from the code, every step in [flows](3-flows.md)):' in docs['architecture.md']
         and "```mermaid\n%%{init: {'sequence': {'mirrorActors': false}}}%%\nsequenceDiagram\n" in docs['architecture.md']
