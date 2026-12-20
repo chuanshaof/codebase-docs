@@ -23,6 +23,20 @@ Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md)
 - Which of the two `CustomerFacade`, `OrderFacade` and `ShoppingCartFacade` versions is current?
 - Why is the root package called `salesmanager`, and what does "tiles" refer to?
 
+## Where the code breaks its own pattern
+Places that do not work like the rest of the code: check them before you change them.
+
+| Where | What's odd |
+|---|---|
+| `ShoppingCartServiceImpl.getByCode` | Calls `SalesManagerEntityServiceImpl.delete`, so reading a cart can delete data. |
+| `OrderShippingApi.shipping` | Is a GET that writes `SHIPPING_QUOTE` and `MERCHANT_LOG`. |
+| `ProductImageApi`, `ProductApi.addProductToCategory` and `ProductManufacturerApi.delete` | Call services directly from the controller, skipping a facade. |
+| `MerchantStoreApi.validateUserPermission` | Does its own store check; its comment says Spring Security should be used. |
+| `CategoryApi` | Checks groups with `UserFacadeImpl.authorizedGroup`, while `ProductApi.create` shows no such call in its flow. |
+| `ContentApi.addFolder` | Is mapped as DELETE and has an empty body. |
+| `FilesController` and `ImagesController` | Serve bytes outside the `/api` tree and return placeholders instead of errors. |
+| `SystemRESTController` and `StoreContactRESTController` | Use an older `/services` URL style. |
+
 ## Possibly unused code (70 types, 91 methods)
 No static references found. Check reflection, Spring wiring, templates and config before deleting.
 
