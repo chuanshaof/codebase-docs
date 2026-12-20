@@ -218,6 +218,17 @@ def area_case():
         return (Path(tmp) / 'docs' / '2-data-model.md').read_text('utf-8')
 
 
+def no_history_risks():
+    """The risks page of the mock with its git history taken out."""
+    with tempfile.TemporaryDirectory() as tmp:
+        bare = json.loads(json.dumps(g))
+        for src in [bare.get('source', {})] + [r['source'] for r in bare.get('repos') or []]:
+            src.pop('hotspots', None)
+        (Path(tmp) / 'graph.json').write_text(json.dumps(bare), 'utf-8')
+        subprocess.run([sys.executable, str(CORE / 'docs.py'), 'graph.json', '-o', 'docs'], check=True, capture_output=True, cwd=tmp)
+        return (Path(tmp) / 'docs' / '4-risks.md').read_text('utf-8')
+
+
 def flows_contents_case():
     return getattr(docs_py, 'flows_contents', lambda t: [])('## Placing an order\nTrigger: `POST /api/orders` -> `OrderController.create`\n1. step\n\n'
                                '## Two triggers\nTrigger: `POST /a` -> `A.a`; `PUT /b` -> `B.b`\n\n## No trigger\n1. step')
@@ -567,6 +578,12 @@ checks = {
         and '| [Address](reference/data-model.md#address) | inside `INVOICE`, `PERSON` |  | - |' in ac
         and '| [Person](reference/data-model.md#person) | `PERSON` |  | no entry point reaches it |' in ac and 'Address' not in ac.split('```mermaid')[1].split('```')[0]
         and '1 join table (linking two entities' in ac,
+    'docs: the risks page opens with its sections, lists unused code by class, and says so under the gaps when there is no history':
+        docs['risks.md'].startswith('# Risks') and '**On this page:**\n1. [Top risks](#top-risks): what could break' in docs['risks.md']
+        and '6. [Analysis gaps](#analysis-gaps): ' in docs['risks.md']
+        and '| class | unused |\n|---|---|\n| `LegacyDiscountCalculator` | whole class |\n| `Order` | `addItem` |' in docs['risks.md']
+        and '- type ' not in docs['risks.md'] and '## Change hotspots' not in (nh := no_history_risks())
+        and '- No change hotspots: no commits in the last 12 months.' in nh,
     'docs: the flows page says it is a selection, with how many entry points the code has and how many change data':
         re.search(r'_A selection, not all of them: the model picked 1 of the flows that matter most for a newcomer, write paths first\. '
                   r'The code has \d+ entry points \(\d+ HTTP endpoints, \d+ other\), \d+ of which change data\. Every one, with the '

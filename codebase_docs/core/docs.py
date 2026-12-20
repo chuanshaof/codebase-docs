@@ -523,6 +523,41 @@ ARCH_PARTS = {'How a request moves': 'the big picture: the layers a request pass
               'Shared concerns': 'security, errors, caching and the like, which every feature relies on'}
 
 
+RISK_PARTS = {'Top risks': 'what could break, and why, most serious first',
+              'Questions for the previous team': 'what the code cannot answer',
+              'Where the code breaks its own pattern': 'places that work unlike the rest: check them before you change them',
+              'Possibly unused code': 'classes and methods nothing in the code calls',
+              'Change hotspots': 'the files changed most often',
+              'Analysis gaps': 'what this analysis could not see'}
+
+
+def unused_md(G, dead_t, dead_m):
+    """Unused code by module, one row per class: a whole class, or the methods of it nothing calls."""
+    rows = defaultdict(dict)  # module -> class id -> what is unused
+    for t in dead_t:
+        rows[t['file']][t['id']] = 'whole class'
+    for m in sorted(dead_m, key=lambda m: (m['name'], m['line'])):
+        t = G.types[m['type']]
+        if rows[t['file']].get(t['id']) != 'whole class':
+            if f"`{m['name']}`" not in rows[t['file']].get(t['id'], '').split(', '):  # overloads: the name once
+                rows[t['file']][t['id']] = rows[t['file']].get(t['id'], '') + (', ' if t['id'] in rows[t['file']] else '') + f"`{m['name']}`"
+    mod = lambda f: f.split('/')[0] if '/' in f and not f.startswith('src/') else ''
+    by_mod = defaultdict(list)
+    for f in sorted(rows):
+        names = {c: G.tname(c) for c in rows[f]}
+        whole = {n for c, n in names.items() if rows[f][c] == 'whole class'}
+        for c, v in rows[f].items():  # a class inside an unused class is unused with it: one row
+            if not any(names[c].startswith(w + '.') for w in whole):
+                inner = sum(n.startswith(names[c] + '.') for n in whole) if v == 'whole class' else 0
+                by_mod[mod(f)].append((names[c], v + (f' (and the {inner} classes inside it)' if inner else '')))
+    out = []
+    for m in sorted(by_mod, key=lambda m: (-len(by_mod[m]), m)):
+        n = len(by_mod[m])
+        out += ([f"**{f'`{m}`' if m else 'Root module'}** ({n} class{'es' if n > 1 else ''})", ''] if len(by_mod) > 1 else [])
+        out += ['| class | unused |', '|---|---|'] + [f"| `{c}` | {v} |" for c, v in sorted(by_mod[m])] + ['']
+    return out[:-1]
+
+
 def anchor(title):
     """The link target GitHub and GitLab give a heading."""
     return re.sub(r'[^\w\- ]', '', title.lower()).replace(' ', '-')
@@ -926,21 +961,20 @@ def main():
     rk = ['# Risks, unused code, open questions', nav, '', risks_md(ans.get('risks') or [], ans.get('risks.questions') or []) or NO_ANSWER, '',
           *pattern_breaks_md(ans),
           f"## Possibly unused code ({len(dead_t)} types, {len(dead_m)} methods)",
-          f'No static references found. Check {G.rules.UNUSED_CAVEAT} before deleting.', '']
-    rk += [f"- type {md_link(G, t)}" for t in sorted(dead_t, key=lambda t: t['id'])]
-    rk += [f"- method `{G.tname(m['type'])}.{m['name']}` ({G.types[m['type']]['file']}:{m['line']})" for m in sorted(dead_m, key=lambda m: m['id'])]
+          f'Nothing in the code calls them. Check {G.rules.UNUSED_CAVEAT} before deleting.', '']
+    rk += unused_md(G, dead_t, dead_m) if dead_t or dead_m else ['- none', '']
     hs = hotspots(g)
-    rk += ['', '## Change hotspots', 'Files changed most often recently. Many fix commits on one file usually mark fragile code.', '']
-    if hs:
-        rk += ['Last 12 months. "fixes" counts commits whose message says fix, bug, hotfix, revert or patch.', '',
+    if hs:  # no history: said once under the gaps, not as an empty section
+        rk += ['', '## Change hotspots', 'Files changed most often in the last 12 months. Many fix commits on one file usually '
+               'mark fragile code. "fixes" counts commits whose message says fix, bug, hotfix, revert or patch.', '',
                '| file | commits | fixes | last change |', '|---|---|---|---|']
         rk += [f"| `{h['file']}` | {h['commits']} | {h['fixes']} | {h['last']} |" for h in hs[:20]]
-    else:
-        warns = [s.get('warning') for s in [r['source'] for r in g.get('repos') or []] or [g.get('source', {})] if s.get('warning')]
-        rk.append(f"_Not available: {'; '.join(warns) or 'no commits in the period'}._")
-    rk += ['', '## Analysis gaps', f"- Call resolution {meta['call_resolution_rate']:.0%}. Not visible: {G.rules.NOT_VISIBLE}.",
-           f"- Most common unresolved calls: {', '.join(f'`{k}` x{v}' for k, v in meta['unresolved_top'][:8])}"]
-    written['risks.md'] = rk
+    warns = [s.get('warning') for s in [r['source'] for r in g.get('repos') or []] or [g.get('source', {})] if s.get('warning')]
+    rk += ['', '## Analysis gaps', f"- The analysis followed {meta['call_resolution_rate']:.0%} of calls. It cannot see {G.rules.NOT_VISIBLE}.",
+           f"- Calls it could not follow, most common first: {', '.join(f'`{k}` x{v}' for k, v in meta['unresolved_top'][:5])}."] + (
+        [] if hs else [f"- No change hotspots: {'; '.join(warns) or 'no commits in the last 12 months'}."])
+    rk = '\n'.join(rk).split('\n')  # the model's part comes as one block: lines, to find its headings
+    written['risks.md'] = rk[:3] + contents(rk, RISK_PARTS) + rk[3:]
 
     for old in [out / f for f in FILES] + sorted(out.glob('[0-9]-*.md')):  # pages from an earlier layout, order or run
         if ours(old):  # only pages docs.py wrote: the folder can hold the user's own

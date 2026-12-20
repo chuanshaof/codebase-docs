@@ -130,8 +130,11 @@ checks = {
         '| lambda | SQSEvent, function IngestOrdersFunction | `IngestHandler.handleRequest`' in docs['reference/api.md']
         and re.search(r'`IngestHandler\.handleRequest` \([^)]*\) \| \$\{AUDIT_TABLE\}, orders \|  \| DynamoDbClient, DynamoDbTable, S3Client \|', docs['reference/api.md'])
         and re.search(r'`DailyReport\.generate` \([^)]*\) \|  \| orders \| DynamoDbTable, SnsClient \|', docs['reference/api.md']),
+    'docs: unused code grouped by module, each named, the root one too; a class with unused methods on one row':
+        '**Root module** (2 classes)\n\n| class | unused |\n|---|---|\n| `AuditLog` | `forget`, `overLimit` |\n| `Stats` | whole class |\n\n'
+        '**`infra`** (1 class)\n\n| class | unused |\n|---|---|\n| `OrdersStack` | whole class |\n\n## ' in docs['4-risks.md'],
     'docs: data model keys, Lambda gaps, answer merged': 'DynamoDB keys: partition `orderId`' in docs['reference/data-model.md']
-        and 'Not visible: deploy-time wiring' in docs['4-risks.md'] and 'README-TEXT' in docs['0-overview.md']
+        and 'It cannot see deploy-time wiring' in docs['4-risks.md'] and 'README-TEXT' in docs['0-overview.md']
         and 'ENT-NOTE' in docs['reference/data-model.md'] and 'WARNING' not in run_docs.stdout and 'answer fields found: 19/19' in run_docs.stdout,
     'docs: overview counts functions and inferred tables, no empty config line':
         '- 2 entry points (2 lambda); no HTTP endpoints declared in the code' in docs['0-overview.md']
