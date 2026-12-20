@@ -178,6 +178,9 @@ then use 5-6 and `reference/` to look things up. The data model comes before the
 
 Without `--answer` it still writes every file: the tables are complete, the explanations are left out.
 
+Handlers and files link to their place in the code: relative links when the docs sit in the repo's
+`codebase-docs/` folder, or under `--source-url <repo URL>/blob/<commit>` for docs kept elsewhere.
+
 With `--answer`, every name the model writes in backticks (class, method, path, table, config key,
 file) is checked against the graph (`codebase_docs/core/cite.py`), including names the code holds only as text:
 short string literals without spaces (deploy ids, environment variable names, routes) and library constants. Names not in the code are marked

@@ -212,7 +212,7 @@ def area_er(members, rel, hub, table):
     return fence(out)
 
 
-def endpoint_index(G, http, reach_fn, notes):
+def endpoint_index(G, http, reach_fn, notes, handler=lambda m: f"`{G.nodes[m['type']]['name']}.{m['name']}`"):
     """Readable API page body: endpoints grouped by business area, one short line each."""
     by_area = defaultdict(list)
     for m in http:
@@ -228,5 +228,5 @@ def endpoint_index(G, http, reach_fn, notes):
         for m in ms:
             wr, rd, _ = reach_fn(G, m['id'])
             change = ', '.join(wr[:3]) + (f' +{len(wr) - 3}' if len(wr) > 3 else '') if wr else ('reads only' if rd else '-')
-            out.append(f"| `{m['entry']['verb']} {m['entry']['path']}` | {change} | `{G.nodes[m['type']]['name']}.{m['name']}` |")
+            out.append(f"| `{m['entry']['verb']} {m['entry']['path']}` | {change} | {handler(m)} |")
     return out

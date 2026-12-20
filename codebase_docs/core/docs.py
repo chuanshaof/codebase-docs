@@ -338,10 +338,28 @@ def short(items, n=4):
     return ', '.join(items[:n]) + (f' +{len(items) - n}' if len(items) > n else '') if items else ''
 
 
+SOURCE_URL = ''  # --source-url: where the code is browsed when the docs are not inside the repo
+
+
+def code_url(path, out, line=None, depth=1):
+    """The link to a repo file (and line): under --source-url, else relative when the docs sit at <repo>/codebase-docs
+    (only one level up: further up is another folder); None when neither. depth: how far the page is below `out`."""
+    anchor_ = f'#L{line}' if line else ''
+    if SOURCE_URL:
+        return f'{SOURCE_URL.rstrip("/")}/{path}{anchor_}'
+    return '../' * depth + path + anchor_ if (out / '..' / path).is_file() else None
+
+
 def linked(path, out):
-    """A repo file as `path`, linked when the docs sit at <repo>/codebase-docs. Only one level up: further up is
-    another folder (a copy of the docs elsewhere would link a README that is not the repo's)."""
-    return f'[`{path}`](../{path})' if (out / '..' / path).is_file() else f'`{path}`'
+    """A repo file as `path`, linked when code_url finds where it is."""
+    url = code_url(path, out)
+    return f'[`{path}`]({url})' if url else f'`{path}`'
+
+
+def code_name(text, path, line, out, depth=1):
+    """`text` linked to its place in the code when there is one to link to."""
+    url = code_url(path, out, line, depth) if path else None
+    return f'[`{text}`]({url})' if url else f'`{text}`'
 
 
 def resolve(path, files):
@@ -720,7 +738,11 @@ def main():
     ap.add_argument('graph')
     ap.add_argument('--answer', help='LLM answer file from ask.py (or a stand-in)')
     ap.add_argument('-o', '--out', default=None, help='output folder (default: docs/ next to the graph)')
+    ap.add_argument('--source-url', default='', help='where to browse the code, such as <repo URL>/blob/<commit>, for docs '
+                    'kept outside the repo (default: links relative to the repo when the docs sit in it)')
     a = ap.parse_args()
+    global SOURCE_URL
+    SOURCE_URL = a.source_url
     g = json.loads(Path(a.graph).read_text('utf-8'))
     G = Graph(g, include_tests=False)
     out = Path(a.out or Path(a.graph).with_name('docs'))
@@ -845,12 +867,12 @@ def main():
         api += ['', '| verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |', '|---|---|---|---|---|---|---|']
         for m in sorted(by_ctrl[c], key=lambda m: (m['entry']['path'], m['entry']['verb'])):
             wr, rd, ext = reach(G, m['id'])
-            api.append(f"| {m['entry']['verb']} | `{m['entry']['path']}` | `{m['name']}` (line {m['line']}) | {', '.join(wr)} | {', '.join(rd)} | {short(ext, 3)} | {short(path_types(G, m['id'])[1:], 6)} |")
+            api.append(f"| {m['entry']['verb']} | `{m['entry']['path']}` | {code_name(m['name'], t['file'], m['line'], out, 2)} (line {m['line']}) | {', '.join(wr)} | {', '.join(rd)} | {short(ext, 3)} | {short(path_types(G, m['id'])[1:], 6)} |")
     if other:
         api += ['', '## Other entry points (messages, schedules, startup)', '| kind | detail | handler | writes | only reads | reaches external | goes through (nearest first) |', '|---|---|---|---|---|---|---|']
         for m in sorted(other, key=lambda m: (m['entry']['kind'], m['id'])):
             wr, rd, ext = reach(G, m['id'])
-            api.append(f"| {m['entry']['kind']} | {m['entry'].get('detail', '')} | `{G.tname(m['type'])}.{m['name']}` ({G.nodes[m['type']]['file']}) | {', '.join(wr)} | {', '.join(rd)} | {short(ext, 3)} | {short(path_types(G, m['id'])[1:], 6)} |")
+            api.append(f"| {m['entry']['kind']} | {m['entry'].get('detail', '')} | {code_name(G.tname(m['type']) + '.' + m['name'], G.nodes[m['type']]['file'], m['line'], out, 2)} ({G.nodes[m['type']]['file']}) | {', '.join(wr)} | {', '.join(rd)} | {short(ext, 3)} | {short(path_types(G, m['id'])[1:], 6)} |")
     written['ref/api.md'] = api
     written['api.md'] = ['# API', nav, '',
         f"{len(http)} HTTP endpoints, grouped by business area. **changes** = tables the endpoint may write "
@@ -858,7 +880,8 @@ def main():
         'through): [reference/api](reference/api.md).' if http else 'No HTTP endpoints declared in the code. Every detail per entry point '
         '(tables read, outside systems, classes it goes through): [reference/api](reference/api.md). Routes set outside '
         'the code, such as in deploy config, are not read: a function behind an HTTP route shows as its trigger here.'] + (
-        diagrams.endpoint_index(G, http, reach, ctrl_notes) if http else []) + (
+        diagrams.endpoint_index(G, http, reach, ctrl_notes,
+                                lambda m: code_name(f"{G.nodes[m['type']]['name']}.{m['name']}", G.nodes[m['type']]['file'], m['line'], out)) if http else []) + (
         ['', '## Other entry points', '| trigger | handler | changes |', '|---|---|---|'] +
         [f"| {m['entry']['kind']} {m['entry'].get('detail', '')} | `{G.tname(m['type'])}.{m['name']}` | "
          f"{', '.join(reach(G, m['id'])[0][:3]) or '-'} |" for m in sorted(other, key=lambda m: (m['entry']['kind'], m['id']))]

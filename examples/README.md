@@ -25,6 +25,6 @@ not in CI.
 3. Replace `examples/<name>/codebase-docs/` with the clone's `codebase-docs/`, and update `commit:`
    in `SOURCE` if you used a newer one.
 4. Rebuild the pages in place, so links point at files that exist here, not in the clone (no model call):
-   `.venv/Scripts/python codebase_docs/core/docs.py examples/<name>/codebase-docs/.work/graph.json --answer examples/<name>/codebase-docs/.work/answer.md -o examples/<name>/codebase-docs`.
-   Copy without the clone's `.gitignore`.
+   `.venv/Scripts/python codebase_docs/core/docs.py examples/<name>/codebase-docs/.work/graph.json --answer examples/<name>/codebase-docs/.work/answer.md -o examples/<name>/codebase-docs --source-url <repo>/blob/<commit>`,
+   with `repo` and `commit` from `SOURCE`, so code links open the code on GitHub. Copy without the clone's `.gitignore`.
 5. Update the example's numbers in the top-level README if they changed.
