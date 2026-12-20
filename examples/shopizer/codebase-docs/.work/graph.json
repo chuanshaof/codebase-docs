@@ -266561,6 +266561,12 @@
   },
   {
    "src": "com.salesmanager.shop.store.facade.catalog.CatalogFacadeImpl",
+   "dst": "com.salesmanager.shop.mapper.Mapper",
+   "kind": "has_field",
+   "detail": "persistableCatalogEntryMapper"
+  },
+  {
+   "src": "com.salesmanager.shop.store.facade.catalog.CatalogFacadeImpl",
    "dst": "com.salesmanager.core.model.catalog.catalog.CatalogCategoryEntry",
    "kind": "has_field",
    "detail": "persistableCatalogEntryMapper"
@@ -266568,12 +266574,6 @@
   {
    "src": "com.salesmanager.shop.store.facade.catalog.CatalogFacadeImpl",
    "dst": "com.salesmanager.shop.model.catalog.catalog.PersistableCatalogCategoryEntry",
-   "kind": "has_field",
-   "detail": "persistableCatalogEntryMapper"
-  },
-  {
-   "src": "com.salesmanager.shop.store.facade.catalog.CatalogFacadeImpl",
-   "dst": "com.salesmanager.shop.mapper.Mapper",
    "kind": "has_field",
    "detail": "persistableCatalogEntryMapper"
   },
@@ -266711,6 +266711,12 @@
   },
   {
    "src": "com.salesmanager.shop.store.facade.manufacturer.ManufacturerFacadeImpl",
+   "dst": "com.salesmanager.shop.mapper.Mapper",
+   "kind": "has_field",
+   "detail": "readableManufacturerConverter"
+  },
+  {
+   "src": "com.salesmanager.shop.store.facade.manufacturer.ManufacturerFacadeImpl",
    "dst": "com.salesmanager.shop.model.catalog.manufacturer.ReadableManufacturer",
    "kind": "has_field",
    "detail": "readableManufacturerConverter"
@@ -266718,12 +266724,6 @@
   {
    "src": "com.salesmanager.shop.store.facade.manufacturer.ManufacturerFacadeImpl",
    "dst": "com.salesmanager.core.model.catalog.product.manufacturer.Manufacturer",
-   "kind": "has_field",
-   "detail": "readableManufacturerConverter"
-  },
-  {
-   "src": "com.salesmanager.shop.store.facade.manufacturer.ManufacturerFacadeImpl",
-   "dst": "com.salesmanager.shop.mapper.Mapper",
    "kind": "has_field",
    "detail": "readableManufacturerConverter"
   },

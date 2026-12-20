@@ -3077,22 +3077,22 @@ Main features, a few words each, plain words. Limit: 8 items.
 How the code is organised and how a request moves through it. Limit: 60 words.
 
 === architecture.layers ===
-"- <layer or part of one (controllers, facades, services, repositories, integrations...)>: its job, where it lives (module or package), and the one rule a newcomer must know there, in at most 30 words". The pages already draw the request path and list each feature's classes and the exceptions: do not repeat them. Limit: 8 items.
+"- <layer or part of one (controllers, facades, services, repositories, integrations...)>: its job, where it lives (module or package), and the one rule a newcomer must know there (such as what a URL prefix means, or what scopes the data a call sees), in at most 30 words". The pages already draw the request path and list each feature's classes and the exceptions: do not repeat them. Limit: 8 items.
 
 === architecture.cross_cutting ===
-"- <Security, Transactions, Error handling, Caching, Validation, Events>: how the code does it, naming the classes". Limit: 8 items.
+"- <Security, Transactions, Error handling, Caching, Validation, Events>: how the code does it, gist first, in at most 20 words, naming at most 2 classes". Limit: 8 items.
 
 === architecture.feature_map ===
 "- <business capability>: its main classes (controller, service, entity)". Limit: 15 items.
 
 === architecture.exceptions ===
-Where the code breaks its own pattern, naming the class. Limit: 8 items.
+Where the code breaks its own pattern: the class, then what is odd, in at most 20 words. Limit: 8 items.
 
 === flows ===
 The 6-10 most important flows, write paths first, 100-200 words each. Per flow: "Flow: <name>", "Trigger: <endpoint or event> -> <Class.method>", "Steps:" then numbered steps as Class.method, "Reads: ...", "Writes: ...", "Outside calls: ...", "On failure: ...". Limit: 10 items.
 
 === risks ===
-Top risks, most impact first. Per risk: "Risk: <what, in a few words>", "Where: <Class.method>", "Why: <why it matters>". Unused code is listed separately: mention it only for a risk. Limit: 10 items.
+Top risks, most impact first. Per risk: "Risk: <what, in a few words>", "Where: <Class.method>", "Why: <why it matters, one sentence of at most 25 words>". Unused code is listed separately: mention it only for a risk. Limit: 10 items.
 
 === risks.questions ===
 Questions for the previous team. Limit: 8 items.

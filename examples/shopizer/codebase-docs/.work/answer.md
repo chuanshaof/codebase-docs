@@ -1,156 +1,175 @@
 === overview.one_line ===
-An open-source e-commerce backend: stores, catalog, carts, orders and payments behind a REST API.
+An open-source e-commerce backend: catalog, carts, checkout, payments and store administration over a REST API.
 
 === overview.what_it_does ===
-It stores merchant stores, a product catalog with prices, stock and variants, customers, carts, orders and payment transactions. Shoppers browse, fill carts and check out through public endpoints. Store staff manage catalog, content, orders, tax, shipping and payment settings through private endpoints. It also serves product images and files, sends emails and indexes products for search.
+It stores products, prices, stock, customers, carts, orders, payments and web content for one or more shops. A storefront uses its API to browse, fill a cart and check out. An admin tool uses it to manage the catalog, orders, tax, shipping and payment settings. It also serves product images, sends emails and feeds a product search index.
 
 === overview.users ===
-- Shopper (anonymous or logged-in customer): browses products, manages a cart, checks out, views own orders.
-- Store administrator: manages products, categories, prices, stock, content pages and store settings.
-- Order and payment staff: lists orders, changes order status, captures or refunds payments.
-- Superadmin: manages several stores, users, groups and permissions across stores.
-- Storefront or admin front end (inferred): calls the REST API and loads static images and files.
+- Shoppers, through a storefront app: browse products, manage a cart, register, log in, check out, view their orders.
+- Store administrators: manage products, categories, content, customers, orders, tax, shipping and payment modules under `/api/v1/private/`.
+- Superadmins: work across all stores; `AuthorizationUtils.authorizeUser` skips the store check for `Constants.GROUP_SUPERADMIN`.
+- New merchants: sign up a store through `POST /api/v1/store/signup` and verify it by token.
+- Browsers and email clients: load product images and static files from `/static/` URLs.
+- Operations: read the version from `GET /` and health from the actuator endpoints configured in `application.properties`.
 
 === overview.called_by ===
-Storefront and admin front ends (inferred), browsers loading images and files, Spring startup events.
+Storefront and admin web clients over REST; browsers fetching images and files.
 
 === overview.system ===
-One Spring Boot web application exposing a REST API, built from five Maven modules.
+One Spring Boot web application (`sm-shop`) with a REST API and a relational database.
 
 === overview.uses ===
-- Database: MySQL in most profiles, H2 for tests and the docker profile, through JPA.
-- Payments: Stripe, Braintree, PayPal, Beanstream and money order modules (`PaymentModule` implementations).
-- Shipping quotes: UPS, USPS, Canada Post, custom weight and distance rules (`ShippingQuoteModule` implementations).
-- Mail: JavaMail or AWS SES, with FreeMarker templates (`DefaultEmailSenderImpl`, `SESEmailSenderImpl`).
-- Files: AWS S3, Google Cloud Storage, Infinispan or local disk for images and files.
+- Database: MySQL in most profiles; H2 for tests and the docker profile.
+- Payments: Braintree, Stripe, PayPal, Beanstream and money order modules behind `PaymentModule`.
+- Shipping quotes: UPS, USPS, store pickup, weight and distance rules behind `ShippingQuoteModule`; Canada Post starter dependency.
+- Mail: Spring `JavaMailSender` or Amazon SES, with Freemarker templates (`DefaultEmailSenderImpl`, `SESEmailSenderImpl`).
+- Files: Amazon S3, Google Cloud Storage, Infinispan or local disk for images and content files.
 - Search: OpenSearch through `SearchModule`, called from `SearchServiceImpl`.
-- Rules: Drools via `DroolsBeanFactory` (inferred: used for shipping or pricing rules).
-- Geolocation: MaxMind GeoIP2 in `GeoLocationImpl`; Google Maps services in the dependencies.
+- Rules: Drools, loaded by `DroolsBeanFactory`.
+- Geolocation: MaxMind GeoIP2 in `GeoLocationImpl`.
 
 === overview.features ===
-- Multi-store catalog with categories, manufacturers and product types
-- Product options, attributes, variants and variant groups
-- Prices and stock per product or variant
+- Product catalog with options, variants, prices and stock
+- Categories, manufacturers, catalogs and product groups
 - Shopping cart with promo codes
 - Checkout with shipping quotes, tax and order totals
-- Payment init, authorize, capture and refund
-- Customer accounts, reviews, newsletter opt-in and password reset
-- CMS content pages, boxes and file uploads
+- Payment start, plus capture and refund endpoints
+- Customer accounts, reviews and newsletter opt-in
+- Web content: pages, boxes, images and files
+- Several stores with admin users, groups and permissions
 
 === overview.terms ===
-- Readable / Persistable: prefixes for API objects; Readable is returned to callers, Persistable is accepted as input.
-- Populator / Mapper: two generations of converters between entities and API objects; both are still in use.
-- Merchant / store: the same thing, a `MerchantStore`; stores can have parent and child stores.
-- Availability / inventory: `ProductAvailability` holds stock and prices; the API calls it inventory.
-- Variant / variation: a `ProductVariant` is a sellable SKU; a `ProductVariation` is an option-value combination defining it.
-- Nick: the customer's login name (`CustomerRepository.findByNick`).
-- Optin: a newsletter or marketing consent (`Optin`, `CustomerOptin`).
-- Salesmanager: the root package name `com.salesmanager`; unclear from the code why, ask the team.
+- salesmanager: the old product name; it is the root Java package `com.salesmanager`, not a business role.
+- Readable / Persistable: API model pairs; Readable is what the API returns, Persistable is what a client sends to save (inferred from `ReadableCatalogMapper`, `PersistableCatalogMapper`).
+- Populator / Mapper: two generations of entity-to-API converters, both still used, such as `ReadableProductPopulator` and `ReadableProductMapper`.
+- Availability / inventory: the API says inventory; the entity `ProductAvailability` holds quantity, order limits and prices per SKU.
+- Variation / variant: `ProductVariation` is an option-value pair; `ProductVariant` is a sellable SKU of a product (inferred).
+- Property set: the API path `/product/property/set` stores `ProductOptionSet` records grouping options for a product type.
+- Optin: a consent type (`Optin`) and a customer's sign-up to it (`CustomerOptin`), used for the newsletter.
+- Expedition: used in `ShippingExpeditionApi`; unclear from the code, ask the team.
 
 === overview.modules ===
-- sm-core-model: JPA entities, shared across the core and the shop layers.
-- sm-core: services, repositories, payment and shipping modules, file storage managers, email and search integration.
-- sm-core-modules: extension module interfaces and constants for integrations (inferred from name).
-- sm-shop-model: API request and response objects (Readable and Persistable classes).
-- sm-shop: the Spring Boot application, REST controllers, facades, mappers, populators and security.
+- `sm-core-model`: JPA entities and shared core model classes.
+- `sm-core`: business services, repositories, file storage backends, payment and shipping integrations.
+- `sm-core-modules`: shared module contracts and constants for integrations (inferred).
+- `sm-shop-model`: REST request and response models (Readable and Persistable classes).
+- `sm-shop`: the Spring Boot app: controllers, facades, mappers, populators, security and email utilities.
+- `com.salesmanager.shop.store.api.v1` and `v2`: REST controllers by API version.
+- `com.salesmanager.core.business.modules.integration`: payment and shipping provider implementations.
+- `com.salesmanager.core.business.modules.cms`: content and image storage on S3, GCP, Infinispan or local disk.
 
 === overview.start_files ===
-- sm-shop/src/main/java/com/salesmanager/shop/application/ShopApplication.java: the entry point that starts Spring Boot.
-- sm-shop/src/main/java/com/salesmanager/shop/store/controller/order/facade/OrderFacadeImpl.java: checkout, shipping quotes and order handling.
-- sm-core/src/main/java/com/salesmanager/core/business/services/common/generic/SalesManagerEntityServiceImpl.java: base service every entity service extends.
-- sm-shop/src/main/java/com/salesmanager/shop/store/api/exception/RestErrorHandler.java: how exceptions become HTTP error responses.
+- `sm-shop/src/main/java/com/salesmanager/shop/application/ShopApplication.java`: the application entry point.
+- `sm-shop/src/main/resources/application.properties`: main configuration, actuator and upload limits.
+- `sm-shop/src/main/java/com/salesmanager/shop/store/controller/order/facade/OrderFacadeImpl.java`: checkout, order totals and shipping quotes.
+- `sm-core/src/main/java/com/salesmanager/core/business/services/common/generic/SalesManagerEntityServiceImpl.java`: generic base that most services and saves go through.
 
 === architecture.summary ===
-A request reaches a REST controller in `sm-shop`, which resolves the store and language, then calls a facade. The facade converts API objects with mappers or populators and calls core services in `sm-core`. Services use Spring Data repositories over the entities in `sm-core-model`. External systems sit behind module interfaces such as `PaymentModule`, `ShippingQuoteModule` and `FileGet`.
+Five Maven modules split entities, core business logic, API models and the web app. A request reaches a controller in `sm-shop`, which receives the store and language, calls a facade, which calls `sm-core` services. Services extend a generic base over Spring Data repositories. Mappers or populators turn entities into Readable API objects.
 
 === architecture.layers ===
-- Controllers: `*Api` classes under `com.salesmanager.shop.store.api` in `sm-shop`; resolve store and language, then delegate to one facade. Keep business logic out of them.
-- Facades: `*FacadeImpl` in `sm-shop`; turn API objects into entities and back. Two `CustomerFacade`, `OrderFacade` and `ShoppingCartFacade` versions exist; check the package.
-- Converters: mappers (`Mapper.convert`, `Mapper.merge`) and older populators (`populate`); new code tends to use mappers (inferred).
-- Services: `*ServiceImpl` in `sm-core`, most extending `SalesManagerEntityServiceImpl`; its `save` calls `saveAndFlush`, so every save hits the database immediately.
-- Repositories: Spring Data interfaces in `sm-core`, plus `*RepositoryImpl` and `Pageable*Repository` classes for custom and paged queries.
-- Integration modules: payment, shipping and file storage implementations in `sm-core`; the active one is chosen from encrypted merchant configuration.
-- Entities: JPA classes in `sm-core-model` extending `SalesManagerEntity`; many have a separate `*Description` entity per language.
+- Controllers: REST endpoints in `com.salesmanager.shop.store.api.v1` and `v2`. Paths with `/private/` are admin, `/auth/` need a logged-in customer, the rest are public.
+- Facades: in `sm-shop`, they orchestrate services and convert models. Two generations share names, such as `facade.OrderFacadeImpl` and `order.OrderFacadeImpl`; check the package before editing.
+- Services: business logic in `sm-core` under `com.salesmanager.core.business.services`. Most extend `SalesManagerEntityServiceImpl`, whose `save` calls `saveAndFlush` at once.
+- Repositories: Spring Data JPA in `sm-core`, many with JPQL queries. Most lookups take a `MerchantStore`, which scopes the data a call sees.
+- Mappers and populators: in `sm-shop`, they convert entities to Readable models and back. Populators need setters such as `setimageUtils` called first, or validation fails.
+- Integration modules: payment and shipping providers in `sm-core`. Their per-store settings are stored encrypted, as JSON, in `MERCHANT_CONFIGURATION`.
+- File storage: one content interface with S3, GCP, Infinispan and local implementations in `modules.cms`. Which backend runs is chosen by configuration (inferred).
+- Entities: JPA classes in `sm-core-model`. Text lives in separate per-language description tables, such as `PRODUCT_DESCRIPTION`.
 
 === architecture.cross_cutting ===
-- Security: JWT tokens from `JWTTokenUtil`, checked by `JWTAdminAuthenticationProvider` and `JWTCustomerAuthenticationProvider`; staff checks use `AuthorizationUtils.authorizeUser` and `UserFacadeImpl.authorizedGroup`.
-- Store scoping: `AuthorizationUtils.authorizeUser` lets superadmins through and checks `UserFacadeImpl.authorizedStore` for everyone else.
-- Error handling: `RestErrorHandler` maps `ServiceRuntimeException`, `ResourceNotFoundException`, `UnauthorizedException` and others to JSON `ErrorEntity` with HTTP status.
-- Transactions: `@Transactional` appears on `ShoppingCartServiceImpl` methods; most other services rely on `saveAndFlush` per call (inferred from the digest).
-- Caching: `CacheUtils` wraps a Spring `Cache`; `CountryServiceImpl.getByCode` and `LanguageServiceImpl.getByCode` are `@Cacheable`; `CacheApi.clearCache` evicts a store.
-- Events: `ProductImageServiceImpl` and `PublishProductAspect` publish product events; `IndexProductEventListener` refreshes the search index.
-- Async: emails run `@Async`, for example `EmailTemplatesUtils.sendContactEmail` and `facade.OrderFacadeImpl.notify`.
-- Secrets: module settings are encrypted with `EncryptionImpl.encrypt` before `MerchantConfigurationServiceImpl.saveOrUpdate` stores them.
+- Security: JWT tokens issued and refreshed by `JWTTokenUtil`; separate admin and customer authentication providers.
+- Authorization: admin calls check group, then store ownership, in `AuthorizationUtils`; some controllers check by hand, like `MerchantStoreApi`.
+- Error handling: `RestErrorHandler` turns exceptions into a JSON error with status 400, 401, 404 or 500.
+- Transactions: cart service reads are transactional; the generic `SalesManagerEntityServiceImpl.save` flushes immediately on every save.
+- Caching: `CacheUtils` wraps the Spring cache; country and language lookups are cached; `CacheApi` clears a store's entries.
+- Events: product changes publish Spring events from `PublishProductAspect`; `IndexProductEventListener` updates the search index.
+- Async work: emails go out asynchronously, as in `EmailTemplatesUtils.sendContactEmail` and the order notification.
+- Secrets: payment and shipping module keys are encrypted by `EncryptionImpl` before being saved.
 
 === architecture.feature_map ===
-- Catalog and products: `ProductApi`, `ProductApiV2`, `ProductCommonFacadeImpl`, `ProductServiceImpl`, `Product`.
-- Options and attributes: `ProductAttributeOptionApi`, `ProductOptionFacadeImpl`, `ProductOptionServiceImpl`, `ProductAttribute`.
-- Variants: `ProductVariantApi`, `ProductVariationApi`, `ProductVariantGroupApi`, `ProductVariant`, `ProductVariation`.
-- Stock and prices: `ProductInventoryApi`, `ProductPriceApi`, `ProductInventoryFacadeImpl`, `ProductAvailability`, `ProductPrice`.
-- Categories: `CategoryApi`, `CategoryFacadeImpl`, `CategoryServiceImpl`, `Category`.
-- Cart: `ShoppingCartApi`, `facade.ShoppingCartFacadeImpl`, `ShoppingCartServiceImpl`, `ShoppingCart`.
-- Checkout and orders: `OrderApi`, `facade.OrderFacadeImpl`, `OrderServiceImpl`, `Order`.
-- Payments: `OrderPaymentApi`, `PaymentApi`, `PaymentServiceImpl`, `Transaction`.
-- Shipping: `OrderShippingApi`, `ShippingConfigurationApi`, `ShippingServiceImpl`, `Quote`.
-- Customers: `CustomerApi`, `AuthenticateCustomerApi`, `facade.CustomerFacadeImpl`, `CustomerServiceImpl`, `Customer`.
-- Staff users and security: `UserApi`, `AuthenticateUserApi`, `SecurityApi`, `UserFacadeImpl`, `User`.
-- Stores: `MerchantStoreApi`, `StoreFacadeImpl`, `MerchantStoreServiceImpl`, `MerchantStore`.
-- Content: `ContentApi`, `ContentAdministrationApi`, `ContentFacadeImpl`, `ContentServiceImpl`, `Content`.
-- Tax: `TaxClassApi`, `TaxRatesApi`, `TaxClass`, `TaxRate`.
-- Search: `SearchApi`, `SearchToolsApi`, `SearchServiceImpl`.
+- Products: `ProductApi`, `ProductApiV2`, `ProductCommonFacadeImpl`, `ProductServiceImpl`, `Product`
+- Options and attributes: `ProductAttributeOptionApi`, `ProductOptionFacadeImpl`, `ProductOption`, `ProductAttribute`
+- Variants: `ProductVariantApi`, `ProductVariationApi`, `ProductVariantGroupApi`, `ProductVariant`, `ProductVariation`
+- Stock and prices: `ProductInventoryApi`, `ProductPriceApi`, `ProductInventoryFacadeImpl`, `ProductAvailability`, `ProductPrice`
+- Categories: `CategoryApi`, `CategoryFacadeImpl`, `CategoryServiceImpl`, `Category`
+- Catalogs and groups: `CatalogApi`, `CatalogFacadeImpl`, `ProductGroupApi`, `Catalog`, `ProductRelationship`
+- Cart: `ShoppingCartApi`, `facade.ShoppingCartFacadeImpl`, `ShoppingCartServiceImpl`, `ShoppingCart`
+- Checkout and orders: `OrderApi`, `facade.OrderFacadeImpl`, `OrderServiceImpl`, `Order`
+- Payments: `OrderPaymentApi`, `PaymentApi`, `PaymentServiceImpl`, `Transaction`
+- Shipping: `OrderShippingApi`, `ShippingConfigurationApi`, `ShippingServiceImpl`, `Quote`
+- Tax: `TaxClassApi`, `TaxRatesApi`, `TaxClass`, `TaxRate`
+- Customers: `CustomerApi`, `AuthenticateCustomerApi`, `facade.CustomerFacadeImpl`, `Customer`
+- Content: `ContentApi`, `ContentAdministrationApi`, `ContentFacadeImpl`, `ContentServiceImpl`, `Content`
+- Stores: `MerchantStoreApi`, `StoreFacadeImpl`, `MerchantStoreServiceImpl`, `MerchantStore`
+- Admin users and permissions: `UserApi`, `SecurityApi`, `UserFacadeImpl`, `User`, `Group`, `Permission`
 
 === architecture.exceptions ===
-- `ShoppingCartServiceImpl.getByCode` calls `SalesManagerEntityServiceImpl.delete`, so reading a cart can delete data.
-- `OrderShippingApi.shipping` is a GET that writes `SHIPPING_QUOTE` and `MERCHANT_LOG`.
-- `ProductImageApi`, `ProductApi.addProductToCategory` and `ProductManufacturerApi.delete` call services directly from the controller, skipping a facade.
-- `MerchantStoreApi.validateUserPermission` does its own store check; its comment says Spring Security should be used.
-- `CategoryApi` checks groups with `UserFacadeImpl.authorizedGroup`, while `ProductApi.create` shows no such call in its flow.
-- `ContentApi.addFolder` is mapped as DELETE and has an empty body.
-- `FilesController` and `ImagesController` serve bytes outside the `/api` tree and return placeholders instead of errors.
-- `SystemRESTController` and `StoreContactRESTController` use an older `/services` URL style.
+- `ContentApi.addFolder`: mapped to DELETE `/api/v1/content/folder`, answers 201 Created, and its body is empty.
+- `OrderPaymentApi`: `authorizePayment`, `capturePayment` and `refundPayment` show no project calls in the digest (inferred stubs).
+- `CustomerNewsletterApi`: `update` and `delete` show no project calls, so they probably do nothing (inferred).
+- `ProductApi`: `changeProductOrder` and `update` are both mapped to PATCH `/api/v1/private/product/{id}`.
+- `facade.OrderFacadeImpl` / `order.OrderFacadeImpl`: two facades with one name; checkout calls both.
+- `MerchantStoreApi.validateUserPermission`: hand-written store check; its own TODO says Spring Security should do it.
+- `SystemRESTController`, `StoreContactRESTController`: older `/services/` URL scheme living beside `/api/v1`.
+- `ShoppingCartApi.getByCode`: a GET that writes cart tables, per the data access analysis.
 
 === flows ===
-Flow: Checkout of a cart
+Flow: Checkout as a logged-in customer
 Trigger: POST /api/v1/auth/cart/{code}/checkout -> `OrderApi.checkout`
 Steps:
 1. `CustomerServiceImpl.getByNick` loads the logged-in customer.
-2. `ShoppingCartServiceImpl.getByCode` loads the cart by code.
+2. `ShoppingCartServiceImpl.getByCode` loads the cart and its items.
 3. `facade.OrderFacadeImpl.processOrder` builds the order with `PersistableOrderApiPopulator.populate` and `OrderProductPopulator.populate`.
-4. `ShippingQuoteServiceImpl.getShippingSummary` and `OrderServiceImpl.caculateOrderTotal` compute shipping and totals.
-5. `PersistablePaymentPopulator.populate` reads the payment; `OrderServiceImpl.processOrder` saves the order and payment.
-6. `facade.ShoppingCartFacadeImpl.saveOrUpdateShoppingCart` updates the cart; `facade.OrderFacadeImpl.notify` sends email asynchronously.
+4. `ShippingQuoteServiceImpl.getShippingSummary` and `OrderServiceImpl.caculateOrderTotal` add shipping, tax and totals.
+5. `PersistablePaymentPopulator.populate` reads the payment; `OrderServiceImpl.processOrder` saves the order and runs payment (inferred).
+6. `facade.ShoppingCartFacadeImpl.saveOrUpdateShoppingCart` updates the cart; `facade.OrderFacadeImpl.notify` sends the email asynchronously.
 7. `order.OrderFacadeImpl.orderConfirmation` builds the confirmation response.
-Reads: `COUNTRY`, `CURRENCY`, `PRODUCT`, `PRODUCT_ATTRIBUTE`, `PRODUCT_DIGITAL`, `SHIPPING_QUOTE`, `TAX_CLASS`, `TAX_RATE`, `MERCHANT_CONFIGURATION`, `ZONE`.
-Writes: `ORDERS`, `ORDER_PRODUCT`, `ORDER_TOTAL`, `ORDER_STATUS_HISTORY`, `SM_TRANSACTION`, `SHOPPING_CART`, `SHOPPING_CART_ITEM`, `CUSTOMER`.
-Outside calls: the payment provider through a `PaymentModule` implementation (inferred, below the depth limit); email.
-On failure: exceptions reach `RestErrorHandler`. Whether a failed payment rolls back the order is not visible; `processOrder` was cut at the depth limit.
+Reads: `COUNTRY`, `CURRENCY`, `LANGUAGE`, `MERCHANT_CONFIGURATION`, `PRODUCT`, `PRODUCT_ATTRIBUTE`, `PRODUCT_DIGITAL`, `SHIPPING_QUOTE`, `TAX_CLASS`, `TAX_RATE`, `ZONE`.
+Writes: `ORDERS`, `ORDER_PRODUCT`, `ORDER_TOTAL`, `ORDER_STATUS_HISTORY`, `SM_TRANSACTION`, `SHOPPING_CART`, `CUSTOMER` and related order tables.
+Outside calls: the payment provider through `PaymentModule` (inferred); mail through the email service.
+On failure: exceptions reach `RestErrorHandler`; whether order and payment roll back together is not visible in the digest.
 
 Flow: Guest checkout
 Trigger: POST /api/v1/cart/{code}/checkout -> `OrderApi.checkout`
 Steps:
 1. `ShoppingCartServiceImpl.getByCode` loads the cart.
-2. `CredentialsServiceImpl.validateCredentials` checks the supplied password.
-3. `facade.CustomerFacadeImpl.populateCustomerModel` builds and saves the customer via `CustomerServiceImpl.saveOrUpdate`.
-4. `facade.CustomerFacadeImpl.checkIfUserExists` checks the user name in the store.
+2. `CredentialsServiceImpl.validateCredentials` checks the supplied credentials.
+3. `facade.CustomerFacadeImpl.populateCustomerModel` builds a customer and saves it through `CustomerServiceImpl.saveOrUpdate`.
+4. `facade.CustomerFacadeImpl.checkIfUserExists` checks the user name in this store.
 5. `facade.OrderFacadeImpl.processOrder` runs the same order path as the logged-in checkout.
 6. `order.OrderFacadeImpl.orderConfirmation` returns the confirmation.
-Reads: same as the logged-in checkout, plus `CUSTOMER_OPTION`, `LANGUAGE`.
-Writes: `CUSTOMER`, `CUSTOMER_ATTRIBUTE`, `ORDERS` and order child tables, `SM_TRANSACTION`, cart tables.
-Outside calls: payment provider (inferred) and email.
-On failure: the customer is saved before the order. A later failure may leave a customer without an order (inferred).
+Reads: same as logged-in checkout, plus `CUSTOMER_OPTION`.
+Writes: `CUSTOMER`, `CUSTOMER_ATTRIBUTE`, the order tables, `SM_TRANSACTION` and the cart tables.
+Outside calls: payment provider (inferred) and order email.
+On failure: errors become JSON through `RestErrorHandler`. A customer row may already be saved when the order fails (inferred).
+
+Flow: Start a payment
+Trigger: POST /api/v1/cart/{code}/payment/init -> `OrderPaymentApi.init`
+Steps:
+1. `ShoppingCartServiceImpl.getByCode` loads the cart.
+2. `PersistablePaymentPopulator.populate` turns the request into a payment.
+3. `PaymentServiceImpl.initTransaction` finds configured modules with `getPaymentModulesConfigured` and `getPaymentMethodByCode`.
+4. `PaymentModule.initTransaction` calls the chosen provider, such as `Stripe3Payment` or `BraintreePayment`.
+5. `SalesManagerEntityServiceImpl.save` stores the transaction.
+6. `ReadableTransactionPopulator.populate` formats the amount with `PricingServiceImpl.getDisplayAmount`.
+Reads: `MERCHANT_CONFIGURATION`, `MODULE_CONFIGURATION`, `PRODUCT`.
+Writes: `SM_TRANSACTION` and the cart tables.
+Outside calls: the payment provider's API.
+On failure: provider errors surface as exceptions to `RestErrorHandler`; no retry is visible.
 
 Flow: Add to and change a cart
 Trigger: POST /api/v1/cart -> `ShoppingCartApi.addToCart`; PUT /api/v1/cart/{code} -> `ShoppingCartApi.modifyCart`
 Steps:
-1. `facade.ShoppingCartFacadeImpl.addToCart` creates a cart code with `uniqueShoppingCartCode`.
-2. The item is resolved against the product, its attributes and variant.
-3. `facade.ShoppingCartFacadeImpl.readableShoppingCart` returns the cart with prices.
-4. For changes, `facade.ShoppingCartFacadeImpl.modifyCart` loads the cart with `getCartModel` and updates items.
-5. A promo code goes through POST /api/v1/cart/{code}/promo/{promo}, saved with `SalesManagerEntityServiceImpl.save`.
+1. `facade.ShoppingCartFacadeImpl.addToCart` creates a cart with `uniqueShoppingCartCode` when none exists.
+2. It adds the item and returns `readableShoppingCart`.
+3. For changes, `facade.ShoppingCartFacadeImpl.modifyCart` loads the cart with `getCartModel` and updates the items.
+4. A promo code goes through POST /api/v1/cart/{code}/promo/{promo}, saved with `SalesManagerEntityServiceImpl.save`.
+5. `ReadableShoppingCartMapper.convert` builds the response.
 Reads: `PRODUCT`, `PRODUCT_ATTRIBUTE`, `PRODUCT_VARIANT`.
 Writes: `SHOPPING_CART`, `SHOPPING_CART_ITEM`, `SHOPPING_CART_ATTR_ITEM`.
-Outside calls: none shown.
-On failure: errors become JSON through `RestErrorHandler`. The cart code is the only key, so anyone with it can change the cart (inferred).
+Outside calls: none.
+On failure: unknown products or carts raise exceptions mapped by `RestErrorHandler`, often to 404 via `ResourceNotFoundException`.
 
 Flow: Shipping quote for a cart
 Trigger: POST /api/v1/cart/{code}/shipping -> `OrderShippingApi.shipping`
@@ -159,280 +178,278 @@ Steps:
 2. `CountryServiceImpl.getByCode` resolves the delivery country, cached.
 3. `facade.OrderFacadeImpl.getShippingQuote` builds shipping products with `ShoppingCartServiceImpl.createShippingProduct`.
 4. `ShippingServiceImpl.getShippingQuote` asks the configured shipping modules for options.
-5. `facade.OrderFacadeImpl.getShippingSummary` and `ReadableShippingSummaryPopulator.populate` format the result.
+5. `facade.OrderFacadeImpl.getShippingSummary` and `ReadableShippingSummaryPopulator.populate` format the answer.
+6. `LabelUtils.getMessage` adds translated labels.
 Reads: `COUNTRY`, `MERCHANT_CONFIGURATION`, `MODULE_CONFIGURATION`, `PRODUCT`, `SHIPING_ORIGIN`.
-Writes: `SHIPPING_QUOTE`, `MERCHANT_LOG`, cart tables.
-Outside calls: carrier APIs through `ShippingQuoteModule` implementations such as `UPSShippingQuote` and `USPSShippingQuote`.
-On failure: messages come from `LabelUtils.getMessage`. Module errors are probably logged to `MERCHANT_LOG` (inferred from its writes).
-
-Flow: Payment initialisation
-Trigger: POST /api/v1/cart/{code}/payment/init -> `OrderPaymentApi.init`
-Steps:
-1. `ShoppingCartServiceImpl.getByCode` loads the cart.
-2. `PersistablePaymentPopulator.populate` builds the payment from the request.
-3. `PaymentServiceImpl.initTransaction` finds configured modules with `getPaymentModulesConfigured` and `getPaymentMethodByCode`.
-4. `PaymentModule.initTransaction` calls the selected provider, such as `Stripe3Payment` or `BraintreePayment`.
-5. `SalesManagerEntityServiceImpl.save` stores the transaction.
-6. `ReadableTransactionPopulator.populate` returns it with a display amount.
-Reads: `MERCHANT_CONFIGURATION`, `MODULE_CONFIGURATION`, `PRODUCT`.
-Writes: `SM_TRANSACTION`, cart tables.
-Outside calls: the payment provider's API.
-On failure: provider errors surface as exceptions to `RestErrorHandler`; no retry is visible.
+Writes: `SHIPPING_QUOTE`, `MERCHANT_LOG` and the cart tables.
+Outside calls: carrier APIs such as `UPSShippingQuote` and `USPSShippingQuote`, when configured.
+On failure: carrier errors are probably logged to `MERCHANT_LOG` (inferred from the write); the rest goes to `RestErrorHandler`.
 
 Flow: Customer registration and login
-Trigger: POST /api/v1/customer/register -> `AuthenticateCustomerApi.register`
+Trigger: POST /api/v1/customer/register -> `AuthenticateCustomerApi.register`; POST /api/v1/customer/login -> `AuthenticateCustomerApi.authenticate`
 Steps:
-1. `facade.CustomerFacadeImpl.checkIfUserExists` rejects a user name already used in the store.
-2. `facade.CustomerFacadeImpl.registerCustomer` builds the customer with `getCustomerModel`.
-3. `CustomerServiceImpl.saveOrUpdate` saves it.
-4. `AuthenticationManager.authenticate` logs the new customer in.
-5. `UserDetailsService.loadUserByUsername` loads the details.
-6. `JWTTokenUtil.generateToken` returns a JWT.
+1. `facade.CustomerFacadeImpl.checkIfUserExists` rejects a user name already used in this store.
+2. `facade.CustomerFacadeImpl.registerCustomer` builds the customer with `getCustomerModel` and saves it with `CustomerServiceImpl.saveOrUpdate`.
+3. Spring's `AuthenticationManager.authenticate` checks the password.
+4. `UserDetailsService.loadUserByUsername` loads the account.
+5. `JWTTokenUtil.generateToken` returns a JWT.
 Reads: `COUNTRY`, `CUSTOMER_OPTION`, `LANGUAGE`, `SM_GROUP`, `ZONE`.
 Writes: `CUSTOMER`, `CUSTOMER_ATTRIBUTE`.
-Outside calls: none shown; a registration email is possible via `EmailTemplatesUtils.sendRegistrationEmail` (inferred).
-On failure: a duplicate user name stops the flow before saving; other errors reach `RestErrorHandler`.
+Outside calls: none in the flow.
+On failure: a bad password fails in `AuthenticationManager.authenticate`; the response mapping is not visible in the digest.
 
 Flow: Create or update a product
-Trigger: POST /api/v1/private/product -> `ProductApi.create`
+Trigger: POST /api/v1/private/product -> `ProductApi.create`; PUT /api/v1/private/product/{id} -> `ProductApi.update`
 Steps:
 1. `ProductCommonFacadeImpl.saveProduct` loads any existing product with `SalesManagerEntityService.getById`.
 2. `PersistableProductMapper.merge` copies the request onto the entity.
 3. `ProductServiceImpl.saveProduct` saves the product and its children.
-4. Product events go to `IndexProductEventListener`, which refreshes search (inferred from `PublishProductAspect`).
+4. Product events are published, and `IndexProductEventListener` updates the search index (inferred from the events setup).
 Reads: `CATEGORY`, `CATEGORY_DESCRIPTION`, `LANGUAGE`, `MANUFACTURER`, `PRODUCT_TYPE`.
-Writes: `PRODUCT`, `PRODUCT_DESCRIPTION`, `PRODUCT_ATTRIBUTE`, `PRODUCT_AVAILABILITY`, `PRODUCT_PRICE`, `PRODUCT_IMAGE`, `PRODUCT_RELATIONSHIP`, `PRODUCT_VARIANT`.
-Outside calls: the search engine through `SearchServiceImpl` (inferred).
-On failure: errors reach `RestErrorHandler`. No group check appears in this flow, unlike `CategoryApi.create`.
-
-Flow: Admin order status change
-Trigger: PUT /api/v1/private/orders/{id}/status -> `OrderApi.updateOrderStatus`
-Steps:
-1. `AuthorizationUtils.authenticatedUser` gets the staff user or throws `UnauthorizedException`.
-2. `AuthorizationUtils.authorizeUser` checks group and store access.
-3. `OrderServiceImpl.getOrder` loads the order.
-4. `facade.OrderFacadeImpl.updateOrderStatus` builds a status history entry with `setCustomerNotified(0)`.
-5. `OrderServiceImpl.addOrderStatusHistory` saves it.
-Reads: `MERCHANT_STORE`, `USERS`.
-Writes: `ORDERS`, `ORDER_STATUS_HISTORY` and other order child tables.
-Outside calls: none shown.
-On failure: `ServiceException` is caught and printed with `printStackTrace`, so the caller may see success anyway.
+Writes: `PRODUCT`, `PRODUCT_DESCRIPTION`, `PRODUCT_ATTRIBUTE`, `PRODUCT_AVAILABILITY`, `PRODUCT_PRICE`, `PRODUCT_IMAGE`, `PRODUCT_RELATIONSHIP`, `PRODUCT_VARIANT` and description tables.
+Outside calls: OpenSearch through `SearchServiceImpl` (inferred).
+On failure: mapping errors raise `ConversionRuntimeException`, which `RestErrorHandler` returns as 400.
 
 Flow: Configure a payment module
 Trigger: POST /api/v1/private/modules/payment -> `PaymentApi.configure`
 Steps:
-1. `PaymentServiceImpl.getPaymentMethods` lists available modules via `ModuleConfigurationServiceImpl.getIntegrationModules`.
-2. `PaymentServiceImpl.getPaymentModulesConfigured` loads the current settings.
-3. `PaymentServiceImpl.savePaymentModuleConfiguration` validates with `PaymentModule.validateModuleConfiguration`.
-4. Existing settings are decrypted with `EncryptionImpl.decrypt` and parsed by `ConfigurationModulesLoader.loadIntegrationConfigurations`.
-5. The merged JSON is encrypted with `EncryptionImpl.encrypt` and saved by `MerchantConfigurationServiceImpl.saveOrUpdate`.
+1. `PaymentServiceImpl.getPaymentMethods` lists available modules through `ModuleConfigurationServiceImpl.getIntegrationModules`.
+2. `PaymentServiceImpl.getPaymentModulesConfigured` reads the current store settings.
+3. `PaymentServiceImpl.savePaymentModuleConfiguration` runs `PaymentModule.validateModuleConfiguration`.
+4. It decrypts existing settings with `EncryptionImpl.decrypt` and parses them with `ConfigurationModulesLoader.loadIntegrationConfigurations`.
+5. It writes JSON with `ConfigurationModulesLoader.toJSONString`, encrypts it, and saves with `MerchantConfigurationServiceImpl.saveOrUpdate`.
 Reads: `MODULE_CONFIGURATION`.
 Writes: `MERCHANT_CONFIGURATION`.
 Outside calls: none.
-On failure: invalid keys raise exceptions from the module's validation. Shipping modules follow the same path in `ShippingServiceImpl.saveShippingQuoteModuleConfiguration`.
+On failure: validation errors from the module stop the save; parse errors become `ServiceException`.
+
+Flow: Change an order's status
+Trigger: PUT /api/v1/private/orders/{id}/status -> `OrderApi.updateOrderStatus`
+Steps:
+1. `AuthorizationUtils.authenticatedUser` and `AuthorizationUtils.authorizeUser` check the admin's group and store.
+2. `OrderServiceImpl.getOrder` loads the order.
+3. `facade.OrderFacadeImpl.updateOrderStatus` builds a status history entry with a translated message.
+4. `OrderServiceImpl.addOrderStatusHistory` saves it.
+Reads: `MERCHANT_STORE`, `USERS`.
+Writes: `ORDERS`, `ORDER_STATUS_HISTORY`, `ORDER_TOTAL`, `ORDER_PRODUCT` and related order tables.
+Outside calls: none visible; the customer is marked not notified.
+On failure: `updateOrderStatus` calls `ServiceException.printStackTrace`, so some save errors may be swallowed.
+
+Flow: Customer password reset
+Trigger: POST /api/v1/customer/password/reset/request -> `ResetCustomerPasswordApi.passwordResetRequest`
+Steps:
+1. `customer.CustomerFacadeImpl.requestPasswordReset` finds the customer with `CustomerServiceImpl.getByNick`.
+2. It sets a token expiry with `DateUtil.addDaysToCurrentDate` and saves the customer.
+3. `FilePathUtils.buildBaseUrl` builds the link; `resetPasswordRequest` emails it asynchronously.
+4. GET /api/v1/customer/{store}/reset/{token} verifies the token via `verifyCustomerLink`.
+5. POST /api/v1/customer/{store}/password/{token} encodes the new password with `PasswordEncoder.encode` and saves.
+Reads: `MERCHANT_CONFIGURATION`, `CUSTOMER`.
+Writes: `CUSTOMER`, `CUSTOMER_ATTRIBUTE`.
+Outside calls: mail through SMTP or SES.
+On failure: email errors happen asynchronously, so the caller sees success either way (inferred).
 
 === risks ===
-Risk: Reads that write or delete data
-Where: `ShoppingCartServiceImpl.getByCode`
-Why: It calls `SalesManagerEntityServiceImpl.delete`; GET cart, total and shipping endpoints write cart and quote tables. Caching, retries or crawlers can change data.
-
-Risk: Error handler can crash itself
+Risk: Error handler can fail on the error itself
 Where: `RestErrorHandler.handleServiceException`
-Why: The `Exception` handler calls `Objects.requireNonNull(exception.getCause())`; the `ServiceRuntimeException` handler dereferences a null cause. Errors without a cause then fail inside the handler.
+Why: The generic handler calls `Objects.requireNonNull(exception.getCause())`, so any exception without a cause crashes the handler and loses the real error.
 
-Risk: Payment endpoints with no visible logic
-Where: `OrderPaymentApi.capturePayment`, `OrderPaymentApi.refundPayment`, `OrderPaymentApi.authorizePayment`
-Why: Their flows show no project calls. They may be stubs, so capture and refund may not work (inferred).
+Risk: Internal error details sent to clients
+Where: `RestErrorHandler.handleServiceException`
+Why: The 500 and 400 handlers return the root cause message, which can expose SQL, class names or file paths to callers.
 
-Risk: Order and payment consistency unclear
-Where: `facade.OrderFacadeImpl.processOrder`
-Why: Checkout writes 14 tables and calls a payment provider. No transaction boundary is visible, so partial orders or charges without orders are possible (inferred).
+Risk: Refund, capture and authorize may do nothing
+Where: `OrderPaymentApi.refundPayment`
+Why: The digest shows no project calls for these three endpoints, so admins may believe money moved when it did not.
 
-Risk: Inconsistent staff authorization
-Where: `ProductApi.create`, `MerchantStoreApi.validateUserPermission`
-Why: Some private endpoints call `AuthorizationUtils.authorizeUser`, others show no check. Whether Spring Security config covers them is an analysis gap (DI and config not visible).
-
-Risk: Order status errors swallowed
-Where: `facade.OrderFacadeImpl.updateOrderStatus`
-Why: It calls `ServiceException.printStackTrace`, so a failed status update may return success to the admin.
-
-Risk: Category delete removes products
+Risk: Deleting a category deletes products
 Where: `CategoryApi.delete`
-Why: Its writes include `PRODUCT`, `PRODUCT_PRICE` and other product tables. Deleting a category may delete its products through JPA cascades.
+Why: Its data access lists writes to `PRODUCT`, `PRODUCT_PRICE`, `PRODUCT_REVIEW` and more, so one admin click may remove many products.
 
-Risk: Two handlers on one URL
-Where: `ProductApi.changeProductOrder`, `ProductApi.update`
-Why: Both are mapped to PATCH /api/v1/private/product/{id}. Which one Spring picks depends on parameters; one may never run.
+Risk: Store boundaries checked unevenly
+Where: `CatalogApi.createCatalog`
+Why: Some admin flows call `AuthorizationUtils.authorizeUser`, others show no store check; isolation then depends on security config not visible here.
 
-Risk: Module options parsed under the wrong check
+Risk: Read requests write to the database
+Where: `ShoppingCartApi.getByCode`
+Why: GET cart, total and shipping calls write cart and quote tables, so retries, crawlers or caches can change data.
+
+Risk: Order status save errors swallowed
+Where: `facade.OrderFacadeImpl.updateOrderStatus`
+Why: It calls `ServiceException.printStackTrace`, so a failed history save may still return success to the admin.
+
+Risk: Two routes on one URL
+Where: `ProductApi.changeProductOrder`
+Why: It and `ProductApi.update` both map PATCH `/api/v1/private/product/{id}`; one may be unreachable or startup may fail.
+
+Risk: Product reads fail on incomplete data
+Where: `ReadableProductPopulator.populate`
+Why: It calls `getProductQuantity().intValue()` and owner billing fields without null checks, so one bad row breaks product pages.
+
+Risk: Payment options parsed under the wrong check
 Where: `ConfigurationModulesLoader.loadIntegrationConfigurations`
-Why: It reads `integrationOptions` only when `integrationKeys` is present. Options saved without keys are lost silently.
-
-Risk: Duplicate facade classes
-Where: `facade.CustomerFacadeImpl`, `customer.CustomerFacadeImpl`, `facade.OrderFacadeImpl`, `order.OrderFacadeImpl`
-Why: Same names in different packages do overlapping work. A fix in one copy can miss the other.
+Why: It reads `integrationOptions` when `integrationKeys` is present, so module options can be lost or cause class cast errors.
 
 === risks.questions ===
-- Are `OrderPaymentApi.capturePayment`, `refundPayment` and `authorizePayment` finished, or stubs?
-- Which Spring Security rules protect `/api/v1/private/**`, and why do only some controllers call `AuthorizationUtils`?
-- Why does `ShoppingCartServiceImpl.getByCode` delete data, and which data?
-- Is checkout meant to be one transaction across order, payment and cart?
-- Which payment, shipping and file storage modules are used in production?
-- What is Drools used for, and where are its rule files?
-- Which of the two `CustomerFacade`, `OrderFacade` and `ShoppingCartFacade` versions is current?
-- Why is the root package called `salesmanager`, and what does "tiles" refer to?
+- What does "expedition" mean in `ShippingExpeditionApi`, compared with shipping configuration?
+- Are `OrderPaymentApi.capturePayment`, `refundPayment` and `authorizePayment` meant to be unfinished, and how are refunds done today?
+- Which file storage backend, mail sender and payment modules run in production?
+- Which Spring profile and database run in production, and how is the schema created and migrated?
+- How are store boundaries enforced for `/api/v1/private/` endpoints that never call `AuthorizationUtils`?
+- Is the OpenSearch index required, and when should `SearchToolsApi.contact` be used to rebuild it?
+- Do any clients still call the `/services/` endpoints in `SystemRESTController` and `StoreContactRESTController`?
+- Is the v2 variant model replacing v1 options and attributes, and which one do current clients use?
 
 === controllers ===
-- AbstractController: base class for older controllers (inferred; not in the digest's flows).
-- AuthenticateCustomerApi: customer login, registration, token refresh and password change.
-- AuthenticateUserApi: staff login and JWT token refresh.
-- CacheApi: clears a store's cache entries.
-- CatalogApi: manages catalogs and their category entries.
-- CategoryApi: public category browsing and admin category create, update, move, delete.
-- ConfigurationsApi: lists and creates payment and shipping configurations; handlers show no logic.
-- ContactApi: sends the public contact form as an email.
-- ContentAdministrationApi: content file browser: list, upload, rename, remove, download images.
-- ContentApi: CMS pages, boxes and files, public reads and admin edits.
-- CustomerApi: admin and self-service customer profile, address and delete.
-- CustomerNewsletterApi: newsletter subscribe, update and unsubscribe.
+- AbstractController: shared base for web controllers (inferred; not in the entry-point table).
+- AuthenticateCustomerApi: customer register, login, token refresh and password change.
+- AuthenticateUserApi: admin user login and token refresh.
+- CacheApi: clears cached entries for one store.
+- CatalogApi: admin management of catalogs and their category entries.
+- CategoryApi: public category browsing and admin create, update, move, delete.
+- ConfigurationsApi: admin payment and shipping configuration endpoints; flows show no project calls.
+- ContactApi: sends the storefront contact form by email.
+- ContentAdministrationApi: admin file browser: list, upload, rename, remove and download content images.
+- ContentApi: content pages, boxes and files, public reads and admin edits.
+- CustomerApi: admin customer management and the logged-in customer's profile and address.
+- CustomerNewsletterApi: newsletter sign-up, update and removal by email.
 - CustomerReviewApi: reviews written about customers.
-- DefaultController: returns application version and build time at the root URL.
-- FileUploadExceptionAdvice: handles upload errors such as size limits (inferred from name).
-- FilesController: serves static store files and protected digital product downloads.
-- ImagesController: serves product and store images, with a placeholder when missing.
-- MarketPlaceApi: marketplace view of a store and store signup.
-- MerchantStoreApi: create, update and list stores, child stores, branding and logo.
-- ModulesApi: integration module endpoints (inferred from name; not in the entry-point table).
-- OptinApi: creates opt-in (consent) definitions.
-- OrderApi: checkout, customer order list, admin order list, status and customer updates.
-- OrderPaymentApi: payment init, capturable orders, transactions, authorize, capture, refund.
+- DefaultController: returns application version and build time at `GET /`.
+- FileUploadExceptionAdvice: handles upload errors such as size limits (inferred from the name).
+- FilesController: serves static files and digital product downloads.
+- ImagesController: serves product, logo and content images, with a placeholder when missing.
+- MarketPlaceApi: marketplace view and new store signup with token verification.
+- MerchantStoreApi: store create, update, delete, branding, child stores and languages.
+- ModulesApi: lists integration modules (inferred; not in the entry-point table).
+- OptinApi: admin creation of opt-in types.
+- OrderApi: checkout, customer order history and admin order list, status and customer edits.
+- OrderPaymentApi: payment start, transactions list, capturable orders, capture and refund.
 - OrderShippingApi: shipping quotes for a cart.
-- OrderStatusHistoryApi: lists and adds order status history entries.
-- OrderTotalApi: calculates cart and order totals.
+- OrderStatusHistoryApi: read and add order status history entries.
+- OrderTotalApi: computes cart totals with shipping and tax.
 - PaymentApi: lists and configures payment modules for a store.
-- ProductApi: version 1 product create, update, delete, list and category links.
-- ProductApiV2: version 2 product endpoints using variants.
+- ProductApi: v1 product create, update, delete, lookup and category links.
+- ProductApiV2: v2 product create, read, update, delete and listing.
 - ProductAttributeOptionApi: product options, option values and product attributes.
 - ProductGroupApi: product groups such as featured items.
 - ProductImageApi: upload, update, list and delete product images.
 - ProductInventoryApi: stock records per product or SKU.
-- ProductManufacturerApi: manufacturer create, read, update, delete and lists.
-- ProductPriceApi: prices per product or inventory record.
-- ProductPropertySetApi: option sets (property sets) tied to product types.
+- ProductManufacturerApi: manufacturer lookup and admin management.
+- ProductPriceApi: prices per product SKU and inventory record.
+- ProductPropertySetApi: option sets grouping properties for product types.
 - ProductRelationshipApi: related products for a product.
-- ProductReviewApi: product reviews by customers.
-- ProductTypeApi: product type definitions.
-- ProductVariantApi: variants (SKUs) of a product.
-- ProductVariantGroupApi: groups of variants sharing images.
-- ProductVariationApi: option-value combinations and variant price calculation.
-- PublicConfigsApi: public store configuration for the front end.
-- ReferencesApi: countries, zones, currencies, languages and measures.
-- ResetCustomerPasswordApi: customer password reset request, verify and change.
-- ResetUserPasswordApi: staff password reset request, verify and change.
-- RestErrorHandler: turns exceptions into JSON error responses with HTTP status.
+- ProductReviewApi: product reviews, read and admin create, update, delete.
+- ProductTypeApi: product types management.
+- ProductVariantApi: v2 product variants (sellable SKUs).
+- ProductVariantGroupApi: v2 variant groups and their images.
+- ProductVariationApi: v2 variations and variant price calculation.
+- PublicConfigsApi: public store settings for the storefront.
+- ReferencesApi: countries, zones, currencies, languages and measure units.
+- ResetCustomerPasswordApi: customer password reset request, token check and new password.
+- ResetUserPasswordApi: admin user password reset request, token check and new password.
+- RestErrorHandler: maps exceptions to JSON error responses with HTTP status.
 - SearchApi: product search and autocomplete.
-- SearchToolsApi: triggers search re-indexing.
+- SearchToolsApi: admin trigger to rebuild the search index.
 - SecurityApi: lists groups and permissions.
-- ShippingConfigurationApi: shipping modules, origin and package definitions.
+- ShippingConfigurationApi: shipping modules, origin address and package definitions.
 - ShippingExpeditionApi: shipping expedition settings and ship-to countries.
 - ShopErrorController: catch-all handler for `/error`.
-- ShoppingCartApi: create, read, modify carts and remove items.
-- StoreContactRESTController: older public store info and contact endpoints.
-- SystemRESTController: older system endpoints for modules and opt-ins.
-- TaxClassApi: tax class management.
-- TaxRatesApi: tax rate management.
-- UserApi: staff user management, enable, password and profile.
+- ShoppingCartApi: cart create, read, modify, promo codes and item removal.
+- StoreContactRESTController: older store info and contact form endpoints under `/services/public`.
+- SystemRESTController: older admin endpoints for modules and opt-ins under `/services/private`.
+- TaxClassApi: tax classes management.
+- TaxRatesApi: tax rates management.
+- UserApi: admin users: create, update, enable, password and listing.
 
 === entities ===
-- AbstractUserConnection: base for social login connections (inferred from name).
-- AbstractUserConnectionWithCompositeKey: social connection base mapped to `USERCONNECTION`.
-- AuditSection: embedded created and modified dates and user.
-- Billing: embedded billing address on customers and orders.
+- AbstractUserConnection: base for social login connections (inferred).
+- AbstractUserConnectionWithCompositeKey: social login connection with composite key, table `USERCONNECTION`.
+- AuditSection: embedded created and modified dates and user, shared by many entities.
+- Billing: embedded billing address and contact of a customer or order.
 - Catalog: a named set of categories for a store.
-- CatalogCategoryEntry: a category placed in a catalog.
-- Category: product category in a tree, with lineage and depth.
-- CategoryDescription: category name and text per language.
-- Content: a CMS page, box or file reference.
-- ContentDescription: content text per language.
-- Country: a country with ISO code.
+- CatalogCategoryEntry: one category placed in a catalog.
+- Category: product category in a tree, scoped to a store.
+- CategoryDescription: category name and texts per language.
+- Content: CMS page or box of a store.
+- ContentDescription: content texts per language.
+- Country: reference country with ISO code.
 - CountryDescription: country name per language.
-- CredentialsReset: embedded password reset token and expiry on customers.
-- CreditCard: embedded card details on an order.
-- Currency: a currency.
-- Customer: a shopper account, belonging to one store.
-- CustomerAttribute: a value a customer chose for a customer option.
-- CustomerOptin: a customer's consent to an opt-in.
-- CustomerOption: a custom customer field definition.
+- CredentialsReset: password reset token and expiry for a customer (inferred).
+- CreditCard: embedded card details on an order (inferred).
+- Currency: reference currency.
+- Customer: shopper account with addresses, groups and reviews, per store.
+- CustomerAttribute: value of a custom option for a customer.
+- CustomerOptin: a customer's sign-up to an opt-in, such as the newsletter.
+- CustomerOption: custom field definition for customers.
 - CustomerOptionDescription: customer option name per language.
-- CustomerOptionSet: links customer options to values.
-- CustomerOptionValue: an allowed value for a customer option.
+- CustomerOptionSet: links a customer option with its allowed values.
+- CustomerOptionValue: allowed value of a customer option.
 - CustomerOptionValueDescription: customer option value name per language.
-- CustomerReview: a review written about a customer.
+- CustomerReview: review written about a customer.
 - CustomerReviewDescription: customer review text per language.
-- Delivery: embedded delivery address on customers and orders.
-- DigitalProduct: a downloadable file attached to a product.
-- FileHistory: record of file downloads or changes (inferred from name).
-- GeoZone: a group of zones, for tax or shipping (inferred).
+- Delivery: embedded shipping address of a customer or order.
+- DigitalProduct: downloadable file attached to a product.
+- FileHistory: history of stored files (inferred from table `FILE_HISTORY`).
+- GeoZone: geographic zone grouping (inferred).
 - GeoZoneDescription: geo zone name per language.
-- Group: a security group of users or customers.
-- IntegrationModule: an available payment or shipping module definition.
-- Language: a supported language.
-- Manufacturer: a product brand or maker.
+- Group: security group of users or customers, table `SM_GROUP`.
+- IntegrationModule: available payment or shipping module, table `MODULE_CONFIGURATION`.
+- Language: supported language.
+- Manufacturer: product brand or maker, per store.
 - ManufacturerDescription: manufacturer name per language.
-- MerchantConfiguration: per-store settings, including encrypted module configuration.
-- MerchantLog: per-store log entries, such as module errors (inferred).
-- MerchantStore: a store, possibly with a parent store.
-- Optin: a consent type such as newsletter.
-- Optionable: interface for things with options (inferred from name).
-- Order: a placed order with status, totals, addresses and payment type.
-- OrderAccount: a recurring or account order (inferred from name).
-- OrderAccountProduct: a product line on an order account (inferred).
+- MerchantConfiguration: store setting by key, including encrypted module configurations.
+- MerchantLog: store-level log entries, such as integration errors (inferred).
+- MerchantStore: one shop, with address, currency, languages and optional parent store.
+- Optin: opt-in type a store offers, such as newsletter.
+- Optionable: interface for entities with options (inferred).
+- Order: placed order with status, totals, addresses and payment info.
+- OrderAccount: subscription or recurring account for an order (inferred).
+- OrderAccountProduct: product line within an order account (inferred).
 - OrderAttribute: extra key-value data on an order.
-- OrderProduct: a product line on an order.
+- OrderProduct: one product line in an order.
 - OrderProductAttribute: chosen option on an order line.
-- OrderProductDownload: download right for a digital order line.
-- OrderProductPrice: price on an order line.
-- OrderStatusHistory: a status change on an order, with notification flag.
-- OrderTotal: a total line on an order, such as subtotal, tax or shipping.
-- Permission: a permission granted to groups.
-- Product: a catalog product with SKU, dimensions, type and tax class.
-- ProductAttribute: an option value attached to a product, selectable or display-only.
-- ProductAvailability: stock quantity and order limits for a product or variant.
-- ProductDescription: product name and text per language.
-- ProductDimensions: embedded size and weight.
-- ProductImage: a product image or video link.
-- ProductImageDescription: image text per language.
-- ProductOption: an option such as size or colour.
+- OrderProductDownload: download right for a digital product in an order.
+- OrderProductPrice: price applied to an order line.
+- OrderStatusHistory: status change entry with comment on an order.
+- OrderTotal: subtotal, tax, shipping or total line of an order.
+- Permission: permission granted to groups.
+- Product: sellable product with SKU, dimensions, categories, type and tax class.
+- ProductAttribute: links a product to an option value, with price or display-only flag.
+- ProductAvailability: stock quantity, order limits and prices of a product or variant.
+- ProductDescription: product name, texts and URL per language.
+- ProductDimensions: embedded length, width, height and weight (inferred).
+- ProductImage: product image or video URL.
+- ProductImageDescription: image texts per language.
+- ProductOption: option type such as size or colour.
 - ProductOptionDescription: option name per language.
-- ProductOptionSet: a set of options for a product type.
-- ProductOptionValue: a value of an option, such as red.
+- ProductOptionSet: group of options and values for a product type.
+- ProductOptionValue: value of an option, such as red or large.
 - ProductOptionValueDescription: option value name per language.
-- ProductPrice: a price on a stock record.
-- ProductPriceDescription: price label per language.
-- ProductRelationship: links products to related products or groups.
-- ProductReview: a customer review of a product.
+- ProductPrice: price of a product availability, with optional special price.
+- ProductPriceDescription: price label and appender per language.
+- ProductRelationship: link between products, also used for product groups.
+- ProductReview: customer review of a product.
 - ProductReviewDescription: product review text per language.
-- ProductType: a product type definition.
+- ProductType: kind of product, used to group option sets.
 - ProductTypeDescription: product type name per language.
-- ProductVariant: a sellable SKU of a product.
-- ProductVariantGroup: a group of variants sharing images.
-- ProductVariantImage: an image of a variant group.
-- ProductVariantImageDescription: variant image text per language.
-- ProductVariation: an option and value combination that defines variants.
-- Quote: a stored shipping quote, mapped to `SHIPPING_QUOTE`.
-- RemoteUser: a user from an external system (inferred from name).
-- ShippingOrigin: the store's ship-from address.
-- ShoppingCart: a cart identified by a code.
-- ShoppingCartAttributeItem: a chosen option on a cart item.
-- ShoppingCartItem: a product line in a cart.
-- SystemConfiguration: global system settings.
-- SystemNotification: global system notices.
-- TaxClass: a tax category for products.
-- TaxRate: a tax rate per country or zone.
-- TaxRateDescription: tax rate name per language.
-- Transaction: a payment transaction on an order.
-- User: a staff user of the admin side.
-- UserConnection: a social login connection.
-- UserConnectionPK: composite key for user connections.
-- Zone: a state or province.
+- ProductVariant: sellable SKU of a product built from variations.
+- ProductVariantGroup: group of variants sharing images.
+- ProductVariantImage: image of a variant group.
+- ProductVariantImageDescription: variant image texts per language.
+- ProductVariation: option and value pair used to define variants.
+- Quote: stored shipping quote, table `SHIPPING_QUOTE`.
+- RemoteUser: user authenticated from an outside source (inferred).
+- ShippingOrigin: store's ship-from address, table `SHIPING_ORIGIN`.
+- ShoppingCart: cart identified by code, optionally owned by a customer.
+- ShoppingCartAttributeItem: chosen option on a cart item.
+- ShoppingCartItem: product line in a cart with quantity and price.
+- SystemConfiguration: global system setting by key.
+- SystemNotification: system-wide notification message (inferred).
+- TaxClass: tax category assigned to products.
+- TaxRate: tax rate for a country or zone and tax class.
+- TaxRateDescription: tax rate label per language.
+- Transaction: payment transaction on an order, table `SM_TRANSACTION`.
+- User: admin user of one or more stores, table `USERS`.
+- UserConnection: social login connection, table `UserConnection`.
+- UserConnectionPK: composite key for a user connection.
+- Zone: state or province within a country.
 - ZoneDescription: zone name per language.
