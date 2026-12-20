@@ -549,15 +549,18 @@ checks = {
         "## Shared concerns\nHandled once for the whole app, not in each feature:\n\n| Concern | How it's done |\n|---|---|\n| Security | None found |" in docs['architecture.md']
         and "## Where the code breaks its own pattern\nPlaces that do not work like the rest of the code: check them before you change them.\n\n"
             "| Where | What's odd |\n|---|---|\n| `OrderController.rounding` | Skips the service. |" in docs['risks.md'],
-    'docs: entities by package area, each area its diagram and its entities with their tables; tables with no entity class last':
+    'docs: entities by package area, each area its diagram and its entities with their tables and what writes them; tables with no entity class last':
         'Jump to: [Domain (2)](#domain-2) · [Loyalty (2)](#loyalty-2)\n\n## Domain (2)\n\n```mermaid\nerDiagram\n  Order ||--o{ OrderItem : "has"\n```\n\n'
-        '| entity | table | meaning |\n|---|---|---|\n| [Order](reference/data-model.md#order) | `orders` | ENT-NOTE |' in docs['data-model.md']
+        '| entity | table | meaning | written by (entry points) |\n|---|---|---|---|\n'
+        '| [Order](reference/data-model.md#order) | `orders` | ENT-NOTE | `OrderExpiryJob.run`, `OrderController.cancel` +2 |' in docs['data-model.md']
+        and '"Written by" names the entry points' in docs['data-model.md']
         and '## Areas' not in docs['data-model.md'].split('# Data model reference')[0]  # no links between the areas: no map
         and '## Tables with no entity class (3)\n' in docs['data-model.md'] and '| `stock` | - |' in docs['data-model.md'],
     'docs: the area map links areas; a link table is drawn as the many-to-many link it is; an embedded class says which tables hold it':
         '## Areas\n' in (ac := area_case()) and 'A_sales -->|1| A_people' in ac
         and 'Person }o--o{ Team : "PERSON_TEAM"' in ac and 'Join tables: `PERSON_TEAM` links `Person` and `Team`.' in ac
-        and '| [Address](reference/data-model.md#address) | inside `INVOICE`, `PERSON` |' in ac and 'Address' not in ac.split('```mermaid')[1].split('```')[0]
+        and '| [Address](reference/data-model.md#address) | inside `INVOICE`, `PERSON` |  | - |' in ac
+        and '| [Person](reference/data-model.md#person) | `PERSON` |  | no entry point reaches it |' in ac and 'Address' not in ac.split('```mermaid')[1].split('```')[0]
         and '1 join table (linking two entities' in ac,
     'docs: the first flow is walked down the layers by its real calls, drawn as what each layer hands the next and gets back':
         '**One real request: what each layer hands the next** (Placing an order; types from the code, every step in [flows](3-flows.md)):' in docs['architecture.md']

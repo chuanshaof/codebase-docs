@@ -545,7 +545,7 @@ def entity_areas(entities, big=15):
     return {t['name']: '.'.join(x for x in (seg(t, 0), seg(t, 1) if first[seg(t, 0)] > big else '') if x) for t in entities}
 
 
-def data_model_md(entities, bare, notes, shape_note):
+def data_model_md(entities, bare, notes, shape_note, use=None):
     """Entities by business area: a map of the areas, then per area its diagram and its entities with their tables. Join
     tables are drawn as the links they are; an entity with no table of its own says whose table holds it."""
     rel = diagrams.relations(entities)
@@ -567,10 +567,17 @@ def data_model_md(entities, bare, notes, shape_note):
     label = {k: (': '.join(x.capitalize() if i == 0 else x for i, x in enumerate(k.split('.'))) or 'Other') + f' ({len(members[k])})'
              for k in order}
     joins = sorted({j for *_, j in rel if j})
+    use = use or {}
+
+    def used(tb):  # how the code uses the table: what writes it, else what reads it; a fact beside the meaning
+        wr, rd = (list(dict.fromkeys(x)) for x in use.get(tb, ([], [])))  # overloads share a name: once each
+        return short(wr, 2) if wr else 'nothing; read by ' + short(rd, 2) if rd else 'no entry point reaches it' if tb else '-'
     out = [f"An entity is a class the code works with; each object is one row in its table. {len(entities)} entities, "
            f"{sum(1 for t in entities if t.get('table'))} with their own table"
            + (f", {len(joins)} join table{'s' if len(joins) > 1 else ''} (linking two entities, with no class of its own)" if joins else '')
            + '. Fields, relations, enum values and repository queries per entity: [reference/data-model](reference/data-model.md).', '']
+    out += ['"Written by" names the entry points (endpoints, handlers) whose calls reach a write to the table, found by following '
+            'calls in the code: one reached through a framework or reflection may be missing.', '']
     if hub:
         out += ['Left out of the diagrams because most entities point to them: ' + ', '.join(f'`{x}`' for x in sorted(hub)) + '.', '']
     drawn = [r for r in rel if table.get(r[0]) and table.get(r[1])]  # a piece stored inside another table is not a link
@@ -584,10 +591,10 @@ def data_model_md(entities, bare, notes, shape_note):
         er = diagrams.area_er(names, drawn, hub, table)
         rows = [f"| [{t['name']}](reference/data-model.md#{t['name'].lower()}) | "
                 + (f"`{t['table']}`" if t.get('table') else inside(t['name']) if holder.get(t['name']) else '-')
-                + f" | {notes.get(t['name'], t.get('doc') or '')} |" for t in sorted(members[k], key=lambda t: t['name'])]
+                + f" | {notes.get(t['name'], t.get('doc') or '')} | {used(t.get('table'))} |" for t in sorted(members[k], key=lambda t: t['name'])]
         links = [f"`{j}` links `{a}` and `{b}`" for a, b, _, j in rel if j and (a in names or b in names)]
         out += ([f'## {label[k]}'] if len(order) > 1 else ['## Entities']) + ([''] + er + [''] if er else []) + [
-            '| entity | table | meaning |', '|---|---|---|'] + rows + ([''] + ['Join tables: ' + '; '.join(links) + '.'] if links else []) + ['']
+            '| entity | table | meaning | written by (entry points) |', '|---|---|---|---|'] + rows + ([''] + ['Join tables: ' + '; '.join(links) + '.'] if links else []) + ['']
     if bare:
         out += [f'## Tables with no entity class ({len(bare)})', 'Named by queries or written directly by the code.', '',
                 '| table | what the code writes |', '|---|---|'] + [f"| `{tb}` | {shape_note(tb) or '-'} |" for tb in bare] + ['']
@@ -854,7 +861,15 @@ def main():
         return '; '.join(x for x in (('key ' if len(sh['keys']) == 1 else 'keys ') + ', '.join(f'`{k}`' for k in sh['keys']) if sh['keys'] else '',
                                      'attributes this code writes: ' + ', '.join(f'`{a}` {ty}' for a, ty in sh['attributes'].items())
                                      if sh['attributes'] else '') if x)
-    written['data-model.md'] = ['# Data model', nav, ''] + data_model_md(entities, sorted(set(sqlt) - tabled_names), ent_notes, shape_note)
+    use = defaultdict(lambda: ([], []))  # table -> (entry points that write it, entry points that only read it)
+    for m in sorted(entries, key=lambda m: m['id']):
+        wr, rd, _ = reach(G, m['id'])
+        for tb in wr:
+            use[tb][0].append(f"`{G.tname(m['type'])}.{m['name']}`")
+        for tb in rd:
+            use[tb][1].append(f"`{G.tname(m['type'])}.{m['name']}`")
+    written['data-model.md'] = ['# Data model', nav, ''] + data_model_md(entities, sorted(set(sqlt) - tabled_names), ent_notes,
+                                                                          shape_note, use)
 
     # integrations
     ext = defaultdict(lambda: defaultdict(set))
