@@ -117,6 +117,8 @@ checks = {
     'ask: the model is told the item shape': '- table `${AUDIT_TABLE}` items (inferred from writes): key orderId; TTL number, at number, orderId string' in prompt,
     'docs: only the languages and entity kinds the code uses': '7 source files (Java), ' in docs['0-overview.md']
         and '1 entities (DynamoDB),' in docs['0-overview.md'],
+    'docs: a pattern-break line that does not start with code names stays a list item':
+        "## Where the code breaks its own pattern\nPlaces that do not work like the rest of the code: check them before you change them.\n\n- none\n" in docs['1-architecture.md'],
     'docs: no README in the repo is said, not hidden': '- How to build and run: no README in the repo root' in docs['0-overview.md'],
     'docs: with several functions, How it works shows one box per function and its trigger':
         '    F0["DailyReportFunction (Map)"]\n    F1["IngestOrdersFunction (SQSEvent)"]\n  end\n  C --> F0\n  C --> F1' in docs['0-overview.md'],

@@ -514,6 +514,9 @@ checks = {
         and '1. [How a request moves through the code](#how-a-request-moves-through-the-code): ' in docs['architecture.md']
         and '2. [Follow one request: Placing an order](#follow-one-request-placing-an-order): ' in docs['architecture.md']
         and '## Each layer in detail\n- **Controllers:** take requests in `com.acme.shop.web` and call services.\n' in docs['architecture.md'],
+    'docs: shared concerns and pattern breaks are tables to scan, a blank line above each':
+        "## Shared concerns\nHandled once for the whole app, not in each feature:\n\n| Concern | How it's done |\n|---|---|\n| Security | None found |" in docs['architecture.md']
+        and "\n\n| Where | What's odd |\n|---|---|\n| `OrderController.rounding` | Skips the service. |" in docs['architecture.md'],
     'docs: the first flow is walked down the layers by its real calls, one class per box, then the tables it writes':
         '## Follow one request: Placing an order\n`POST /api/orders` as it moves down the boxes above' in docs['architecture.md']
         and '1. **Take requests** (controller): `OrderController`\n2. **Business logic** (service): `OrderServiceImpl`\n'

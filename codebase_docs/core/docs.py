@@ -539,6 +539,23 @@ def contents(lines, parts):
                                     for i, h in enumerate(heads, 1)] + [''] if len(heads) > 2 else []
 
 
+def pair_table(pairs, head):
+    """Labelled lines as a two-column table: the labels make a column to scan down."""
+    return [f'| {head[0]} | {head[1]} |', '|---|---|'] + [f'| {k} | {v[:1].upper() + v[1:].replace("|", "/")} |' for k, v in pairs] if pairs else []
+
+
+LEADING_NAMES = re.compile(r'^((?:`[^`]+`(?:,\s*|\s+and\s+)?)+)\s*(\S.*)$')
+
+
+def where_table(items, head):
+    """Lines that each start with the code names they are about, as a table: the names, then the rest. Any other
+    line keeps the list."""
+    rows = [LEADING_NAMES.match(x) for x in items]
+    if not items or not all(rows):
+        return [f'- {x}' for x in items]
+    return pair_table([(m.group(1).strip().rstrip(','), m.group(2)) for m in rows], head)
+
+
 def architecture_md(ans, files, out_dir, G, diagram=()):
     out = [f"**Summary.** {ans['architecture.summary']}", ''] if ans.get('architecture.summary') else []
     out += list(diagram)  # the picture before the text that explains it
@@ -549,10 +566,12 @@ def architecture_md(ans, files, out_dir, G, diagram=()):
     for title, lead, body in [
             ('Each layer in detail', None, bold_pairs(ans.get('architecture.layers') or [])),
             ('Where each feature lives', None, feature_table(G, ans.get('architecture.feature_map') or [])),
-            ('Shared concerns', 'Handled once for the whole app, not in each feature:', bold_pairs(ans.get('architecture.cross_cutting') or [])),
-            ('Where the code breaks its own pattern', None, [f'- {x}' for x in ans.get('architecture.exceptions') or []])]:
+            ('Shared concerns', 'Handled once for the whole app, not in each feature:',
+             pair_table(ans.get('architecture.cross_cutting') or [], ('Concern', "How it's done"))),
+            ('Where the code breaks its own pattern', 'Places that do not work like the rest of the code: check them before you change them.',
+             where_table(ans.get('architecture.exceptions') or [], ('Where', "What's odd")))]:
         if body:
-            out += [f'## {title}'] + ([lead] if lead else []) + body + ['']
+            out += [f'## {title}'] + ([lead, ''] if lead else []) + body + ['']  # a table needs a blank line above it
     return '\n'.join(contents(out, ARCH_PARTS) + out).strip() if len(out) > len(diagram) else ''
 
 
