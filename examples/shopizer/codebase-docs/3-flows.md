@@ -1,6 +1,8 @@
 # Key flows
 Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md) > [2-data-model](2-data-model.md) > [3-flows](3-flows.md) > [4-risks](4-risks.md) | Look up: [5-api](5-api.md) · [6-integrations](6-integrations.md)
 
+_A selection, not all of them: the model picked 9 of the flows that matter most for a newcomer, write paths first. The code has 315 entry points (313 HTTP endpoints, 2 other), 140 of which change data. Every one, with the tables it writes and reads: [api](5-api.md)._
+
 **On this page:**
 1. [Checkout of a cart](#checkout-of-a-cart): POST /api/v1/auth/cart/{code}/checkout
 2. [Guest checkout](#guest-checkout): POST /api/v1/cart/{code}/checkout

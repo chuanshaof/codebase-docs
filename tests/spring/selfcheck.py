@@ -567,6 +567,10 @@ checks = {
         and '| [Address](reference/data-model.md#address) | inside `INVOICE`, `PERSON` |  | - |' in ac
         and '| [Person](reference/data-model.md#person) | `PERSON` |  | no entry point reaches it |' in ac and 'Address' not in ac.split('```mermaid')[1].split('```')[0]
         and '1 join table (linking two entities' in ac,
+    'docs: the flows page says it is a selection, with how many entry points the code has and how many change data':
+        re.search(r'_A selection, not all of them: the model picked 1 of the flows that matter most for a newcomer, write paths first\. '
+                  r'The code has \d+ entry points \(\d+ HTTP endpoints, \d+ other\), \d+ of which change data\. Every one, with the '
+                  r'tables it writes and reads: \[api\]\(5-api\.md\)\._', docs['flows.md']) is not None,
     'docs: the flows page opens with each flow linked and what starts it, without the handler':
         flows_contents_case() == ['**On this page:**', '1. [Placing an order](#placing-an-order): `POST /api/orders`',
                                   '2. [Two triggers](#two-triggers): `POST /a`; `PUT /b`', '3. [No trigger](#no-trigger)', ''],

@@ -768,8 +768,22 @@ def main():
             'build module; arrows are calls found in the code.', ''] + lay + [''] + notes + ([''] if notes else [])) if lay else []
     arch = architecture_md(ans, files, out, G, lay)
     written['architecture.md'] = ['# Architecture', nav, '', arch or '\n'.join([NO_ANSWER, ''] + lay).strip()]
+    use = defaultdict(lambda: ([], []))  # table -> (entry points that write it, entry points that only read it)
+    nwrite = 0
+    for m in sorted(entries, key=lambda m: m['id']):
+        wr, rd, _ = reach(G, m['id'])
+        nwrite += bool(wr)
+        for tb in wr:
+            use[tb][0].append(f"`{G.tname(m['type'])}.{m['name']}`")
+        for tb in rd:
+            use[tb][1].append(f"`{G.tname(m['type'])}.{m['name']}`")
     ftext = flows_md(ans['flows']) if ans.get('flows') else ''
-    written['flows.md'] = ['# Key flows', nav, ''] + flows_contents(ftext) + ['Table and entity names are explained in [data-model](data-model.md).', '',
+    nflows = len(re.findall(r'^## ', ftext, re.M))
+    scope = (f"_A selection, not all of them: the model picked {nflows} of the flows that matter most for a newcomer, "
+             f"write paths first. The code has {len(entries)} entry points ({len(http)} HTTP endpoints"
+             + (f", {len(other)} other" if other else '') + f"), {nwrite} of which change data. Every one, with the tables it "
+             "writes and reads: [api](api.md)._") if nflows else ''
+    written['flows.md'] = ['# Key flows', nav, ''] + ([scope, ''] if scope else []) + flows_contents(ftext) + ['Table and entity names are explained in [data-model](data-model.md).', '',
                            flows_with_diagrams(G, ftext) if ftext else NO_ANSWER,
                            '', '_Every entry point with the data and systems it reaches is listed in [api](api.md)._']
 
@@ -870,13 +884,6 @@ def main():
         return '; '.join(x for x in (('key ' if len(sh['keys']) == 1 else 'keys ') + ', '.join(f'`{k}`' for k in sh['keys']) if sh['keys'] else '',
                                      'attributes this code writes: ' + ', '.join(f'`{a}` {ty}' for a, ty in sh['attributes'].items())
                                      if sh['attributes'] else '') if x)
-    use = defaultdict(lambda: ([], []))  # table -> (entry points that write it, entry points that only read it)
-    for m in sorted(entries, key=lambda m: m['id']):
-        wr, rd, _ = reach(G, m['id'])
-        for tb in wr:
-            use[tb][0].append(f"`{G.tname(m['type'])}.{m['name']}`")
-        for tb in rd:
-            use[tb][1].append(f"`{G.tname(m['type'])}.{m['name']}`")
     written['data-model.md'] = ['# Data model', nav, ''] + data_model_md(entities, sorted(set(sqlt) - tabled_names), ent_notes,
                                                                           shape_note, use)
 
