@@ -11,7 +11,7 @@ import importlib.util
 import json
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
 
@@ -206,6 +206,27 @@ def switch_facts(G, sw):
     return [(k, v) for k, v in facts if (any(v.values()) if isinstance(v, dict) else v)]
 
 
+# words every codebase uses: never jargon, so left out of the word list the model picks key terms from
+COMMON_WORDS = set("""impl service services controller api apis repository repo config configuration util utils helper helpers manager
+factory builder base abstract default exception exceptions handler handlers listener event events dto request response model
+models entity entities type types list map set get put create update delete find save add remove test tests main app
+application common core web rest client server data info id key value values name names item items status code error
+errors constants constant enum interface class object string impl2 v1 v2 com org net io src resources new old the of to by
+for and in on with is from all by util""".split())
+
+
+def name_words(G, g, top=60, least=3):
+    """Words that recur across class, package, module and table names, most frequent first, common programming words
+    left out: [(word, how many names hold it)]. The candidates for key terms; the model decides which are jargon."""
+    split = lambda n: {w.lower() for w in re.findall(r'[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+', n)}
+    count = Counter()  # per class: its name, package and table; per module: its name
+    for t in G.types.values():
+        count.update(set().union(*(split(x) for x in [t['id'], t.get('table') or ''])) - COMMON_WORDS)
+    for m in g['build']['modules']:
+        count.update(split(m['artifact']) - COMMON_WORDS)
+    return [(w, c) for w, c in count.most_common() if c >= least and len(w) > 1][:top]
+
+
 def hotspots(g):
     src = [r['source'] for r in g.get('repos') or []] or [g.get('source', {})]
     return sorted((h for s in src for h in s.get('hotspots', [])), key=lambda h: (-h['commits'], -h['fixes'], h['file']))
@@ -256,6 +277,8 @@ def main():
           + '; '.join(f"{k}: " + (', '.join(f"{v}: {', '.join(x) or '-'}" for v, x in val.items()) if isinstance(val, dict) else ', '.join(val))
                       for k, val in switch_facts(G, sw)) for sw in g.get('switches') or []],
         'Databases in config (type only, from connection strings): ' + (databases_line(g) or 'none found'),
+        'Words used across names (candidates for key terms; number of names holding each): '
+        + ', '.join(f'{w} {c}' for w, c in name_words(G, g)),
         'Config keys (values omitted): ' + '; '.join(f"{f}: {', '.join(ks)}" for f, ks in g['config_keys'].items()),
     ])
 

@@ -318,7 +318,10 @@ def switch_pages():
 
 sw_page, sw_digest = switch_pages()
 sw = (sw_graph.get('switches') or [{}])[0]
+words_line = next((l for l in md.splitlines() if l.startswith('Words used across names')), '')
 checks = {
+    'digest: words recurring across names, for key terms, without common programming words':
+        bool(re.search(r'\border \d+', words_line)) and not re.search(r'\b(service|controller|impl|repository) \d', words_line),
     'extract: a deploy-template parameter with several values is a deployment switch, with what each value adds':
         sw.get('name') == 'Audience' and sw.get('values') == ['public', 'internal']
         and sw.get('only') == {'public': [], 'internal': ['ReconcileFunction', 'ReconcileQueue']}
@@ -398,7 +401,7 @@ checks = {
     'docs: the repo README is pointed to for build and run, not restated': '- How to build and run: `README.md`' in docs['overview.md']
         and '## 7. Key facts' in docs['overview.md'],
     'ask: the model is asked for content fields, never layout': 'no headings, section numbers, tables or diagrams' in prompt
-        and '=== overview.uses ===' in prompt and 'Put every code name in backticks' in prompt and '=== architecture.feature_map ===' in prompt and '## ' not in prompt.split('<source_excerpts>')[-1].split('</source_excerpts>')[-1],
+        and '=== overview.uses ===' in prompt and 'Put every code name in backticks' in prompt and 'unclear from the code, ask the team' in prompt and '=== architecture.feature_map ===' in prompt and '## ' not in prompt.split('<source_excerpts>')[-1].split('</source_excerpts>')[-1],
     'docs: the script lays out the pages from the fields': re.search(r'> \*\*In one line:\*\* ONE-LINE\n\n## 1\. What it does\nREADME-TEXT.*## 2\. Who uses it\n- \*\*Shoppers:\*\* place orders.*'
         r'## 6\. How the code is organised\n\| Module \| Holds \|\n\|---\|---\|\n\| `shop-orders` \| the order service \|.*## 7\. Key facts\n.*\*\*Next:\*\* \[architecture\]\(1-architecture\.md\)',
         docs['overview.md'], re.S) is not None

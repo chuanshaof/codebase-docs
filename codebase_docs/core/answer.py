@@ -21,8 +21,11 @@ FIELDS = [
     ('overview.uses', 'pairs', 8, '"- <Database, Payments, Mail, Files, Search...>: <the products, when the digest shows them>", '
                                   'one line per thing it uses.'),
     ('overview.features', 'list', 8, 'Main features, a few words each, plain words.'),
-    ('overview.terms', 'pairs', 8, '"- <term>: what it means here, in plain words". Words a newcomer meets in this code and '
-                                   'these pages that are specific to the business or to this codebase (its own layer names).'),
+    ('overview.terms', 'pairs', 8, '"- <term>: what the code shows it means, or: unclear from the code, ask the team". Only '
+                                   'words a newcomer could not guess: abbreviations, in-house names, words this code uses in an '
+                                   'unusual way, and pairs easy to confuse. Never standard programming or business words. Pick '
+                                   'from the digest\'s "Words used across names". Fewer is fine; put each unclear one in '
+                                   'risks.questions too.'),
     ('overview.modules', 'pairs', 10, '"- <build module or top-level package>: what it holds".'),
     ('overview.start_files', 'pairs', 4, '"- <full file path>: why open it first, in a few words".'),
     ('architecture.summary', 'text', 60, 'How the code is organised and how a request moves through it.'),
