@@ -69,10 +69,10 @@ customer register, login, token refresh and password change.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| POST | `/api/v1/auth/customer/password` | `changePassword` (line 215) | CUSTOMER, CUSTOMER_ATTRIBUTE | MERCHANT_STORE | PasswordEncoder | StoreFacade, StoreFacadeImpl, CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl +5 |
-| GET | `/api/v1/auth/customer/refresh` | `refreshToken` (line 198) |  |  | UserDetailsService | JWTTokenUtil |
-| POST | `/api/v1/customer/login` | `authenticate` (line 157) |  |  | AuthenticationManager, UserDetailsService | JWTTokenUtil |
-| POST | `/api/v1/customer/register` | `register` (line 94) | CUSTOMER, CUSTOMER_ATTRIBUTE | COUNTRY, CUSTOMER_OPTION, LANGUAGE, SM_GROUP, ZONE | AuthenticationManager, Cache, PasswordEncoder +1 | CustomerFacade, CustomerFacadeImpl, JWTTokenUtil, CustomerService, CustomerServiceImpl, CustomerRepository +16 |
+| POST | `/api/v1/auth/customer/password` | `changePassword` (line 215) | CUSTOMER, CUSTOMER_ATTRIBUTE | MERCHANT_STORE |  | StoreFacade, StoreFacadeImpl, CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl +5 |
+| GET | `/api/v1/auth/customer/refresh` | `refreshToken` (line 198) |  |  |  | JWTTokenUtil |
+| POST | `/api/v1/customer/login` | `authenticate` (line 157) |  |  |  | JWTTokenUtil |
+| POST | `/api/v1/customer/register` | `register` (line 94) | CUSTOMER, CUSTOMER_ATTRIBUTE | COUNTRY, CUSTOMER_OPTION, LANGUAGE, SM_GROUP, ZONE |  | CustomerFacade, CustomerFacadeImpl, JWTTokenUtil, CustomerService, CustomerServiceImpl, CustomerRepository +16 |
 
 ## AuthenticateUserApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/user/AuthenticateUserApi.java` — Authenticates a User (Administration purpose)
@@ -80,8 +80,8 @@ admin login and token refresh.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| GET | `/api/v1/auth/refresh` | `refreshAndGetAuthenticationToken` (line 107) |  |  | UserDetailsService | JWTTokenUtil |
-| POST | `/api/v1/private/login` | `authenticate` (line 66) |  |  | AuthenticationManager, UserDetailsService | JWTTokenUtil |
+| GET | `/api/v1/auth/refresh` | `refreshAndGetAuthenticationToken` (line 107) |  |  |  | JWTTokenUtil |
+| POST | `/api/v1/private/login` | `authenticate` (line 66) |  |  |  | JWTTokenUtil |
 
 ## CacheApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/configurations/CacheApi.java`
@@ -89,7 +89,7 @@ clears a store's cache entries.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| DELETE | `/api/v1/auth/cache/store/{storeId}/clear` | `clearCache` (line 36) |  | MERCHANT_STORE | Cache | StoreFacade, StoreFacadeImpl, CacheUtils, MerchantStoreService, MerchantStoreServiceImpl, MerchantRepository |
+| DELETE | `/api/v1/auth/cache/store/{storeId}/clear` | `clearCache` (line 36) |  | MERCHANT_STORE |  | StoreFacade, StoreFacadeImpl, CacheUtils, MerchantStoreService, MerchantStoreServiceImpl, MerchantRepository |
 
 ## CatalogApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/catalog/CatalogApi.java`
@@ -117,12 +117,12 @@ public category browsing and admin category create, update, move, delete.
 | GET | `/api/v1/category/product/{ProductId}` | `list` (line 132) |  | PRODUCT |  | CategoryFacade, CategoryFacadeImpl, CategoryService, CategoryServiceImpl, ReadableCategoryMapper, CategoryRepository +1 |
 | GET | `/api/v1/category/{friendlyUrl}` | `getByfriendlyUrl` (line 79) |  | CATEGORY |  | CategoryFacade, CategoryFacadeImpl, CategoryService, CategoryServiceImpl, ReadableCategoryPopulator, CategoryRepository |
 | GET | `/api/v1/category/{id}` | `get` (line 65) |  | CATEGORY, CATEGORY_DESCRIPTION |  | CategoryFacade, CategoryFacadeImpl, ReadableCategoryMapper, CategoryService, CategoryServiceImpl, ServiceException +2 |
-| POST | `/api/v1/private/category` | `create` (line 146) | CATEGORY, CATEGORY_DESCRIPTION | LANGUAGE, USERS | Cache | UserFacade, UserFacadeImpl, CategoryFacade, CategoryFacadeImpl, LanguageService, LanguageServiceImpl +15 |
+| POST | `/api/v1/private/category` | `create` (line 146) | CATEGORY, CATEGORY_DESCRIPTION | LANGUAGE, USERS |  | UserFacade, UserFacadeImpl, CategoryFacade, CategoryFacadeImpl, LanguageService, LanguageServiceImpl +15 |
 | GET | `/api/v1/private/category/unique` | `exists` (line 95) |  | CATEGORY |  | CategoryFacade, CategoryFacadeImpl, CategoryService, CategoryServiceImpl, CategoryRepository |
-| DELETE | `/api/v1/private/category/{id}` | `delete` (line 222) | CATEGORY, CATEGORY_DESCRIPTION, PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_REVIEW, PRODUCT_REVIEW_DESCRIPTION, PRODUCT_VARIANT | LANGUAGE, USERS | ApplicationEventPublisher, Cache | UserFacade, UserFacadeImpl, CategoryFacade, CategoryFacadeImpl, LanguageService, LanguageServiceImpl +27 |
-| PUT | `/api/v1/private/category/{id}` | `update` (line 166) | CATEGORY, CATEGORY_DESCRIPTION | LANGUAGE, USERS | Cache | UserFacade, UserFacadeImpl, CategoryFacade, CategoryFacadeImpl, LanguageService, LanguageServiceImpl +15 |
-| PUT | `/api/v1/private/category/{id}/move/{parent}` | `move` (line 202) | CATEGORY, CATEGORY_DESCRIPTION | LANGUAGE, USERS | Cache | UserFacade, UserFacadeImpl, CategoryFacade, CategoryFacadeImpl, LanguageService, LanguageServiceImpl +13 |
-| PATCH | `/api/v1/private/category/{id}/visible` | `updateVisible` (line 184) | CATEGORY, CATEGORY_DESCRIPTION | LANGUAGE, USERS | Cache | UserFacade, UserFacadeImpl, CategoryFacade, LanguageService, LanguageServiceImpl, CategoryFacadeImpl +13 |
+| DELETE | `/api/v1/private/category/{id}` | `delete` (line 222) | CATEGORY, CATEGORY_DESCRIPTION, PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_REVIEW, PRODUCT_REVIEW_DESCRIPTION, PRODUCT_VARIANT | LANGUAGE, USERS |  | UserFacade, UserFacadeImpl, CategoryFacade, CategoryFacadeImpl, LanguageService, LanguageServiceImpl +27 |
+| PUT | `/api/v1/private/category/{id}` | `update` (line 166) | CATEGORY, CATEGORY_DESCRIPTION | LANGUAGE, USERS |  | UserFacade, UserFacadeImpl, CategoryFacade, CategoryFacadeImpl, LanguageService, LanguageServiceImpl +15 |
+| PUT | `/api/v1/private/category/{id}/move/{parent}` | `move` (line 202) | CATEGORY, CATEGORY_DESCRIPTION | LANGUAGE, USERS |  | UserFacade, UserFacadeImpl, CategoryFacade, CategoryFacadeImpl, LanguageService, LanguageServiceImpl +13 |
+| PATCH | `/api/v1/private/category/{id}/visible` | `updateVisible` (line 184) | CATEGORY, CATEGORY_DESCRIPTION | LANGUAGE, USERS |  | UserFacade, UserFacadeImpl, CategoryFacade, LanguageService, LanguageServiceImpl, CategoryFacadeImpl +13 |
 
 ## ConfigurationsApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/configurations/ConfigurationsApi.java`
@@ -140,7 +140,7 @@ sends the store contact form email.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| POST | `/api/v1/contact` | `contact` (line 43) |  | MERCHANT_CONFIGURATION | AmazonSimpleEmailService, ApplicationContext, Configuration +1 | LanguageService, LanguageServiceImpl, EmailTemplatesUtils, EmailUtils, LabelUtils, EmailService +14 |
+| POST | `/api/v1/contact` | `contact` (line 43) |  | MERCHANT_CONFIGURATION | AmazonSimpleEmailService, Configuration, JavaMailSender | LanguageService, LanguageServiceImpl, EmailTemplatesUtils, EmailUtils, LabelUtils, EmailService +14 |
 
 ## ContentAdministrationApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/content/ContentAdministrationApi.java` — Administration tool dedicated api
@@ -193,14 +193,14 @@ admin customer management and the logged-in customer's profile and address.
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
 | DELETE | `/api/v1/auth/customer` | `delete` (line 183) | CUSTOMER, CUSTOMER_ATTRIBUTE |  |  | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, CustomerRepository, CustomerAttributeService +3 |
-| PATCH | `/api/v1/auth/customer` | `update` (line 171) | CUSTOMER, CUSTOMER_ATTRIBUTE | COUNTRY, CUSTOMER_OPTION, LANGUAGE, ZONE | Cache, PasswordEncoder | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, CustomerPopulator, ReadableCustomerPopulator +13 |
-| PATCH | `/api/v1/auth/customer/address` | `updateAuthUserAddress` (line 159) | CUSTOMER, CUSTOMER_ATTRIBUTE | COUNTRY, ZONE | Cache | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, ReadableCustomerPopulator, CountryService +10 |
-| POST | `/api/v1/private/customer` | `create` (line 62) | CUSTOMER, CUSTOMER_ATTRIBUTE | COUNTRY, CUSTOMER_OPTION, LANGUAGE, SM_GROUP, ZONE | AmazonSimpleEmailService, ApplicationContext, Cache +3 | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, CustomerPopulator, SalesManagerEntityServiceImpl +36 |
+| PATCH | `/api/v1/auth/customer` | `update` (line 171) | CUSTOMER, CUSTOMER_ATTRIBUTE | COUNTRY, CUSTOMER_OPTION, LANGUAGE, ZONE |  | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, CustomerPopulator, ReadableCustomerPopulator +13 |
+| PATCH | `/api/v1/auth/customer/address` | `updateAuthUserAddress` (line 159) | CUSTOMER, CUSTOMER_ATTRIBUTE | COUNTRY, ZONE |  | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, ReadableCustomerPopulator, CountryService +10 |
+| POST | `/api/v1/private/customer` | `create` (line 62) | CUSTOMER, CUSTOMER_ATTRIBUTE | COUNTRY, CUSTOMER_OPTION, LANGUAGE, SM_GROUP, ZONE | AmazonSimpleEmailService, Configuration, JavaMailSender | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, CustomerPopulator, SalesManagerEntityServiceImpl +36 |
 | GET | `/api/v1/private/customer/profile` | `getAuthUser` (line 149) |  | CUSTOMER |  | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, ReadableCustomerPopulator, CustomerRepository |
-| DELETE | `/api/v1/private/customer/{id}` | `delete` (line 91) | CUSTOMER, CUSTOMER_ATTRIBUTE | LANGUAGE, USERS | Cache | UserFacade, UserFacadeImpl, CustomerFacade, CustomerFacadeImpl, LanguageService, LanguageServiceImpl +15 |
+| DELETE | `/api/v1/private/customer/{id}` | `delete` (line 91) | CUSTOMER, CUSTOMER_ATTRIBUTE | LANGUAGE, USERS |  | UserFacade, UserFacadeImpl, CustomerFacade, CustomerFacadeImpl, LanguageService, LanguageServiceImpl +15 |
 | GET | `/api/v1/private/customer/{id}` | `get` (line 133) |  | CUSTOMER |  | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, CustomerRepository, ReadableCustomerPopulator |
-| PUT | `/api/v1/private/customer/{id}` | `update` (line 71) | CUSTOMER, CUSTOMER_ATTRIBUTE | COUNTRY, CUSTOMER_OPTION, LANGUAGE, ZONE | Cache, PasswordEncoder | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, CustomerPopulator, CustomerRepository +12 |
-| PATCH | `/api/v1/private/customer/{id}/address` | `updateAddress` (line 81) | CUSTOMER, CUSTOMER_ATTRIBUTE | COUNTRY, ZONE | Cache | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, CountryService, CountryServiceImpl +9 |
+| PUT | `/api/v1/private/customer/{id}` | `update` (line 71) | CUSTOMER, CUSTOMER_ATTRIBUTE | COUNTRY, CUSTOMER_OPTION, LANGUAGE, ZONE |  | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, CustomerPopulator, CustomerRepository +12 |
+| PATCH | `/api/v1/private/customer/{id}/address` | `updateAddress` (line 81) | CUSTOMER, CUSTOMER_ATTRIBUTE | COUNTRY, ZONE |  | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, CountryService, CountryServiceImpl +9 |
 | GET | `/api/v1/private/customers` | `list` (line 116) |  | CUSTOMER |  | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, CustomerRepository, CustomerRepositoryImpl +1 |
 
 ## CustomerNewsletterApi
@@ -230,7 +230,7 @@ returns the app version and build time at `/`.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| GET | `/` | `version` (line 18) |  |  | Environment |  |
+| GET | `/` | `version` (line 18) |  |  |  |  |
 
 ## FilesController
 `sm-shop/src/main/java/com/salesmanager/shop/controller/FilesController.java`
@@ -258,7 +258,7 @@ marketplace view and new store signup.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| GET | `/api/v1/private/marketplace/{store}` | `marketPlace` (line 54) |  | LANGUAGE, MERCHANT_STORE, ZONE | Cache | LanguageUtils, MarketPlaceFacade, MarketPlaceFacadeImpl, LanguageService, LanguageServiceImpl, StoreFacade +21 |
+| GET | `/api/v1/private/marketplace/{store}` | `marketPlace` (line 54) |  | LANGUAGE, MERCHANT_STORE, ZONE |  | LanguageUtils, MarketPlaceFacade, MarketPlaceFacadeImpl, LanguageService, LanguageServiceImpl, StoreFacade +21 |
 | POST | `/api/v1/store/signup` | `signup` (line 64) |  | MERCHANT_STORE, PERMISSION, USERS |  | UserFacade, UserFacadeImpl, StoreFacade, StoreFacadeImpl, UserService, UserServiceImpl +9 |
 | GET | `/api/v1/store/{store}/signup/{token}` | `storeSignupVerify` (line 95) |  |  |  |  |
 
@@ -268,21 +268,21 @@ store create, update, delete, branding, child stores and languages.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| GET | `/api/v1/private/merchant/{code}/children` | `children` (line 268) |  | COUNTRY, LANGUAGE, MERCHANT_STORE, USERS, ZONE | Cache | StoreFacade, StoreFacadeImpl, UserFacade, UserFacadeImpl, MerchantStoreService, MerchantStoreServiceImpl +25 |
-| GET | `/api/v1/private/merchant/{code}/stores` | `list` (line 104) |  | COUNTRY, LANGUAGE, MERCHANT_STORE, USERS, ZONE | Cache | UserFacade, UserFacadeImpl, StoreFacade, StoreFacadeImpl, LanguageService, LanguageServiceImpl +27 |
-| POST | `/api/v1/private/store` | `create` (line 210) | MERCHANT_STORE | COUNTRY, CURRENCY, LANGUAGE, USERS, ZONE | Cache | UserFacade, UserFacadeImpl, StoreFacade, StoreFacadeImpl, LanguageService, LanguageServiceImpl +24 |
+| GET | `/api/v1/private/merchant/{code}/children` | `children` (line 268) |  | COUNTRY, LANGUAGE, MERCHANT_STORE, USERS, ZONE |  | StoreFacade, StoreFacadeImpl, UserFacade, UserFacadeImpl, MerchantStoreService, MerchantStoreServiceImpl +25 |
+| GET | `/api/v1/private/merchant/{code}/stores` | `list` (line 104) |  | COUNTRY, LANGUAGE, MERCHANT_STORE, USERS, ZONE |  | UserFacade, UserFacadeImpl, StoreFacade, StoreFacadeImpl, LanguageService, LanguageServiceImpl +27 |
+| POST | `/api/v1/private/store` | `create` (line 210) | MERCHANT_STORE | COUNTRY, CURRENCY, LANGUAGE, USERS, ZONE |  | UserFacade, UserFacadeImpl, StoreFacade, StoreFacadeImpl, LanguageService, LanguageServiceImpl +24 |
 | DELETE | `/api/v1/private/store/{code}` | `delete` (line 356) | MERCHANT_STORE | USERS |  | StoreFacade, StoreFacadeImpl, UserFacade, UserFacadeImpl, MerchantStoreService, SalesManagerEntityServiceImpl +9 |
-| GET | `/api/v1/private/store/{code}` | `storeFull` (line 88) |  | COUNTRY, LANGUAGE, MERCHANT_STORE, USERS, ZONE | Cache | UserFacade, UserFacadeImpl, StoreFacade, StoreFacadeImpl, LanguageService, LanguageServiceImpl +26 |
-| PUT | `/api/v1/private/store/{code}` | `update` (line 227) | MERCHANT_STORE | COUNTRY, CURRENCY, LANGUAGE, USERS, ZONE | Cache | StoreFacade, StoreFacadeImpl, UserFacade, UserFacadeImpl, LanguageService, LanguageServiceImpl +22 |
+| GET | `/api/v1/private/store/{code}` | `storeFull` (line 88) |  | COUNTRY, LANGUAGE, MERCHANT_STORE, USERS, ZONE |  | UserFacade, UserFacadeImpl, StoreFacade, StoreFacadeImpl, LanguageService, LanguageServiceImpl +26 |
+| PUT | `/api/v1/private/store/{code}` | `update` (line 227) | MERCHANT_STORE | COUNTRY, CURRENCY, LANGUAGE, USERS, ZONE |  | StoreFacade, StoreFacadeImpl, UserFacade, UserFacadeImpl, LanguageService, LanguageServiceImpl +22 |
 | GET | `/api/v1/private/store/{code}/marketing` | `getStoreMarketing` (line 252) |  | MERCHANT_CONFIGURATION, MERCHANT_STORE, USERS |  | StoreFacade, StoreFacadeImpl, UserFacade, UserFacadeImpl, ImageFilePath, AbstractimageFilePath +17 |
 | POST | `/api/v1/private/store/{code}/marketing` | `saveStoreMarketing` (line 283) | MERCHANT_CONFIGURATION | MERCHANT_STORE, USERS |  | StoreFacade, StoreFacadeImpl, UserFacade, UserFacadeImpl, MerchantConfigurationService, MerchantConfigurationServiceImpl +12 |
 | DELETE | `/api/v1/private/store/{code}/marketing/logo` | `deleteStoreLogo` (line 333) | MERCHANT_STORE | USERS |  | StoreFacade, StoreFacadeImpl, UserFacade, UserFacadeImpl, ContentService, ContentServiceImpl +13 |
 | POST | `/api/v1/private/store/{code}/marketing/logo` | `addLogo` (line 294) | MERCHANT_STORE | USERS |  | StoreFacade, StoreFacadeImpl, UserFacade, UserFacadeImpl, LanguageService, LanguageServiceImpl +12 |
-| GET | `/api/v1/private/stores` | `get` (line 124) |  | COUNTRY, LANGUAGE, MERCHANT_STORE, USERS, ZONE | Cache | UserFacade, UserFacadeImpl, StoreFacade, StoreFacadeImpl, LanguageService, LanguageServiceImpl +28 |
-| GET | `/api/v1/private/stores/names` | `list` (line 166) |  | COUNTRY, LANGUAGE, MERCHANT_STORE, USERS, ZONE | Cache | UserFacade, UserFacadeImpl, StoreFacade, StoreFacadeImpl, LanguageService, LanguageServiceImpl +28 |
+| GET | `/api/v1/private/stores` | `get` (line 124) |  | COUNTRY, LANGUAGE, MERCHANT_STORE, USERS, ZONE |  | UserFacade, UserFacadeImpl, StoreFacade, StoreFacadeImpl, LanguageService, LanguageServiceImpl +28 |
+| GET | `/api/v1/private/stores/names` | `list` (line 166) |  | COUNTRY, LANGUAGE, MERCHANT_STORE, USERS, ZONE |  | UserFacade, UserFacadeImpl, StoreFacade, StoreFacadeImpl, LanguageService, LanguageServiceImpl +28 |
 | GET | `/api/v1/store/languages` | `supportedLanguages` (line 200) |  | MERCHANT_STORE |  | StoreFacade, StoreFacadeImpl, MerchantStoreService, MerchantStoreServiceImpl, MerchantRepository |
 | GET | `/api/v1/store/unique` | `exists` (line 346) |  | MERCHANT_STORE |  | StoreFacade, StoreFacadeImpl, MerchantStoreService, MerchantStoreServiceImpl, MerchantRepository |
-| GET | `/api/v1/store/{code}` | `store` (line 79) |  | LANGUAGE, MERCHANT_STORE, ZONE | Cache | StoreFacade, StoreFacadeImpl, LanguageUtils, LanguageService, LanguageServiceImpl, ReadableMerchantStorePopulator +18 |
+| GET | `/api/v1/store/{code}` | `store` (line 79) |  | LANGUAGE, MERCHANT_STORE, ZONE |  | StoreFacade, StoreFacadeImpl, LanguageUtils, LanguageService, LanguageServiceImpl, ReadableMerchantStorePopulator +18 |
 
 ## OptinApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/system/OptinApi.java` — Optin a customer to events such s newsletter
@@ -298,15 +298,15 @@ checkout, order lists, order details, status and customer changes.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| POST | `/api/v1/auth/cart/{code}/checkout` | `checkout` (line 343) | CUSTOMER, CUSTOMER_ATTRIBUTE, ORDERS, ORDER_ATTRIBUTE, ORDER_PRODUCT, ORDER_PRODUCT_ATTRIBUTE, ORDER_PRODUCT_DOWNLOAD, ORDER_PRODUCT_PRICE, ORDER_STATUS_HISTORY, ORDER_TOTAL, SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM, SM_TRANSACTION | COUNTRY, CURRENCY, CUSTOMER_OPTION, LANGUAGE, MERCHANT_CONFIGURATION, PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_DIGITAL, SHIPPING_QUOTE, TAX_CLASS, TAX_RATE, ZONE | AmazonSimpleEmailService, ApplicationContext, Cache +5 | CustomerService, CustomerServiceImpl, ShoppingCartService, ShoppingCartServiceImpl, OrderFacade, OrderFacadeImpl +102 |
-| GET | `/api/v1/auth/orders` | `list` (line 165) |  | CUSTOMER, ORDERS, ZONE | Cache | CustomerService, CustomerServiceImpl, ReadableCustomerPopulator, OrderFacade, OrderFacadeImpl, CustomerRepository +28 |
-| GET | `/api/v1/auth/orders/{id}` | `getOrder` (line 292) |  | COUNTRY, CUSTOMER, LANGUAGE, ORDERS, PRODUCT, ZONE | Cache | CustomerService, CustomerServiceImpl, OrderFacade, OrderFacadeImpl, CustomerRepository, OrderService +34 |
-| POST | `/api/v1/cart/{code}/checkout` | `checkout` (line 402) | CUSTOMER, CUSTOMER_ATTRIBUTE, ORDERS, ORDER_ATTRIBUTE, ORDER_PRODUCT, ORDER_PRODUCT_ATTRIBUTE, ORDER_PRODUCT_DOWNLOAD, ORDER_PRODUCT_PRICE, ORDER_STATUS_HISTORY, ORDER_TOTAL, SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM, SM_TRANSACTION | COUNTRY, CURRENCY, CUSTOMER_OPTION, LANGUAGE, MERCHANT_CONFIGURATION, PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_DIGITAL, SHIPPING_QUOTE, TAX_CLASS, TAX_RATE, ZONE | AmazonSimpleEmailService, ApplicationContext, Cache +5 | ShoppingCartService, ShoppingCartServiceImpl, CredentialsService, CredentialsServiceImpl, CustomerFacade, CustomerFacadeImpl +104 |
-| GET | `/api/v1/private/orders` | `list` (line 220) |  | COUNTRY, LANGUAGE, MERCHANT_STORE, ORDERS, USERS, ZONE | Cache | AuthorizationUtils, OrderFacade, OrderFacadeImpl, UserFacade, UserFacadeImpl, OrderService +31 |
-| GET | `/api/v1/private/orders/customers/{id}` | `list` (line 112) |  | CUSTOMER, ORDERS, ZONE | Cache | CustomerService, CustomerServiceImpl, ReadableCustomerPopulator, OrderFacade, OrderFacadeImpl, CustomerRepository +28 |
-| GET | `/api/v1/private/orders/{id}` | `get` (line 263) |  | COUNTRY, CUSTOMER, LANGUAGE, MERCHANT_STORE, ORDERS, PRODUCT, USERS, ZONE | Cache | AuthorizationUtils, OrderFacade, OrderFacadeImpl, UserFacade, UserFacadeImpl, OrderService +45 |
+| POST | `/api/v1/auth/cart/{code}/checkout` | `checkout` (line 343) | CUSTOMER, CUSTOMER_ATTRIBUTE, ORDERS, ORDER_ATTRIBUTE, ORDER_PRODUCT, ORDER_PRODUCT_ATTRIBUTE, ORDER_PRODUCT_DOWNLOAD, ORDER_PRODUCT_PRICE, ORDER_STATUS_HISTORY, ORDER_TOTAL, SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM, SM_TRANSACTION | COUNTRY, CURRENCY, CUSTOMER_OPTION, LANGUAGE, MERCHANT_CONFIGURATION, PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_DIGITAL, SHIPPING_QUOTE, TAX_CLASS, TAX_RATE, ZONE | AmazonSimpleEmailService, Configuration, JavaMailSender +1 | CustomerService, CustomerServiceImpl, ShoppingCartService, ShoppingCartServiceImpl, OrderFacade, OrderFacadeImpl +102 |
+| GET | `/api/v1/auth/orders` | `list` (line 165) |  | CUSTOMER, ORDERS, ZONE |  | CustomerService, CustomerServiceImpl, ReadableCustomerPopulator, OrderFacade, OrderFacadeImpl, CustomerRepository +28 |
+| GET | `/api/v1/auth/orders/{id}` | `getOrder` (line 292) |  | COUNTRY, CUSTOMER, LANGUAGE, ORDERS, PRODUCT, ZONE |  | CustomerService, CustomerServiceImpl, OrderFacade, OrderFacadeImpl, CustomerRepository, OrderService +34 |
+| POST | `/api/v1/cart/{code}/checkout` | `checkout` (line 402) | CUSTOMER, CUSTOMER_ATTRIBUTE, ORDERS, ORDER_ATTRIBUTE, ORDER_PRODUCT, ORDER_PRODUCT_ATTRIBUTE, ORDER_PRODUCT_DOWNLOAD, ORDER_PRODUCT_PRICE, ORDER_STATUS_HISTORY, ORDER_TOTAL, SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM, SM_TRANSACTION | COUNTRY, CURRENCY, CUSTOMER_OPTION, LANGUAGE, MERCHANT_CONFIGURATION, PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_DIGITAL, SHIPPING_QUOTE, TAX_CLASS, TAX_RATE, ZONE | AmazonSimpleEmailService, Configuration, JavaMailSender +1 | ShoppingCartService, ShoppingCartServiceImpl, CredentialsService, CredentialsServiceImpl, CustomerFacade, CustomerFacadeImpl +104 |
+| GET | `/api/v1/private/orders` | `list` (line 220) |  | COUNTRY, LANGUAGE, MERCHANT_STORE, ORDERS, USERS, ZONE |  | AuthorizationUtils, OrderFacade, OrderFacadeImpl, UserFacade, UserFacadeImpl, OrderService +31 |
+| GET | `/api/v1/private/orders/customers/{id}` | `list` (line 112) |  | CUSTOMER, ORDERS, ZONE |  | CustomerService, CustomerServiceImpl, ReadableCustomerPopulator, OrderFacade, OrderFacadeImpl, CustomerRepository +28 |
+| GET | `/api/v1/private/orders/{id}` | `get` (line 263) |  | COUNTRY, CUSTOMER, LANGUAGE, MERCHANT_STORE, ORDERS, PRODUCT, USERS, ZONE |  | AuthorizationUtils, OrderFacade, OrderFacadeImpl, UserFacade, UserFacadeImpl, OrderService +45 |
 | PATCH | `/api/v1/private/orders/{id}/customer` | `updateOrderCustomer` (line 473) | ORDERS, ORDER_ATTRIBUTE, ORDER_PRODUCT, ORDER_PRODUCT_ATTRIBUTE, ORDER_PRODUCT_DOWNLOAD, ORDER_PRODUCT_PRICE, ORDER_STATUS_HISTORY, ORDER_TOTAL | COUNTRY, MERCHANT_STORE, USERS, ZONE |  | AuthorizationUtils, OrderFacade, OrderFacadeImpl, UserFacade, UserFacadeImpl, OrderService +19 |
-| PUT | `/api/v1/private/orders/{id}/status` | `updateOrderStatus` (line 494) | ORDERS, ORDER_ATTRIBUTE, ORDER_PRODUCT, ORDER_PRODUCT_ATTRIBUTE, ORDER_PRODUCT_DOWNLOAD, ORDER_PRODUCT_PRICE, ORDER_STATUS_HISTORY, ORDER_TOTAL | MERCHANT_STORE, USERS | ApplicationContext | AuthorizationUtils, OrderService, OrderServiceImpl, OrderFacade, OrderFacadeImpl, UserFacade +17 |
+| PUT | `/api/v1/private/orders/{id}/status` | `updateOrderStatus` (line 494) | ORDERS, ORDER_ATTRIBUTE, ORDER_PRODUCT, ORDER_PRODUCT_ATTRIBUTE, ORDER_PRODUCT_DOWNLOAD, ORDER_PRODUCT_PRICE, ORDER_STATUS_HISTORY, ORDER_TOTAL | MERCHANT_STORE, USERS |  | AuthorizationUtils, OrderService, OrderServiceImpl, OrderFacade, OrderFacadeImpl, UserFacade +17 |
 
 ## OrderPaymentApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderPaymentApi.java`
@@ -314,9 +314,9 @@ payment start, capturable orders, transactions, capture and refund.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| POST | `/api/v1/auth/cart/{code}/payment/init` | `init` (line 120) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM, SM_TRANSACTION | CUSTOMER, MERCHANT_CONFIGURATION, MODULE_CONFIGURATION, PRODUCT | Cache | CustomerService, CustomerServiceImpl, ShoppingCartService, ShoppingCartServiceImpl, PersistablePaymentPopulator, PaymentService +33 |
-| POST | `/api/v1/cart/{code}/payment/init` | `init` (line 88) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM, SM_TRANSACTION | MERCHANT_CONFIGURATION, MODULE_CONFIGURATION, PRODUCT | Cache | ShoppingCartService, ShoppingCartServiceImpl, PersistablePaymentPopulator, PaymentService, PaymentServiceImpl, ReadableTransactionPopulator +30 |
-| GET | `/api/v1/private/orders/payment/capturable` | `listCapturableOrders` (line 236) |  | COUNTRY, LANGUAGE, SM_TRANSACTION, ZONE | Cache | OrderFacade, OrderFacadeImpl, OrderService, OrderServiceImpl, LocaleUtils, ReadableOrderPopulator +21 |
+| POST | `/api/v1/auth/cart/{code}/payment/init` | `init` (line 120) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM, SM_TRANSACTION | CUSTOMER, MERCHANT_CONFIGURATION, MODULE_CONFIGURATION, PRODUCT |  | CustomerService, CustomerServiceImpl, ShoppingCartService, ShoppingCartServiceImpl, PersistablePaymentPopulator, PaymentService +33 |
+| POST | `/api/v1/cart/{code}/payment/init` | `init` (line 88) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM, SM_TRANSACTION | MERCHANT_CONFIGURATION, MODULE_CONFIGURATION, PRODUCT |  | ShoppingCartService, ShoppingCartServiceImpl, PersistablePaymentPopulator, PaymentService, PaymentServiceImpl, ReadableTransactionPopulator +30 |
+| GET | `/api/v1/private/orders/payment/capturable` | `listCapturableOrders` (line 236) |  | COUNTRY, LANGUAGE, SM_TRANSACTION, ZONE |  | OrderFacade, OrderFacadeImpl, OrderService, OrderServiceImpl, LocaleUtils, ReadableOrderPopulator +21 |
 | POST | `/api/v1/private/orders/{id}/authorize` | `authorizePayment` (line 353) |  |  |  |  |
 | POST | `/api/v1/private/orders/{id}/capture` | `capturePayment` (line 292) |  |  |  |  |
 | GET | `/api/v1/private/orders/{id}/payment/nextTransaction` | `nextTransaction` (line 183) |  | MERCHANT_STORE, ORDERS, SM_TRANSACTION, USERS |  | AuthorizationUtils, OrderFacade, OrderFacadeImpl, UserFacade, UserFacadeImpl, OrderService +15 |
@@ -329,8 +329,8 @@ shipping quotes for a cart.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| GET | `/api/v1/auth/cart/{code}/shipping` | `shipping` (line 79) | MERCHANT_LOG, SHIPPING_QUOTE, SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | COUNTRY, CUSTOMER, MERCHANT_CONFIGURATION, MODULE_CONFIGURATION, PRODUCT, SHIPING_ORIGIN | ApplicationContext, Cache, KieServices +1 | CustomerService, CustomerServiceImpl, ShoppingCartFacade, ShoppingCartFacadeImpl, OrderFacade, OrderFacadeImpl +52 |
-| POST | `/api/v1/cart/{code}/shipping` | `shipping` (line 190) | MERCHANT_LOG, SHIPPING_QUOTE, SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | COUNTRY, MERCHANT_CONFIGURATION, MODULE_CONFIGURATION, PRODUCT, SHIPING_ORIGIN | ApplicationContext, Cache, KieServices +1 | ShoppingCartFacade, ShoppingCartFacadeImpl, CountryService, CountryServiceImpl, OrderFacade, OrderFacadeImpl +49 |
+| GET | `/api/v1/auth/cart/{code}/shipping` | `shipping` (line 79) | MERCHANT_LOG, SHIPPING_QUOTE, SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | COUNTRY, CUSTOMER, MERCHANT_CONFIGURATION, MODULE_CONFIGURATION, PRODUCT, SHIPING_ORIGIN | KieServices | CustomerService, CustomerServiceImpl, ShoppingCartFacade, ShoppingCartFacadeImpl, OrderFacade, OrderFacadeImpl +52 |
+| POST | `/api/v1/cart/{code}/shipping` | `shipping` (line 190) | MERCHANT_LOG, SHIPPING_QUOTE, SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | COUNTRY, MERCHANT_CONFIGURATION, MODULE_CONFIGURATION, PRODUCT, SHIPING_ORIGIN | KieServices | ShoppingCartFacade, ShoppingCartFacadeImpl, CountryService, CountryServiceImpl, OrderFacade, OrderFacadeImpl +49 |
 
 ## OrderStatusHistoryApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderStatusHistoryApi.java`
@@ -347,8 +347,8 @@ calculates cart and order totals.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| GET | `/api/v1/auth/cart/{id}/total` | `payment` (line 75) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | CUSTOMER, MERCHANT_CONFIGURATION, PRODUCT, SHIPPING_QUOTE, TAX_CLASS, TAX_RATE | ApplicationContext, KieServices | CustomerService, CustomerServiceImpl, ShoppingCartFacade, ShoppingCartFacadeImpl, ShippingQuoteService, ShippingQuoteServiceImpl +39 |
-| GET | `/api/v1/cart/{code}/total` | `calculateTotal` (line 165) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | MERCHANT_CONFIGURATION, PRODUCT, SHIPPING_QUOTE, TAX_CLASS, TAX_RATE | ApplicationContext, KieServices | ShoppingCartFacade, ShoppingCartFacadeImpl, ShippingQuoteService, ShippingQuoteServiceImpl, OrderService, OrderServiceImpl +36 |
+| GET | `/api/v1/auth/cart/{id}/total` | `payment` (line 75) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | CUSTOMER, MERCHANT_CONFIGURATION, PRODUCT, SHIPPING_QUOTE, TAX_CLASS, TAX_RATE | KieServices | CustomerService, CustomerServiceImpl, ShoppingCartFacade, ShoppingCartFacadeImpl, ShippingQuoteService, ShippingQuoteServiceImpl +39 |
+| GET | `/api/v1/cart/{code}/total` | `calculateTotal` (line 165) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | MERCHANT_CONFIGURATION, PRODUCT, SHIPPING_QUOTE, TAX_CLASS, TAX_RATE | KieServices | ShoppingCartFacade, ShoppingCartFacadeImpl, ShippingQuoteService, ShippingQuoteServiceImpl, OrderService, OrderServiceImpl +36 |
 
 ## PaymentApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/payment/PaymentApi.java` — This API is for payment modules configurations. For payment of orders see order
@@ -356,9 +356,9 @@ lists and configures payment modules for a store.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| GET | `/api/v1/private/modules/payment` | `paymentModules` (line 61) |  | MERCHANT_CONFIGURATION, MODULE_CONFIGURATION | Cache | PaymentService, PaymentServiceImpl, ModuleConfigurationService, ModuleConfigurationServiceImpl, MerchantConfigurationService, MerchantConfigurationServiceImpl +6 |
-| POST | `/api/v1/private/modules/payment` | `configure` (line 83) | MERCHANT_CONFIGURATION | MODULE_CONFIGURATION | Cache | PaymentService, PaymentServiceImpl, ModuleConfigurationService, ModuleConfigurationServiceImpl, MerchantConfigurationService, MerchantConfigurationServiceImpl +19 |
-| GET | `/api/v1/private/modules/payment/{code}` | `paymentModule` (line 134) |  | MERCHANT_CONFIGURATION, MODULE_CONFIGURATION | Cache | PaymentService, PaymentServiceImpl, ModuleConfigurationService, ModuleConfigurationServiceImpl, MerchantConfigurationService, MerchantConfigurationServiceImpl +6 |
+| GET | `/api/v1/private/modules/payment` | `paymentModules` (line 61) |  | MERCHANT_CONFIGURATION, MODULE_CONFIGURATION |  | PaymentService, PaymentServiceImpl, ModuleConfigurationService, ModuleConfigurationServiceImpl, MerchantConfigurationService, MerchantConfigurationServiceImpl +6 |
+| POST | `/api/v1/private/modules/payment` | `configure` (line 83) | MERCHANT_CONFIGURATION | MODULE_CONFIGURATION |  | PaymentService, PaymentServiceImpl, ModuleConfigurationService, ModuleConfigurationServiceImpl, MerchantConfigurationService, MerchantConfigurationServiceImpl +19 |
+| GET | `/api/v1/private/modules/payment/{code}` | `paymentModule` (line 134) |  | MERCHANT_CONFIGURATION, MODULE_CONFIGURATION |  | PaymentService, PaymentServiceImpl, ModuleConfigurationService, ModuleConfigurationServiceImpl, MerchantConfigurationService, MerchantConfigurationServiceImpl +6 |
 
 ## ProductApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductApi.java` — API to create, read, update and delete a Product API.
@@ -366,14 +366,14 @@ version 1 product create, update, delete, list and category links.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| POST | `/api/v1/private/product` | `create` (line 102) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_VARIANT | CATEGORY, CATEGORY_DESCRIPTION, LANGUAGE, MANUFACTURER, PRODUCT_TYPE | ApplicationEventPublisher | ProductCommonFacade, ProductCommonFacadeImpl, ProductService, SalesManagerEntityServiceImpl, PersistableProductMapper, ProductServiceImpl +25 |
+| POST | `/api/v1/private/product` | `create` (line 102) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_VARIANT | CATEGORY, CATEGORY_DESCRIPTION, LANGUAGE, MANUFACTURER, PRODUCT_TYPE |  | ProductCommonFacade, ProductCommonFacadeImpl, ProductService, SalesManagerEntityServiceImpl, PersistableProductMapper, ProductServiceImpl +25 |
 | GET | `/api/v1/private/product/unique` | `exists` (line 384) |  | MERCHANT_STORE, PRODUCT_VARIANT |  | ProductCommonFacade, ProductCommonFacadeImpl, ProductService, ProductServiceImpl, ProductRepository |
-| DELETE | `/api/v1/private/product/{id}` | `delete` (line 164) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_REVIEW, PRODUCT_REVIEW_DESCRIPTION, PRODUCT_VARIANT |  | ApplicationEventPublisher | ProductCommonFacade, ProductCommonFacadeImpl, ProductService, SalesManagerEntityServiceImpl, ProductServiceImpl, ProductImageService +10 |
+| DELETE | `/api/v1/private/product/{id}` | `delete` (line 164) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_REVIEW, PRODUCT_REVIEW_DESCRIPTION, PRODUCT_VARIANT |  |  | ProductCommonFacade, ProductCommonFacadeImpl, ProductService, SalesManagerEntityServiceImpl, ProductServiceImpl, ProductImageService +10 |
 | PATCH | `/api/v1/private/product/{id}` | `update` (line 148) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_VARIANT |  |  | ProductCommonFacade, ProductCommonFacadeImpl, ProductService, ProductServiceImpl, PricingService, PricingServiceImpl +4 |
 | PATCH | `/api/v1/private/product/{id}` | `changeProductOrder` (line 482) |  | PRODUCT |  | ProductService, SalesManagerEntityServiceImpl |
-| PUT | `/api/v1/private/product/{id}` | `update` (line 120) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_VARIANT | CATEGORY, CATEGORY_DESCRIPTION, LANGUAGE, MANUFACTURER, PRODUCT_TYPE | ApplicationEventPublisher | ProductCommonFacade, ProductCommonFacadeImpl, ProductService, SalesManagerEntityServiceImpl, PersistableProductMapper, ProductServiceImpl +25 |
-| DELETE | `/api/v1/private/product/{productId}/category/{categoryId}` | `removeProductFromCategory` (line 435) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_VARIANT | CATEGORY, CATEGORY_DESCRIPTION | ApplicationEventPublisher | ProductService, SalesManagerEntityServiceImpl, CategoryService, CategoryServiceImpl, ProductCommonFacade, ProductCommonFacadeImpl +21 |
-| POST | `/api/v1/private/product/{productId}/category/{categoryId}` | `addProductToCategory` (line 396) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_VARIANT | CATEGORY, CATEGORY_DESCRIPTION | ApplicationEventPublisher | ProductService, SalesManagerEntityServiceImpl, CategoryService, CategoryServiceImpl, ProductCommonFacade, ProductCommonFacadeImpl +21 |
+| PUT | `/api/v1/private/product/{id}` | `update` (line 120) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_VARIANT | CATEGORY, CATEGORY_DESCRIPTION, LANGUAGE, MANUFACTURER, PRODUCT_TYPE |  | ProductCommonFacade, ProductCommonFacadeImpl, ProductService, SalesManagerEntityServiceImpl, PersistableProductMapper, ProductServiceImpl +25 |
+| DELETE | `/api/v1/private/product/{productId}/category/{categoryId}` | `removeProductFromCategory` (line 435) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_VARIANT | CATEGORY, CATEGORY_DESCRIPTION |  | ProductService, SalesManagerEntityServiceImpl, CategoryService, CategoryServiceImpl, ProductCommonFacade, ProductCommonFacadeImpl +21 |
+| POST | `/api/v1/private/product/{productId}/category/{categoryId}` | `addProductToCategory` (line 396) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_VARIANT | CATEGORY, CATEGORY_DESCRIPTION |  | ProductService, SalesManagerEntityServiceImpl, CategoryService, CategoryServiceImpl, ProductCommonFacade, ProductCommonFacadeImpl +21 |
 | GET | `/api/v1/product/{friendlyUrl}` | `getByfriendlyUrl` (line 362) |  | PRODUCT, PRODUCT_VARIANT |  | ProductFacade, ProductFacadeImpl, ProductFacadeV2Impl, ProductService, ProductServiceImpl, LocaleUtils +24 |
 | GET | `/api/v1/products` | `list` (line 185) |  | CATEGORY, CATEGORY_DESCRIPTION, PRODUCT |  | CategoryService, CategoryServiceImpl, ProductFacade, ProductFacadeImpl, ProductFacadeV2Impl, CategoryRepository +25 |
 
@@ -383,12 +383,12 @@ version 2 product create, update, read and list.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| POST | `/api/v2/private/product` | `createV2` (line 118) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_OPTION_VALUE, PRODUCT_OPTION_VALUE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_VARIANT | CATEGORY, CATEGORY_DESCRIPTION, LANGUAGE, MANUFACTURER, PRODUCT_OPTION, PRODUCT_TYPE | ApplicationEventPublisher | ProductDefinitionFacade, ProductDefinitionFacadeImpl, ProductService, ProductServiceImpl, PersistableProductDefinitionMapper, ManufacturerService +30 |
-| POST | `/api/v2/private/product/inventory` | `create` (line 93) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_VARIANT | CATEGORY, CATEGORY_DESCRIPTION, LANGUAGE, MANUFACTURER, PRODUCT_TYPE | ApplicationEventPublisher | ProductCommonFacade, ProductCommonFacadeImpl, ProductService, SalesManagerEntityServiceImpl, PersistableProductMapper, ProductServiceImpl +25 |
-| DELETE | `/api/v2/private/product/{id}` | `deleteV2` (line 160) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_REVIEW, PRODUCT_REVIEW_DESCRIPTION, PRODUCT_VARIANT |  | ApplicationEventPublisher | ProductCommonFacade, ProductCommonFacadeImpl, ProductService, SalesManagerEntityServiceImpl, ProductServiceImpl, ProductImageService +10 |
+| POST | `/api/v2/private/product` | `createV2` (line 118) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_OPTION_VALUE, PRODUCT_OPTION_VALUE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_VARIANT | CATEGORY, CATEGORY_DESCRIPTION, LANGUAGE, MANUFACTURER, PRODUCT_OPTION, PRODUCT_TYPE |  | ProductDefinitionFacade, ProductDefinitionFacadeImpl, ProductService, ProductServiceImpl, PersistableProductDefinitionMapper, ManufacturerService +30 |
+| POST | `/api/v2/private/product/inventory` | `create` (line 93) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_VARIANT | CATEGORY, CATEGORY_DESCRIPTION, LANGUAGE, MANUFACTURER, PRODUCT_TYPE |  | ProductCommonFacade, ProductCommonFacadeImpl, ProductService, SalesManagerEntityServiceImpl, PersistableProductMapper, ProductServiceImpl +25 |
+| DELETE | `/api/v2/private/product/{id}` | `deleteV2` (line 160) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_REVIEW, PRODUCT_REVIEW_DESCRIPTION, PRODUCT_VARIANT |  |  | ProductCommonFacade, ProductCommonFacadeImpl, ProductService, SalesManagerEntityServiceImpl, ProductServiceImpl, ProductImageService +10 |
 | GET | `/api/v2/private/product/{id}` | `getV2` (line 146) |  | PRODUCT |  | ProductDefinitionFacade, ProductDefinitionFacadeImpl, ProductService, ProductServiceImpl, ReadableProductDefinitionMapper, ProductRepository +13 |
-| PUT | `/api/v2/private/product/{id}` | `updateV2` (line 134) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_VARIANT | CATEGORY, CATEGORY_DESCRIPTION, LANGUAGE, MANUFACTURER, PRODUCT_TYPE | ApplicationEventPublisher | ProductDefinitionFacade, ProductDefinitionFacadeImpl, ProductService, ProductServiceImpl, PersistableProductDefinitionMapper, ManufacturerService +25 |
-| PATCH | `/api/v2/private/product/{sku}` | `update` (line 310) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_VARIANT |  | ApplicationEventPublisher | ProductCommonFacade, ProductCommonFacadeImpl, ProductService, ProductServiceImpl, ProductRepository, ProductRepositoryImpl +10 |
+| PUT | `/api/v2/private/product/{id}` | `updateV2` (line 134) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_VARIANT | CATEGORY, CATEGORY_DESCRIPTION, LANGUAGE, MANUFACTURER, PRODUCT_TYPE |  | ProductDefinitionFacade, ProductDefinitionFacadeImpl, ProductService, ProductServiceImpl, PersistableProductDefinitionMapper, ManufacturerService +25 |
+| PATCH | `/api/v2/private/product/{sku}` | `update` (line 310) | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_RELATIONSHIP, PRODUCT_VARIANT |  |  | ProductCommonFacade, ProductCommonFacadeImpl, ProductService, ProductServiceImpl, ProductRepository, ProductRepositoryImpl +10 |
 | GET | `/api/v2/product/name/{friendlyUrl}` | `getByfriendlyUrl` (line 180) |  | PRODUCT, PRODUCT_VARIANT |  | ProductFacade, ProductFacadeImpl, ProductFacadeV2Impl, ProductService, ProductServiceImpl, LocaleUtils +24 |
 | GET | `/api/v2/product/{sku}` | `get` (line 338) |  | PRODUCT |  | ProductFacade, ProductFacadeImpl, ProductFacadeV2Impl, ProductService, ProductServiceImpl, ReadableProductPopulator +20 |
 | GET | `/api/v2/products` | `list` (line 268) |  | CATEGORY, CATEGORY_DESCRIPTION, PRODUCT |  | ProductFacade, ProductFacadeImpl, ProductFacadeV2Impl, CategoryService, CategoryServiceImpl, ProductService +25 |
@@ -442,7 +442,7 @@ product image upload, details, list and delete.
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
 | DELETE | `/api/v1/private/product/image/{id}` | `deleteImage` (line 149) | PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION |  |  | ProductImageService, ProductImageServiceImpl, SalesManagerEntityServiceImpl, ProductImageRepository |
-| POST | `/api/v1/private/product/{id}/image` | `uploadImage` (line 82) | PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION | PRODUCT | ApplicationEventPublisher | ProductService, SalesManagerEntityServiceImpl, ProductImageService, ProductImageServiceImpl, ProductFileManagerImpl, CoreConfiguration +2 |
+| POST | `/api/v1/private/product/{id}/image` | `uploadImage` (line 82) | PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION | PRODUCT |  | ProductService, SalesManagerEntityServiceImpl, ProductImageService, ProductImageServiceImpl, ProductFileManagerImpl, CoreConfiguration +2 |
 | DELETE | `/api/v1/private/product/{id}/image/{imageId}` | `deleteImage` (line 173) | PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION |  |  | ProductImageService, ProductImageServiceImpl, SalesManagerEntityServiceImpl, ProductImageRepository |
 | PATCH | `/api/v1/private/product/{id}/image/{imageId}` | `imageDetails` (line 266) | PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION | PRODUCT |  | ProductService, SalesManagerEntityServiceImpl, ProductImageService, ProductImageServiceImpl, ProductImageRepository |
 | GET | `/api/v1/product/{productId}/images` | `images` (line 206) |  | PRODUCT |  | ProductService, SalesManagerEntityServiceImpl, ReadableProductImageMapper, ImageFilePath, AbstractimageFilePath, CloudFilePathUtils +2 |
@@ -515,9 +515,9 @@ product reviews.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| POST | `/api/v1/private/products/{id}/reviews` | `create` (line 48) | PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_REVIEW, PRODUCT_REVIEW_DESCRIPTION | CUSTOMER, LANGUAGE, PRODUCT | ApplicationEventPublisher | ProductReviewService, ProductReviewServiceImpl, ProductCommonFacade, ProductCommonFacadeImpl, ProductReviewRepository, PersistableProductReviewPopulator +12 |
+| POST | `/api/v1/private/products/{id}/reviews` | `create` (line 48) | PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_REVIEW, PRODUCT_REVIEW_DESCRIPTION | CUSTOMER, LANGUAGE, PRODUCT |  | ProductReviewService, ProductReviewServiceImpl, ProductCommonFacade, ProductCommonFacadeImpl, ProductReviewRepository, PersistableProductReviewPopulator +12 |
 | DELETE | `/api/v1/private/products/{id}/reviews/{reviewid}` | `delete` (line 197) | PRODUCT_REVIEW, PRODUCT_REVIEW_DESCRIPTION |  |  | ProductReviewService, SalesManagerEntityServiceImpl, ProductCommonFacade, ProductCommonFacadeImpl |
-| PUT | `/api/v1/private/products/{id}/reviews/{reviewid}` | `update` (line 141) | PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_REVIEW, PRODUCT_REVIEW_DESCRIPTION | CUSTOMER, LANGUAGE, PRODUCT | ApplicationEventPublisher | ProductReviewService, SalesManagerEntityServiceImpl, ProductCommonFacade, ProductCommonFacadeImpl, PersistableProductReviewPopulator, ProductReviewServiceImpl +11 |
+| PUT | `/api/v1/private/products/{id}/reviews/{reviewid}` | `update` (line 141) | PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_REVIEW, PRODUCT_REVIEW_DESCRIPTION | CUSTOMER, LANGUAGE, PRODUCT |  | ProductReviewService, SalesManagerEntityServiceImpl, ProductCommonFacade, ProductCommonFacadeImpl, PersistableProductReviewPopulator, ProductReviewServiceImpl +11 |
 | GET | `/api/v1/product/{id}/reviews` | `getAll` (line 103) |  | PRODUCT, PRODUCT_REVIEW |  | ProductService, SalesManagerEntityServiceImpl, ProductCommonFacade, ProductCommonFacadeImpl, ProductReviewService, ProductReviewServiceImpl +4 |
 
 ## ProductTypeApi
@@ -539,12 +539,12 @@ product variants (SKUs) of a product.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| GET | `/api/v2/private/product/{id}/variant/{sku}/unique` | `exists` (line 114) |  | LANGUAGE, PRODUCT, PRODUCT_VARIANT, USERS | Cache | UserFacade, UserFacadeImpl, ProductVariantFacade, ProductVariantFacadeImpl, LanguageService, LanguageServiceImpl +29 |
+| GET | `/api/v2/private/product/{id}/variant/{sku}/unique` | `exists` (line 114) |  | LANGUAGE, PRODUCT, PRODUCT_VARIANT, USERS |  | UserFacade, UserFacadeImpl, ProductVariantFacade, ProductVariantFacadeImpl, LanguageService, LanguageServiceImpl +29 |
 | DELETE | `/api/v2/private/product/{id}/variant/{variantId}` | `delete` (line 168) | PRODUCT_AVAILABILITY, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_VARIANT |  |  | ProductVariantFacade, ProductVariantFacadeImpl, ProductVariantService, ProductVariantServiceImpl, SalesManagerEntityServiceImpl, ProductVariantRepository |
 | GET | `/api/v2/private/product/{id}/variant/{variantId}` | `get` (line 138) |  | PRODUCT_VARIANT |  | ProductVariantFacade, ProductVariantFacadeImpl, ReadableProductVariantMapper, ProductVariantService, ProductVariantServiceImpl, ProductVariantRepository +10 |
-| PUT | `/api/v2/private/product/{id}/variant/{variantId}` | `update` (line 96) | PRODUCT_AVAILABILITY, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_VARIANT | LANGUAGE, PRODUCT, PRODUCT_VARIATION, USERS | Cache | UserFacade, UserFacadeImpl, ProductVariantFacade, ProductVariantFacadeImpl, LanguageService, LanguageServiceImpl +22 |
+| PUT | `/api/v2/private/product/{id}/variant/{variantId}` | `update` (line 96) | PRODUCT_AVAILABILITY, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_VARIANT | LANGUAGE, PRODUCT, PRODUCT_VARIATION, USERS |  | UserFacade, UserFacadeImpl, ProductVariantFacade, ProductVariantFacadeImpl, LanguageService, LanguageServiceImpl +22 |
 | GET | `/api/v2/private/product/{id}/variants` | `list` (line 155) |  | PRODUCT, PRODUCT_VARIANT |  | ProductVariantFacade, ProductVariantFacadeImpl, ProductFacade, ProductFacadeImpl, ProductFacadeV2Impl, ProductVariantService +18 |
-| POST | `/api/v2/private/product/{productId}/variant` | `create` (line 72) | PRODUCT_AVAILABILITY, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_VARIANT | LANGUAGE, PRODUCT_VARIATION, USERS | Cache | UserFacade, UserFacadeImpl, ProductVariantFacade, ProductVariantFacadeImpl, LanguageService, LanguageServiceImpl +21 |
+| POST | `/api/v2/private/product/{productId}/variant` | `create` (line 72) | PRODUCT_AVAILABILITY, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_VARIANT | LANGUAGE, PRODUCT_VARIATION, USERS |  | UserFacade, UserFacadeImpl, ProductVariantFacade, ProductVariantFacadeImpl, LanguageService, LanguageServiceImpl +21 |
 
 ## ProductVariantGroupApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v2/product/ProductVariantGroupApi.java`
@@ -552,13 +552,13 @@ variant groups and their images.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| POST | `/api/v2/private/product/productVariantGroup` | `create` (line 57) | PRODUCT_AVAILABILITY, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_VARIANT, PRODUCT_VARIANT_GROUP, PRODUCT_VAR_IMAGE, PRODUCT_VAR_IMAGE_DESCRIPTION | LANGUAGE, USERS | Cache | UserFacade, UserFacadeImpl, ProductVariantGroupFacade, ProductVariantGroupFacadeImpl, LanguageService, LanguageServiceImpl +20 |
-| DELETE | `/api/v2/private/product/productVariantGroup/{id}` | `delete` (line 118) | PRODUCT_AVAILABILITY, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_VARIANT, PRODUCT_VARIANT_GROUP, PRODUCT_VAR_IMAGE, PRODUCT_VAR_IMAGE_DESCRIPTION | LANGUAGE, USERS | Cache | UserFacade, UserFacadeImpl, ProductVariantGroupFacade, ProductVariantGroupFacadeImpl, LanguageService, LanguageServiceImpl +15 |
-| GET | `/api/v2/private/product/productVariantGroup/{id}` | `get` (line 98) |  | LANGUAGE, PRODUCT_VARIANT_GROUP, USERS | Cache | UserFacade, UserFacadeImpl, ProductVariantGroupFacade, ProductVariantGroupFacadeImpl, LanguageService, LanguageServiceImpl +20 |
-| PUT | `/api/v2/private/product/productVariantGroup/{id}` | `update` (line 79) | PRODUCT_AVAILABILITY, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_VARIANT, PRODUCT_VARIANT_GROUP, PRODUCT_VAR_IMAGE, PRODUCT_VAR_IMAGE_DESCRIPTION | LANGUAGE, USERS | Cache | UserFacade, UserFacadeImpl, ProductVariantGroupFacade, ProductVariantGroupFacadeImpl, LanguageService, LanguageServiceImpl +20 |
-| POST | `/api/v2/private/product/productVariantGroup/{id}/image` | `addImage` (line 158) | PRODUCT_AVAILABILITY, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_VARIANT, PRODUCT_VARIANT_GROUP, PRODUCT_VAR_IMAGE, PRODUCT_VAR_IMAGE_DESCRIPTION | LANGUAGE, USERS | Cache | UserFacade, UserFacadeImpl, ProductVariantGroupFacade, ProductVariantGroupFacadeImpl, LanguageService, LanguageServiceImpl +15 |
-| DELETE | `/api/v2/private/product/productVariantGroup/{id}/image/{imageId}` | `removeImage` (line 183) | PRODUCT_AVAILABILITY, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_VARIANT, PRODUCT_VARIANT_GROUP, PRODUCT_VAR_IMAGE, PRODUCT_VAR_IMAGE_DESCRIPTION | LANGUAGE, USERS | Cache | UserFacade, UserFacadeImpl, ProductVariantGroupFacade, ProductVariantGroupFacadeImpl, LanguageService, LanguageServiceImpl +16 |
-| GET | `/api/v2/private/product/{id}/productVariantGroup` | `list` (line 136) |  | LANGUAGE, PRODUCT_VARIANT_GROUP, USERS | Cache | UserFacade, UserFacadeImpl, ProductVariantGroupFacade, ProductVariantGroupFacadeImpl, LanguageService, LanguageServiceImpl +21 |
+| POST | `/api/v2/private/product/productVariantGroup` | `create` (line 57) | PRODUCT_AVAILABILITY, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_VARIANT, PRODUCT_VARIANT_GROUP, PRODUCT_VAR_IMAGE, PRODUCT_VAR_IMAGE_DESCRIPTION | LANGUAGE, USERS |  | UserFacade, UserFacadeImpl, ProductVariantGroupFacade, ProductVariantGroupFacadeImpl, LanguageService, LanguageServiceImpl +20 |
+| DELETE | `/api/v2/private/product/productVariantGroup/{id}` | `delete` (line 118) | PRODUCT_AVAILABILITY, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_VARIANT, PRODUCT_VARIANT_GROUP, PRODUCT_VAR_IMAGE, PRODUCT_VAR_IMAGE_DESCRIPTION | LANGUAGE, USERS |  | UserFacade, UserFacadeImpl, ProductVariantGroupFacade, ProductVariantGroupFacadeImpl, LanguageService, LanguageServiceImpl +15 |
+| GET | `/api/v2/private/product/productVariantGroup/{id}` | `get` (line 98) |  | LANGUAGE, PRODUCT_VARIANT_GROUP, USERS |  | UserFacade, UserFacadeImpl, ProductVariantGroupFacade, ProductVariantGroupFacadeImpl, LanguageService, LanguageServiceImpl +20 |
+| PUT | `/api/v2/private/product/productVariantGroup/{id}` | `update` (line 79) | PRODUCT_AVAILABILITY, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_VARIANT, PRODUCT_VARIANT_GROUP, PRODUCT_VAR_IMAGE, PRODUCT_VAR_IMAGE_DESCRIPTION | LANGUAGE, USERS |  | UserFacade, UserFacadeImpl, ProductVariantGroupFacade, ProductVariantGroupFacadeImpl, LanguageService, LanguageServiceImpl +20 |
+| POST | `/api/v2/private/product/productVariantGroup/{id}/image` | `addImage` (line 158) | PRODUCT_AVAILABILITY, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_VARIANT, PRODUCT_VARIANT_GROUP, PRODUCT_VAR_IMAGE, PRODUCT_VAR_IMAGE_DESCRIPTION | LANGUAGE, USERS |  | UserFacade, UserFacadeImpl, ProductVariantGroupFacade, ProductVariantGroupFacadeImpl, LanguageService, LanguageServiceImpl +15 |
+| DELETE | `/api/v2/private/product/productVariantGroup/{id}/image/{imageId}` | `removeImage` (line 183) | PRODUCT_AVAILABILITY, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION, PRODUCT_VARIANT, PRODUCT_VARIANT_GROUP, PRODUCT_VAR_IMAGE, PRODUCT_VAR_IMAGE_DESCRIPTION | LANGUAGE, USERS |  | UserFacade, UserFacadeImpl, ProductVariantGroupFacade, ProductVariantGroupFacadeImpl, LanguageService, LanguageServiceImpl +16 |
+| GET | `/api/v2/private/product/{id}/productVariantGroup` | `list` (line 136) |  | LANGUAGE, PRODUCT_VARIANT_GROUP, USERS |  | UserFacade, UserFacadeImpl, ProductVariantGroupFacade, ProductVariantGroupFacadeImpl, LanguageService, LanguageServiceImpl +21 |
 
 ## ProductVariationApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v2/product/ProductVariationApi.java` — API to manage product variant The flow is the following - create a product definition - create a product variant
@@ -591,9 +591,9 @@ countries, zones, currencies, languages and measures.
 |---|---|---|---|---|---|---|
 | GET | `/api/v1/country` | `getCountry` (line 74) |  | COUNTRY, MERCHANT_STORE |  | StoreFacade, StoreFacadeImpl, CountryFacade, CountryFacadeImpl, MerchantStoreService, MerchantStoreServiceImpl +5 |
 | GET | `/api/v1/currency` | `getCurrency` (line 92) |  | CURRENCY |  | CurrencyFacade, CurrencyService, SalesManagerEntityServiceImpl |
-| GET | `/api/v1/languages` | `getLanguages` (line 62) |  | LANGUAGE | Cache | LanguageFacade, LanguageService, CacheUtils, SalesManagerEntityServiceImpl |
+| GET | `/api/v1/languages` | `getLanguages` (line 62) |  | LANGUAGE |  | LanguageFacade, LanguageService, CacheUtils, SalesManagerEntityServiceImpl |
 | GET | `/api/v1/measures` | `measures` (line 97) |  |  |  |  |
-| GET | `/api/v1/zones` | `getZones` (line 80) |  | MERCHANT_STORE, ZONE | Cache | StoreFacade, StoreFacadeImpl, ZoneFacade, ZoneFacadeImpl, MerchantStoreService, MerchantStoreServiceImpl +6 |
+| GET | `/api/v1/zones` | `getZones` (line 80) |  | MERCHANT_STORE, ZONE |  | StoreFacade, StoreFacadeImpl, ZoneFacade, ZoneFacadeImpl, MerchantStoreService, MerchantStoreServiceImpl +6 |
 
 ## ResetCustomerPasswordApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/customer/ResetCustomerPasswordApi.java`
@@ -601,8 +601,8 @@ customer password reset by emailed token.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| POST | `/api/v1/customer/password/reset/request` | `passwordResetRequest` (line 55) | CUSTOMER, CUSTOMER_ATTRIBUTE | MERCHANT_CONFIGURATION | AmazonSimpleEmailService, ApplicationContext, Configuration +1 | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, DateUtil, FilePathUtils +21 |
-| POST | `/api/v1/customer/{store}/password/{token}` | `changePassword` (line 105) | CUSTOMER, CUSTOMER_ATTRIBUTE |  | PasswordEncoder | CustomerFacade, CustomerFacadeImpl, CustomerService, SalesManagerEntityServiceImpl, CustomerServiceImpl, DateUtil +1 |
+| POST | `/api/v1/customer/password/reset/request` | `passwordResetRequest` (line 55) | CUSTOMER, CUSTOMER_ATTRIBUTE | MERCHANT_CONFIGURATION | AmazonSimpleEmailService, Configuration, JavaMailSender | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, DateUtil, FilePathUtils +21 |
+| POST | `/api/v1/customer/{store}/password/{token}` | `changePassword` (line 105) | CUSTOMER, CUSTOMER_ATTRIBUTE |  |  | CustomerFacade, CustomerFacadeImpl, CustomerService, SalesManagerEntityServiceImpl, CustomerServiceImpl, DateUtil +1 |
 | GET | `/api/v1/customer/{store}/reset/{token}` | `passwordResetVerify` (line 75) |  | CUSTOMER |  | CustomerFacade, CustomerFacadeImpl, CustomerService, CustomerServiceImpl, DateUtil, CustomerRepository |
 
 ## ResetUserPasswordApi
@@ -611,8 +611,8 @@ admin password reset by emailed token.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| POST | `/api/v1/user/password/reset/request` | `passwordResetRequest` (line 57) | USERS | MERCHANT_CONFIGURATION | AmazonSimpleEmailService, ApplicationContext, Configuration +1 | UserFacade, UserFacadeImpl, UserService, UserServiceImpl, DateUtil, FilePathUtils +20 |
-| POST | `/api/v1/user/{store}/password/{token}` | `changePassword` (line 109) | USERS |  | PasswordEncoder | UserFacade, UserFacadeImpl, UserService, SalesManagerEntityServiceImpl, UserServiceImpl, DateUtil +1 |
+| POST | `/api/v1/user/password/reset/request` | `passwordResetRequest` (line 57) | USERS | MERCHANT_CONFIGURATION | AmazonSimpleEmailService, Configuration, JavaMailSender | UserFacade, UserFacadeImpl, UserService, UserServiceImpl, DateUtil, FilePathUtils +20 |
+| POST | `/api/v1/user/{store}/password/{token}` | `changePassword` (line 109) | USERS |  |  | UserFacade, UserFacadeImpl, UserService, SalesManagerEntityServiceImpl, UserServiceImpl, DateUtil +1 |
 | GET | `/api/v1/user/{store}/reset/{token}` | `passwordResetVerify` (line 80) |  | USERS |  | UserFacade, UserFacadeImpl, UserService, UserServiceImpl, DateUtil, UserRepository |
 
 ## RestErrorHandler
@@ -643,7 +643,7 @@ triggers search re-indexing.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| POST | `/api/v1/private/system/search/index` | `contact` (line 51) |  | LANGUAGE, PRODUCT, USERS | Cache, SearchModule | UserFacade, UserFacadeImpl, SearchFacade, SearchFacadeImpl, LanguageService, LanguageServiceImpl +20 |
+| POST | `/api/v1/private/system/search/index` | `contact` (line 51) |  | LANGUAGE, PRODUCT, USERS | SearchModule | UserFacade, UserFacadeImpl, SearchFacade, SearchFacadeImpl, LanguageService, LanguageServiceImpl +20 |
 
 ## SecurityApi
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/security/SecurityApi.java` — Api for managing security
@@ -661,9 +661,9 @@ shipping modules, origin address and packages.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| GET | `/api/v1/private/modules/shipping` | `shippingModules` (line 174) |  | MERCHANT_CONFIGURATION, MODULE_CONFIGURATION | Cache | ShippingService, ShippingServiceImpl, ModuleConfigurationService, ModuleConfigurationServiceImpl, MerchantConfigurationService, MerchantConfigurationServiceImpl +6 |
-| POST | `/api/v1/private/modules/shipping` | `configure` (line 246) | MERCHANT_CONFIGURATION | MODULE_CONFIGURATION | Cache | ShippingService, ShippingServiceImpl, ModuleConfigurationService, ModuleConfigurationServiceImpl, MerchantConfigurationService, MerchantConfigurationServiceImpl +18 |
-| GET | `/api/v1/private/modules/shipping/{code}` | `shippingModule` (line 203) |  | MERCHANT_CONFIGURATION, MODULE_CONFIGURATION | Cache | ShippingService, ShippingServiceImpl, ModuleConfigurationService, ModuleConfigurationServiceImpl, CacheUtils, ModuleConfigurationRepository +6 |
+| GET | `/api/v1/private/modules/shipping` | `shippingModules` (line 174) |  | MERCHANT_CONFIGURATION, MODULE_CONFIGURATION |  | ShippingService, ShippingServiceImpl, ModuleConfigurationService, ModuleConfigurationServiceImpl, MerchantConfigurationService, MerchantConfigurationServiceImpl +6 |
+| POST | `/api/v1/private/modules/shipping` | `configure` (line 246) | MERCHANT_CONFIGURATION | MODULE_CONFIGURATION |  | ShippingService, ShippingServiceImpl, ModuleConfigurationService, ModuleConfigurationServiceImpl, MerchantConfigurationService, MerchantConfigurationServiceImpl +18 |
+| GET | `/api/v1/private/modules/shipping/{code}` | `shippingModule` (line 203) |  | MERCHANT_CONFIGURATION, MODULE_CONFIGURATION |  | ShippingService, ShippingServiceImpl, ModuleConfigurationService, ModuleConfigurationServiceImpl, CacheUtils, ModuleConfigurationRepository +6 |
 | GET | `/api/v1/private/shipping/origin` | `shippingOrigin` (line 66) |  | MERCHANT_STORE, SHIPING_ORIGIN, USERS |  | AuthorizationUtils, ShippingFacade, ShippingFacadeImpl, UserFacade, UserFacadeImpl, ShippingOriginService +12 |
 | POST | `/api/v1/private/shipping/origin` | `saveShippingOrigin` (line 80) | SHIPING_ORIGIN | COUNTRY, MERCHANT_STORE, USERS, ZONE |  | AuthorizationUtils, ShippingFacade, ShippingFacadeImpl, UserFacade, UserFacadeImpl, ShippingOriginService +19 |
 | POST | `/api/v1/private/shipping/package` | `createPackage` (line 123) | MERCHANT_CONFIGURATION | MERCHANT_STORE, USERS |  | AuthorizationUtils, ShippingFacade, ShippingFacadeImpl, UserFacade, UserFacadeImpl, LanguageService +16 |
@@ -680,7 +680,7 @@ shipping countries and expedition settings.
 |---|---|---|---|---|---|---|
 | GET | `/api/v1/private/shipping/expedition` | `expedition` (line 49) |  | MERCHANT_CONFIGURATION, MERCHANT_STORE, USERS |  | AuthorizationUtils, ShippingFacade, ShippingFacadeImpl, UserFacade, UserFacadeImpl, ShippingService +14 |
 | POST | `/api/v1/private/shipping/expedition` | `saveExpedition` (line 74) | MERCHANT_CONFIGURATION | MERCHANT_STORE, USERS |  | AuthorizationUtils, ShippingFacade, ShippingFacadeImpl, UserFacade, UserFacadeImpl, ShippingService +16 |
-| GET | `/api/v1/shipping/country` | `getCountry` (line 65) |  | COUNTRY, MERCHANT_CONFIGURATION | Cache | ShippingFacade, ShippingFacadeImpl, ShippingService, ShippingServiceImpl, MerchantConfigurationService, MerchantConfigurationServiceImpl +6 |
+| GET | `/api/v1/shipping/country` | `getCountry` (line 65) |  | COUNTRY, MERCHANT_CONFIGURATION |  | ShippingFacade, ShippingFacadeImpl, ShippingService, ShippingServiceImpl, MerchantConfigurationService, MerchantConfigurationServiceImpl +6 |
 
 ## ShopErrorController
 `sm-shop/src/main/java/com/salesmanager/shop/store/controller/error/ShopErrorController.java`
@@ -696,13 +696,13 @@ cart create, read, modify, promo and item removal.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| GET | `/api/v1/auth/customer/cart` | `getByCustomer` (line 251) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | CUSTOMER, PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_VARIANT | ThreadLocal | CustomerFacade, CustomerFacadeImpl, ShoppingCartFacade, ShoppingCartFacadeImpl, CustomerService, CustomerServiceImpl +29 |
-| GET | `/api/v1/auth/customer/{id}/cart` | `getByCustomer` (line 218) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | CUSTOMER, PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_VARIANT | ThreadLocal | CustomerService, CustomerServiceImpl, CustomerFacade, CustomerFacadeImpl, ShoppingCartFacade, ShoppingCartFacadeImpl +29 |
-| POST | `/api/v1/cart` | `addToCart` (line 75) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_VARIANT | ThreadLocal | ShoppingCartFacade, ShoppingCartFacadeImpl, ShoppingCartService, ShoppingCartServiceImpl, ShoppingCartCalculationService, ShoppingCartCalculationServiceImpl +24 |
+| GET | `/api/v1/auth/customer/cart` | `getByCustomer` (line 251) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | CUSTOMER, PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_VARIANT |  | CustomerFacade, CustomerFacadeImpl, ShoppingCartFacade, ShoppingCartFacadeImpl, CustomerService, CustomerServiceImpl +29 |
+| GET | `/api/v1/auth/customer/{id}/cart` | `getByCustomer` (line 218) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | CUSTOMER, PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_VARIANT |  | CustomerService, CustomerServiceImpl, CustomerFacade, CustomerFacadeImpl, ShoppingCartFacade, ShoppingCartFacadeImpl +29 |
+| POST | `/api/v1/cart` | `addToCart` (line 75) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_VARIANT |  | ShoppingCartFacade, ShoppingCartFacadeImpl, ShoppingCartService, ShoppingCartServiceImpl, ShoppingCartCalculationService, ShoppingCartCalculationServiceImpl +24 |
 | GET | `/api/v1/cart/{code}` | `getByCode` (line 175) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_VARIANT |  | ShoppingCartFacade, ShoppingCartFacadeImpl, ShoppingCartService, ShoppingCartServiceImpl, ReadableShoppingCartMapper, ShoppingCartRepository +27 |
-| PUT | `/api/v1/cart/{code}` | `modifyCart` (line 87) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_VARIANT | ThreadLocal | ShoppingCartFacade, ShoppingCartFacadeImpl, ShoppingCartService, ShoppingCartServiceImpl, ShoppingCartCalculationService, ShoppingCartCalculationServiceImpl +25 |
-| POST | `/api/v1/cart/{code}/multi` | `modifyCart` (line 149) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_VARIANT | ThreadLocal | ShoppingCartFacade, ShoppingCartFacadeImpl, ShoppingCartService, ShoppingCartServiceImpl, ShoppingCartCalculationService, ShoppingCartCalculationServiceImpl +25 |
-| DELETE | `/api/v1/cart/{code}/product/{sku}` | `deleteCartItem` (line 286) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | PRODUCT_ATTRIBUTE, PRODUCT_VARIANT | ThreadLocal | ShoppingCartFacade, ShoppingCartFacadeImpl, ShoppingCartService, ShoppingCartServiceImpl, ShoppingCartItemRepository, ShoppingCartAttributeRepository +23 |
+| PUT | `/api/v1/cart/{code}` | `modifyCart` (line 87) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_VARIANT |  | ShoppingCartFacade, ShoppingCartFacadeImpl, ShoppingCartService, ShoppingCartServiceImpl, ShoppingCartCalculationService, ShoppingCartCalculationServiceImpl +25 |
+| POST | `/api/v1/cart/{code}/multi` | `modifyCart` (line 149) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_VARIANT |  | ShoppingCartFacade, ShoppingCartFacadeImpl, ShoppingCartService, ShoppingCartServiceImpl, ShoppingCartCalculationService, ShoppingCartCalculationServiceImpl +25 |
+| DELETE | `/api/v1/cart/{code}/product/{sku}` | `deleteCartItem` (line 286) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | PRODUCT_ATTRIBUTE, PRODUCT_VARIANT |  | ShoppingCartFacade, ShoppingCartFacadeImpl, ShoppingCartService, ShoppingCartServiceImpl, ShoppingCartItemRepository, ShoppingCartAttributeRepository +23 |
 | POST | `/api/v1/cart/{code}/promo/{promo}` | `modifyCart` (line 118) | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_VARIANT |  | ShoppingCartFacade, ShoppingCartFacadeImpl, ShoppingCartService, ShoppingCartServiceImpl, SalesManagerEntityServiceImpl, ReadableShoppingCartMapper +27 |
 | POST | `/api/v1/customers/{id}/cart` | `addToCart` (line 204) |  |  |  |  |
 
@@ -712,8 +712,8 @@ older store info and contact endpoints under `/services/public`.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| GET | `/services/public/{store}` | `store` (line 61) |  | LANGUAGE, MERCHANT_STORE | Cache | MerchantStoreService, MerchantStoreServiceImpl, LanguageService, MerchantRepository, CacheUtils, SalesManagerEntityServiceImpl |
-| POST | `/services/public/{store}/contact` | `contact` (line 107) |  | LANGUAGE, MERCHANT_CONFIGURATION, MERCHANT_STORE | AmazonSimpleEmailService, ApplicationContext, Cache +2 | MerchantStoreService, MerchantStoreServiceImpl, LanguageService, LocaleUtils, EmailTemplatesUtils, MerchantRepository +19 |
+| GET | `/services/public/{store}` | `store` (line 61) |  | LANGUAGE, MERCHANT_STORE |  | MerchantStoreService, MerchantStoreServiceImpl, LanguageService, MerchantRepository, CacheUtils, SalesManagerEntityServiceImpl |
+| POST | `/services/public/{store}/contact` | `contact` (line 107) |  | LANGUAGE, MERCHANT_CONFIGURATION, MERCHANT_STORE | AmazonSimpleEmailService, Configuration, JavaMailSender | MerchantStoreService, MerchantStoreServiceImpl, LanguageService, LocaleUtils, EmailTemplatesUtils, MerchantRepository +19 |
 
 ## SystemRESTController
 `sm-shop/src/main/java/com/salesmanager/shop/store/api/v0/system/SystemRESTController.java` — Rest services for the system configuration
@@ -758,15 +758,15 @@ admin user management, enable flag and password.
 
 | verb | path | handler | writes | only reads | reaches external | goes through (nearest first) |
 |---|---|---|---|---|---|---|
-| POST | `/api/v1/private/user` | `create` (line 106) | USERS | LANGUAGE, MERCHANT_STORE, PERMISSION, SM_GROUP | Cache, PasswordEncoder | UserFacade, UserFacadeImpl, LanguageService, LanguageServiceImpl, UserService, UserServiceImpl +18 |
+| POST | `/api/v1/private/user` | `create` (line 106) | USERS | LANGUAGE, MERCHANT_STORE, PERMISSION, SM_GROUP |  | UserFacade, UserFacadeImpl, LanguageService, LanguageServiceImpl, UserService, UserServiceImpl +18 |
 | GET | `/api/v1/private/user/profile` | `getAuthUser` (line 270) |  | USERS |  | UserFacade, UserFacadeImpl, UserService, UserServiceImpl, ReadableUserPopulator, UserRepository +3 |
 | POST | `/api/v1/private/user/unique` | `exists` (line 245) |  | USERS |  | UserFacade, UserFacadeImpl, UserService, UserServiceImpl, ReadableUserPopulator, UserRepository +3 |
-| DELETE | `/api/v1/private/user/{id}` | `delete` (line 222) | USERS | LANGUAGE, MERCHANT_STORE | Cache | UserFacade, UserFacadeImpl, LanguageService, LanguageServiceImpl, UserService, UserServiceImpl +10 |
-| PUT | `/api/v1/private/user/{id}` | `update` (line 134) | USERS | LANGUAGE, MERCHANT_STORE, PERMISSION, SM_GROUP | Cache, PasswordEncoder | UserFacade, UserFacadeImpl, UserService, UserServiceImpl, LanguageService, LanguageServiceImpl +16 |
-| PATCH | `/api/v1/private/user/{id}/enabled` | `updateEnabled` (line 202) | USERS | LANGUAGE, MERCHANT_STORE | Cache | UserFacade, UserFacadeImpl, LanguageService, LanguageServiceImpl, UserService, UserServiceImpl +10 |
-| PATCH | `/api/v1/private/user/{id}/password` | `password` (line 154) | USERS |  | PasswordEncoder | UserFacade, UserFacadeImpl, UserService, UserServiceImpl, SecurityFacade, SecurityFacadeImpl +2 |
-| GET | `/api/v1/private/users` | `list` (line 166) |  | LANGUAGE, MERCHANT_STORE, PERMISSION, USERS | Cache | UserFacade, UserFacadeImpl, LanguageService, LanguageServiceImpl, UserService, UserServiceImpl +12 |
-| GET | `/api/v1/private/users/{id}` | `get` (line 77) |  | LANGUAGE, PERMISSION, USERS | Cache | UserFacade, UserFacadeImpl, LanguageService, LanguageServiceImpl, UserService, UserServiceImpl +8 |
+| DELETE | `/api/v1/private/user/{id}` | `delete` (line 222) | USERS | LANGUAGE, MERCHANT_STORE |  | UserFacade, UserFacadeImpl, LanguageService, LanguageServiceImpl, UserService, UserServiceImpl +10 |
+| PUT | `/api/v1/private/user/{id}` | `update` (line 134) | USERS | LANGUAGE, MERCHANT_STORE, PERMISSION, SM_GROUP |  | UserFacade, UserFacadeImpl, UserService, UserServiceImpl, LanguageService, LanguageServiceImpl +16 |
+| PATCH | `/api/v1/private/user/{id}/enabled` | `updateEnabled` (line 202) | USERS | LANGUAGE, MERCHANT_STORE |  | UserFacade, UserFacadeImpl, LanguageService, LanguageServiceImpl, UserService, UserServiceImpl +10 |
+| PATCH | `/api/v1/private/user/{id}/password` | `password` (line 154) | USERS |  |  | UserFacade, UserFacadeImpl, UserService, UserServiceImpl, SecurityFacade, SecurityFacadeImpl +2 |
+| GET | `/api/v1/private/users` | `list` (line 166) |  | LANGUAGE, MERCHANT_STORE, PERMISSION, USERS |  | UserFacade, UserFacadeImpl, LanguageService, LanguageServiceImpl, UserService, UserServiceImpl +12 |
+| GET | `/api/v1/private/users/{id}` | `get` (line 77) |  | LANGUAGE, PERMISSION, USERS |  | UserFacade, UserFacadeImpl, LanguageService, LanguageServiceImpl, UserService, UserServiceImpl +8 |
 
 ## Other entry points (messages, schedules, startup)
 | kind | detail | handler | writes | only reads | reaches external | goes through (nearest first) |
