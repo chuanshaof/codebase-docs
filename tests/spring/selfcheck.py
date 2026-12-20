@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent  # tests/spring: this file and its mock r
 ROOT = HERE.parents[1]
 CORE = ROOT / 'codebase_docs' / 'core'  # graph -> digest, prompt, docs: same for every stack
 STACK = ROOT / 'codebase_docs' / 'spring'  # repo -> graph for Spring (Java, Kotlin)
-REF = {'architecture.md': 'reference/architecture.md', 'api.md': 'reference/api.md', 'data-model.md': 'reference/data-model.md'}
+REF = {'api.md': 'reference/api.md', 'data-model.md': 'reference/data-model.md'}
 
 
 def read_docs(folder):
@@ -406,11 +406,10 @@ checks = {
         r'## 6\. How the code is organised\n\| Module \| Holds \|\n\|---\|---\|\n\| `shop-orders` \| the order service \|.*## 7\. Key facts\n.*\*\*Next:\*\* \[architecture\]\(1-architecture\.md\)',
         docs['overview.md'], re.S) is not None
         and '## Where each feature lives\n| Feature | API | Logic |\n|---|---|---|\n| Orders | `OrderController` | `OrderServiceImpl` |' in docs['architecture.md']
-        and re.search(r'\*\*Summary\.\*\* ARCH-TEXT\n\n## How a request moves through the code\n.*```\n\n## Follow one request: .*'
-                      r'## Files to open first\nOpen these .*\n1\. \*\*`Order\.java`\*\*: the central entity.*'
-                      r'\*\*Look up while you work:\*\* \[reference/architecture\]\(reference/architecture\.md\).*'
-                      r'# Architecture reference \(every detail\).*## Each layer in detail.*## Where each feature lives.*## Shared concerns\n',
-                      docs['architecture.md'], re.S) is not None
+        and re.search(r'\*\*Summary\.\*\* ARCH-TEXT\n\n## How a request moves through the code\n.*```\n\n\*\*One real request through these boxes:\*\* .*'
+                      r'## Each layer in detail\n.*## Shared concerns\n.*## Where each feature lives\n.*'
+                      r'## Files to open first\nOpen these .*\n\n1\. \*\*`Order\.java`\*\*: the central entity', docs['architecture.md'], re.S) is not None
+        and not (Path(d) / 'docs' / 'reference' / 'architecture.md').exists()
         and '## Where the code breaks its own pattern' not in docs['architecture.md']
         and 'Files to open first' not in docs['overview.md']
         and '## Placing an order\nTrigger: `POST /api/orders` -> `OrderController.create`' in docs['flows.md'] and '```mermaid' in docs['flows.md']
@@ -515,16 +514,16 @@ checks = {
     'docs: the architecture page opens with its sections linked, and gives one line per layer':
         docs['architecture.md'].split('\n')[3] == '**On this page:**'
         and '1. [How a request moves through the code](#how-a-request-moves-through-the-code): ' in docs['architecture.md']
-        and '2. [Follow one request: Placing an order](#follow-one-request-placing-an-order): ' in docs['architecture.md']
+        and '2. [Each layer in detail](#each-layer-in-detail): ' in docs['architecture.md']
         and '## Each layer in detail\n- **Controllers:** take requests in `com.acme.shop.web` and call services.\n' in docs['architecture.md'],
     'docs: shared concerns and pattern breaks are tables to scan, a blank line above each; pattern breaks are with the risks':
         "## Shared concerns\nHandled once for the whole app, not in each feature:\n\n| Concern | How it's done |\n|---|---|\n| Security | None found |" in docs['architecture.md']
         and "## Where the code breaks its own pattern\nPlaces that do not work like the rest of the code: check them before you change them.\n\n"
             "| Where | What's odd |\n|---|---|\n| `OrderController.rounding` | Skips the service. |" in docs['risks.md'],
     'docs: the first flow is walked down the layers by its real calls, one class per box, then the tables it writes':
-        '## Follow one request: Placing an order\n`POST /api/orders` as it moves down the boxes above' in docs['architecture.md']
-        and '1. **Take requests** (controller): `OrderController`\n2. **Business logic** (service): `OrderServiceImpl`\n'
-            '3. **Read and write tables** (repository): `OrderRepository`\n4. **Database**: writes `order_items`, `orders`, `stock`' in docs['architecture.md'],
+        '**One real request through these boxes:** `POST /api/orders` (Placing an order; every step in [flows](3-flows.md)): '
+        '`OrderController` (controller) -> `OrderServiceImpl` (service) -> `OrderRepository` (repository) -> writes `order_items`, `orders`, `stock`.'
+        in docs['architecture.md'],
     'diagrams: a flow with an endpoint trigger gets its call diagram and the tables it writes':
         all(x in flow_diagram_case(mg) for x in ('```mermaid', 'T(["POST /api/orders"])', 'OrderController --> OrderServiceImpl',
                                                   'flow writes: order_items, orders, stock')),

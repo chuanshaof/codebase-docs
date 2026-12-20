@@ -28,8 +28,7 @@ import diagrams  # noqa: E402
 FILES = {'README.md': '0-overview.md', 'architecture.md': '1-architecture.md', 'data-model.md': '2-data-model.md',
          'flows.md': '3-flows.md', 'risks.md': '4-risks.md', 'api.md': '5-api.md', 'integrations.md': '6-integrations.md'}
 READ, LOOKUP = list(FILES)[:5], list(FILES)[5:]
-REF_FILES = {'ref/architecture.md': 'reference/architecture.md', 'ref/api.md': 'reference/api.md',
-             'ref/data-model.md': 'reference/data-model.md'}
+REF_FILES = {'ref/api.md': 'reference/api.md', 'ref/data-model.md': 'reference/data-model.md'}
 NAV_REF = '{nav} | Readable summary of this page: one folder up.'
 NO_ANSWER = '_(No LLM answer yet: run `ask.py --send`, then `docs.py --answer`. The tables below are complete without it.)_'
 
@@ -302,7 +301,8 @@ LAYER_ONE = {'controllers': 'controller', 'services': 'service', 'repositories':
 
 def one_request(G, flows, files, out_dir):
     """The first flow (as flows_md lays it out) the model picked, walked by the script: the first class it meets in each box of the layer
-    picture, in call order, then the tables it writes. Ties the layers together on one real request."""
+    picture, in call order, then the tables it writes, as one line under the picture. Ties the layers together on a real
+    request; the flows page has its steps."""
     title = re.search(r'^## (.+)$', flows, re.M)
     trig = re.search(r'^Trigger.*$', flows, re.M)
     start = trigger_start(G, trig.group(0)) if trig else None
@@ -311,30 +311,29 @@ def one_request(G, flows, files, out_dir):
     box = diagrams.layer_boxes(G)
     weight = diagrams.layer_edges(G, box)  # how much the whole code goes from one box to another: the main path
     order = ['controllers', 'services', 'repositories']
-    calls = Counter()
+    calls = defaultdict(list)  # (class, class it calls) -> the methods called
     for mid, d, c, nxt_steps, _ in walk(G, start, 6):
         for e, nxt, nc in nxt_steps:
             if c in box and nc in box and box[c] != box[nc]:
-                calls[(c, nc)] += 1
+                calls[(c, nc)].append(nxt)
+    writes = lambda ms: len({t for m in set(ms) for t in reach(G, m)[0]})  # the class doing the request's main work writes most
     cur, seen, steps = G.methods[start]['type'], set(), []
     while cur in box and box[cur] not in seen:
         seen.add(box[cur])
         mod, layer = box[cur]
         f = G.nodes[cur].get('file')
-        steps.append(f"{len(steps) + 1}. **{diagrams.ROLE_JOB[layer].capitalize()}** ({LAYER_ONE[layer]}{', ' + mod if mod else ''}): "
-                     + (linked(f, out_dir).replace(f'`{f}`', f'`{G.tname(cur)}`') if f else f'`{G.tname(cur)}`'))
-        nxt = [(weight[(box[cur], box[b])], n, b) for (a, b), n in calls.items()
+        steps.append(f"`{G.tname(cur)}` ({LAYER_ONE[layer]}{', ' + mod if mod else ''})")
+        nxt = [(weight[(box[cur], box[b])], writes(ms), len(ms), b) for (a, b), ms in calls.items()
                if a == cur and box[b] not in seen and order.index(box[b][1]) >= order.index(layer)]  # down, never back up
-        cur = max(nxt, key=lambda x: x[:2])[2] if nxt else None
+        cur = max(nxt, key=lambda x: x[:3])[3] if nxt else None
     if not steps:
         return []
     e = G.methods[start]['entry']
     wr = reach(G, start)[0]
-    return ([f"## Follow one request: {title.group(1).strip() if title else G.methods[start]['name']}",
-             f"`{e['verb']} {e['path']}` as it moves down the boxes above, one class per box (traced from the code; "
-             f"the whole flow is in [flows](flows.md))." if e['kind'] == 'http' else
-             'One entry point as it moves down the boxes above, one class per box (traced from the code).', '']
-            + steps + ([f"{len(steps) + 1}. **Database**: writes " + ', '.join(f'`{x}`' for x in wr[:6]) + (f' +{len(wr) - 6}' if len(wr) > 6 else '')] if wr else []) + [''])
+    name = title.group(1).strip() if title else G.methods[start]['name']
+    trig = f"`{e['verb']} {e['path']}`" if e['kind'] == 'http' else f"`{G.tname(G.methods[start]['type'])}.{G.methods[start]['name']}`"
+    return [f"**One real request through these boxes:** {trig} ({name}; every step in [flows](flows.md)): "
+            + ' -> '.join(steps + ([f"writes {short([f'`{x}`' for x in wr], 6)}"] if wr else [])) + '.', '']
 
 
 def short(items, n=4):
@@ -519,8 +518,7 @@ def feature_table(G, pairs):
     return out
 
 
-ARCH_PARTS = {'How a request moves': 'the big picture of the layers a request passes through, and the modules they sit in',
-              'Follow one request': 'one real request, class by class, down those layers',
+ARCH_PARTS = {'How a request moves': 'the big picture: the layers a request passes through, the modules they sit in, and one real request',
               'Files to open first': 'where to start reading the code',
               'Each layer in detail': 'what each layer does, where it lives, and the rule to know there',
               'Where each feature lives': 'which classes hold each feature',
@@ -557,20 +555,17 @@ def where_table(items, head):
 
 
 def architecture_md(ans, files, out_dir, G, diagram=()):
-    """The page read in order: the picture, one request walked through, the files to open. The parts looked up while
-    working are in arch_reference_md."""
     out = [f"**Summary.** {ans['architecture.summary']}", ''] if ans.get('architecture.summary') else []
     out += list(diagram)  # the picture before the text that explains it
     out += one_request(G, flows_md(ans['flows']) if ans.get('flows') else '', files, out_dir)
-    if ans.get('overview.start_files'):  # code names start on this page, so the files to open first do too
-        out += ['## Files to open first', 'Open these to get your bearings before reading further:'] + \
-            start_list(ans['overview.start_files'], files, out_dir) + ['']
-    if len(out) <= len(diagram):
-        return ''
-    if arch_reference_md(ans, G):
-        out += ['**Look up while you work:** [reference/architecture](reference/architecture.md): each layer in detail, '
-                'where each feature lives, and shared concerns (security, errors, caching...).']
-    return '\n'.join(contents(out, ARCH_PARTS) + out).strip()
+    out += sections([
+        ('Each layer in detail', None, bold_pairs(ans.get('architecture.layers') or [])),
+        ('Shared concerns', 'Handled once for the whole app, not in each feature:',
+         pair_table(ans.get('architecture.cross_cutting') or [], ('Concern', "How it's done"))),
+        ('Where each feature lives', None, feature_table(G, ans.get('architecture.feature_map') or [])),
+        ('Files to open first', 'Open these to get your bearings in the code:',
+         start_list(ans['overview.start_files'], files, out_dir) if ans.get('overview.start_files') else [])])
+    return '\n'.join(contents(out, ARCH_PARTS) + out).strip() if len(out) > len(diagram) else ''
 
 
 def sections(parts):
@@ -580,16 +575,6 @@ def sections(parts):
         if body:
             out += [f'## {title}'] + ([lead, ''] if lead else []) + body + ['']  # a table needs a blank line above it
     return out
-
-
-def arch_reference_md(ans, G):
-    """The architecture parts looked up while working, not read in order."""
-    out = sections([
-        ('Each layer in detail', None, bold_pairs(ans.get('architecture.layers') or [])),
-        ('Where each feature lives', None, feature_table(G, ans.get('architecture.feature_map') or [])),
-        ('Shared concerns', 'Handled once for the whole app, not in each feature:',
-         pair_table(ans.get('architecture.cross_cutting') or [], ('Concern', "How it's done")))])
-    return contents(out, ARCH_PARTS) + out if out else []
 
 
 def pattern_breaks_md(ans):
@@ -712,8 +697,6 @@ def main():
             'build module; arrows are calls found in the code.', ''] + lay + [''] + notes + ([''] if notes else [])) if lay else []
     arch = architecture_md(ans, files, out, G, lay)
     written['architecture.md'] = ['# Architecture', nav, '', arch or '\n'.join([NO_ANSWER, ''] + lay).strip()]
-    written['ref/architecture.md'] = ['# Architecture reference (every detail)', NAV_REF.format(nav=nav), ''] + (
-        arch_reference_md(ans, G) or [NO_ANSWER])
     written['flows.md'] = ['# Key flows', nav, '', 'Table and entity names are explained in [data-model](data-model.md).', '', flows_with_diagrams(G, flows_md(ans['flows'])) if ans.get('flows') else NO_ANSWER,
                            '', '_Every entry point with the data and systems it reaches is listed in [api](api.md)._']
 
