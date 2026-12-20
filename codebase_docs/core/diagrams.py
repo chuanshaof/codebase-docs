@@ -102,7 +102,8 @@ def handoffs(G, chain, box, one, writes):
         return ', '.join(ts[:n]) + (', ...' if len(ts) > n else '')
 
     ids = [f'P{i}' for i in range(len(chain))]
-    out = ['sequenceDiagram', '  participant U as caller']
+    out = ["%%{init: {'sequence': {'mirrorActors': false}}}%%", 'sequenceDiagram',  # names on top only, not again below
+           '  participant U as caller']
     for pid, (t, _) in zip(ids, chain):
         mod, layer = box[t]
         out.append(f"  participant {pid} as {esc(G.tname(t))} ({one[layer]}{', ' + mod if mod else ''})")

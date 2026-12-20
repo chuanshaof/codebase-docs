@@ -39,6 +39,7 @@ flowchart TD
 **One real request: what each layer hands the next** (Checkout of a cart; types from the code, every step in [flows](3-flows.md)):
 
 ```mermaid
+%%{init: {'sequence': {'mirrorActors': false}}}%%
 sequenceDiagram
   participant U as caller
   participant P0 as OrderApi (controller, sm-shop)

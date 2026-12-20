@@ -522,6 +522,7 @@ checks = {
             "| Where | What's odd |\n|---|---|\n| `OrderController.rounding` | Skips the service. |" in docs['risks.md'],
     'docs: the first flow is walked down the layers by its real calls, drawn as what each layer hands the next and gets back':
         '**One real request: what each layer hands the next** (Placing an order; types from the code, every step in [flows](3-flows.md)):' in docs['architecture.md']
+        and "```mermaid\n%%{init: {'sequence': {'mirrorActors': false}}}%%\nsequenceDiagram\n" in docs['architecture.md']
         and '  participant P0 as OrderController (controller)\n  participant P1 as OrderServiceImpl (service)\n'
             '  participant P2 as OrderRepository (repository)\n  participant DB as database\n'
             '  U->>P0: POST /api/orders + CreateOrderRequest (API model)\n  P0->>P1: placeOrder(CreateOrderRequest (API model))\n'
