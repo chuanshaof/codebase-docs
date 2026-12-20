@@ -58,6 +58,7 @@ flowchart LR
 ## 7. Key facts
 - Analysed: commit 6a4a0a65a340 on HEAD (2025-03-23). Versions: Java 11, Spring Boot 2.5.12.
 - Activity: no commits in the 12 months before this analysis ran. Tests: 37 test classes.
+- Database (from config files): H2 (tests, docker profile); MySQL (cloud profile, dependency profile, gcp profile, local profile, mysql profile)
 - 1204 source files (Java), 114489 lines, 1193 types (tests excluded).
 - 313 HTTP endpoints in 56 controllers, 2 other entry points (1 event, 1 main): see [api](5-api.md).
 - 92 entities (JPA): see [data-model](2-data-model.md).

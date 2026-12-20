@@ -3445,6 +3445,43 @@
    "readme": "README.md"
   }
  ],
+ "databases": [
+  {
+   "name": "H2",
+   "where": "tests",
+   "file": "sm-core/src/test/resources/database.properties"
+  },
+  {
+   "name": "MySQL",
+   "where": "cloud profile",
+   "file": "sm-shop/src/main/resources/profiles/cloud/database.properties"
+  },
+  {
+   "name": "MySQL",
+   "where": "dependency profile",
+   "file": "sm-shop/src/main/resources/profiles/dependency/database.properties"
+  },
+  {
+   "name": "H2",
+   "where": "docker profile",
+   "file": "sm-shop/src/main/resources/profiles/docker/database.properties"
+  },
+  {
+   "name": "MySQL",
+   "where": "gcp profile",
+   "file": "sm-shop/src/main/resources/profiles/gcp/database.properties"
+  },
+  {
+   "name": "MySQL",
+   "where": "local profile",
+   "file": "sm-shop/src/main/resources/profiles/local/database.properties"
+  },
+  {
+   "name": "MySQL",
+   "where": "mysql profile",
+   "file": "sm-shop/src/main/resources/profiles/mysql/database.properties"
+  }
+ ],
  "config_keys": {
   "sm-shop/src/test/resources/application-test.properties": [
    "server.port",
@@ -266516,12 +266553,6 @@
   },
   {
    "src": "com.salesmanager.shop.store.facade.catalog.CatalogFacadeImpl",
-   "dst": "com.salesmanager.core.model.catalog.catalog.CatalogCategoryEntry",
-   "kind": "has_field",
-   "detail": "persistableCatalogEntryMapper"
-  },
-  {
-   "src": "com.salesmanager.shop.store.facade.catalog.CatalogFacadeImpl",
    "dst": "com.salesmanager.shop.mapper.Mapper",
    "kind": "has_field",
    "detail": "persistableCatalogEntryMapper"
@@ -266529,6 +266560,12 @@
   {
    "src": "com.salesmanager.shop.store.facade.catalog.CatalogFacadeImpl",
    "dst": "com.salesmanager.shop.model.catalog.catalog.PersistableCatalogCategoryEntry",
+   "kind": "has_field",
+   "detail": "persistableCatalogEntryMapper"
+  },
+  {
+   "src": "com.salesmanager.shop.store.facade.catalog.CatalogFacadeImpl",
+   "dst": "com.salesmanager.core.model.catalog.catalog.CatalogCategoryEntry",
    "kind": "has_field",
    "detail": "persistableCatalogEntryMapper"
   },
