@@ -86,6 +86,43 @@ def layers(G, database=''):
     return fence(out)
 
 
+def handoffs(G, chain, box, one, writes):
+    """One request as a sequence: each layer calls the next with the types it hands over, the database writes, and
+    the declared return types going back. chain = [(class, method called on it)], the entry method first."""
+    kind = {}
+    for t in G.types.values():
+        kind.setdefault(t['name'], 'entity' if t.get('role') == 'entity' else 'API model' if t.get('role') == 'other' else '')
+
+    def typ(raw):  # List<ShoppingCartItem> -> ShoppingCartItem (entity); String -> None: only the project's own types
+        names = [w for w in re.findall(r'\w+', raw or '') if w in kind]
+        return f"{names[-1]} ({kind[names[-1]]})" if names and kind[names[-1]] else names[-1] if names else None
+
+    def args(mid, n=2):
+        ts = [x for x in (typ(t) for _, t in G.methods[mid].get('params', [])) if x]
+        return ', '.join(ts[:n]) + (', ...' if len(ts) > n else '')
+
+    ids = [f'P{i}' for i in range(len(chain))]
+    out = ['sequenceDiagram', '  participant U as caller']
+    for pid, (t, _) in zip(ids, chain):
+        mod, layer = box[t]
+        out.append(f"  participant {pid} as {esc(G.tname(t))} ({one[layer]}{', ' + mod if mod else ''})")
+    if writes:
+        out.append('  participant DB as database')
+    e = G.methods[chain[0][1]]['entry']
+    trig = f"{e['verb']} {e['path']}" if e['kind'] == 'http' else e['kind']
+    out.append(f"  U->>P0: {esc(trig)}" + (f" + {esc(args(chain[0][1], 1))}" if args(chain[0][1], 1) else ''))
+    for i in range(1, len(chain)):
+        mid = chain[i][1]
+        out.append(f"  {ids[i - 1]}->>{ids[i]}: {esc(G.methods[mid]['name'])}({esc(args(mid))})")
+    if writes:
+        out.append(f"  {ids[-1]}->>DB: writes {esc(', '.join(writes[:4]))}{', ...' if len(writes) > 4 else ''}")
+    for i in range(len(chain) - 1, -1, -1):
+        r = typ(G.methods[chain[i][1]].get('returns'))
+        if r:
+            out.append(f"  {ids[i]}-->>{'U' if i == 0 else ids[i - 1]}: {esc(r)}")
+    return fence(out)
+
+
 def flow(G, start, walk_fn, reach_fn, path_fn, cap=8):
     """One entry point: the first classes it goes through, the calls between them, and the tables it writes."""
     kinds = {n['name']: n.get('type_kind') for n in G.nodes.values() if n.get('kind') == 'type'}

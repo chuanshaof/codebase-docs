@@ -406,7 +406,7 @@ checks = {
         r'## 6\. How the code is organised\n\| Module \| Holds \|\n\|---\|---\|\n\| `shop-orders` \| the order service \|.*## 7\. Key facts\n.*\*\*Next:\*\* \[architecture\]\(1-architecture\.md\)',
         docs['overview.md'], re.S) is not None
         and '## Where each feature lives\n| Feature | API | Logic |\n|---|---|---|\n| Orders | `OrderController` | `OrderServiceImpl` |' in docs['architecture.md']
-        and re.search(r'\*\*Summary\.\*\* ARCH-TEXT\n\n## How a request moves through the code\n.*```\n\n\*\*One real request through these boxes:\*\* .*'
+        and re.search(r'\*\*Summary\.\*\* ARCH-TEXT\n\n## How a request moves through the code\n.*```\n\n\*\*One real request: what each layer hands the next\*\* .*'
                       r'## Each layer in detail\n.*## Shared concerns\n.*## Where each feature lives\n.*'
                       r'## Files to open first\nOpen these .*\n\n1\. \*\*`Order\.java`\*\*: the central entity', docs['architecture.md'], re.S) is not None
         and not (Path(d) / 'docs' / 'reference' / 'architecture.md').exists()
@@ -520,10 +520,12 @@ checks = {
         "## Shared concerns\nHandled once for the whole app, not in each feature:\n\n| Concern | How it's done |\n|---|---|\n| Security | None found |" in docs['architecture.md']
         and "## Where the code breaks its own pattern\nPlaces that do not work like the rest of the code: check them before you change them.\n\n"
             "| Where | What's odd |\n|---|---|\n| `OrderController.rounding` | Skips the service. |" in docs['risks.md'],
-    'docs: the first flow is walked down the layers by its real calls, one class per box, then the tables it writes':
-        '**One real request through these boxes:** `POST /api/orders` (Placing an order; every step in [flows](3-flows.md)): '
-        '`OrderController` (controller) -> `OrderServiceImpl` (service) -> `OrderRepository` (repository) -> writes `order_items`, `orders`, `stock`.'
-        in docs['architecture.md'],
+    'docs: the first flow is walked down the layers by its real calls, drawn as what each layer hands the next and gets back':
+        '**One real request: what each layer hands the next** (Placing an order; types from the code, every step in [flows](3-flows.md)):' in docs['architecture.md']
+        and '  participant P0 as OrderController (controller)\n  participant P1 as OrderServiceImpl (service)\n'
+            '  participant P2 as OrderRepository (repository)\n  participant DB as database\n'
+            '  U->>P0: POST /api/orders + CreateOrderRequest (API model)\n  P0->>P1: placeOrder(CreateOrderRequest (API model))\n'
+            '  P1->>P2: save()\n  P2->>DB: writes order_items, orders, stock\n  P1-->>P0: Order (entity)\n  P0-->>U: Order (entity)\n```' in docs['architecture.md'],
     'diagrams: a flow with an endpoint trigger gets its call diagram and the tables it writes':
         all(x in flow_diagram_case(mg) for x in ('```mermaid', 'T(["POST /api/orders"])', 'OrderController --> OrderServiceImpl',
                                                   'flow writes: order_items, orders, stock')),

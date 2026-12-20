@@ -301,8 +301,8 @@ LAYER_ONE = {'controllers': 'controller', 'services': 'service', 'repositories':
 
 def one_request(G, flows, files, out_dir):
     """The first flow (as flows_md lays it out) the model picked, walked by the script: the first class it meets in each box of the layer
-    picture, in call order, then the tables it writes, as one line under the picture. Ties the layers together on a real
-    request; the flows page has its steps."""
+    picture, in call order, the method each one calls on the next, and the tables it writes, drawn as the handoffs between
+    layers. Ties the layers together on a real request; the flows page has its steps."""
     title = re.search(r'^## (.+)$', flows, re.M)
     trig = re.search(r'^Trigger.*$', flows, re.M)
     start = trigger_start(G, trig.group(0)) if trig else None
@@ -317,23 +317,20 @@ def one_request(G, flows, files, out_dir):
             if c in box and nc in box and box[c] != box[nc]:
                 calls[(c, nc)].append(nxt)
     writes = lambda ms: len({t for m in set(ms) for t in reach(G, m)[0]})  # the class doing the request's main work writes most
-    cur, seen, steps = G.methods[start]['type'], set(), []
+    cur, seen, chain = G.methods[start]['type'], set(), [(G.methods[start]['type'], start)]
     while cur in box and box[cur] not in seen:
         seen.add(box[cur])
-        mod, layer = box[cur]
-        f = G.nodes[cur].get('file')
-        steps.append(f"`{G.tname(cur)}` ({LAYER_ONE[layer]}{', ' + mod if mod else ''})")
         nxt = [(weight[(box[cur], box[b])], writes(ms), len(ms), b) for (a, b), ms in calls.items()
-               if a == cur and box[b] not in seen and order.index(box[b][1]) >= order.index(layer)]  # down, never back up
-        cur = max(nxt, key=lambda x: x[:3])[3] if nxt else None
-    if not steps:
-        return []
+               if a == cur and box[b] not in seen and order.index(box[b][1]) >= order.index(box[cur][1])]  # down, never back up
+        if not nxt:
+            break
+        cur = max(nxt, key=lambda x: x[:3])[3]
+        chain.append((cur, max(set(calls[(chain[-1][0], cur)]), key=lambda m: (writes([m]), m))))  # the method doing the most
     e = G.methods[start]['entry']
     wr = reach(G, start)[0]
     name = title.group(1).strip() if title else G.methods[start]['name']
-    trig = f"`{e['verb']} {e['path']}`" if e['kind'] == 'http' else f"`{G.tname(G.methods[start]['type'])}.{G.methods[start]['name']}`"
-    return [f"**One real request through these boxes:** {trig} ({name}; every step in [flows](flows.md)): "
-            + ' -> '.join(steps + ([f"writes {short([f'`{x}`' for x in wr], 6)}"] if wr else [])) + '.', '']
+    return ['**One real request: what each layer hands the next** (' + name + '; types from the code, every step in '
+            '[flows](flows.md)):', ''] + diagrams.handoffs(G, chain, box, LAYER_ONE, wr) + ['']
 
 
 def short(items, n=4):
