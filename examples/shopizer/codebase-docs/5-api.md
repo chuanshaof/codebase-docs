@@ -23,7 +23,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Category
 10 endpoints in CategoryApi.
-- **CategoryApi**: lists, creates, updates, moves and deletes categories.
+- **CategoryApi**: public category browsing and admin category create, update, move, delete.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -40,8 +40,8 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Configurations
 4 endpoints in CacheApi, ConfigurationsApi.
-- **CacheApi**: clears cached entries for one store.
-- **ConfigurationsApi**: lists and creates payment and shipping configurations; digest shows no logic behind them.
+- **CacheApi**: clears a store's cache entries.
+- **ConfigurationsApi**: lists and creates payment and shipping configurations; handlers show no logic.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -52,8 +52,8 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Content
 30 endpoints in ContentAdministrationApi, ContentApi.
-- **ContentAdministrationApi**: browses, uploads, renames, removes and downloads content files and images.
-- **ContentApi**: manages content pages, boxes and uploaded files.
+- **ContentAdministrationApi**: content file browser: list, upload, rename, remove, download images.
+- **ContentApi**: CMS pages, boxes and files, public reads and admin edits.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -91,10 +91,10 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 ## Customer
 24 endpoints in AuthenticateCustomerApi, CustomerApi, CustomerNewsletterApi, CustomerReviewApi, ResetCustomerPasswordApi.
 - **AuthenticateCustomerApi**: customer login, registration, token refresh and password change.
-- **CustomerApi**: admin and self-service customer create, read, update, delete and addresses.
-- **CustomerNewsletterApi**: subscribes and unsubscribes emails to the newsletter.
-- **CustomerReviewApi**: creates, updates, deletes and lists reviews about customers.
-- **ResetCustomerPasswordApi**: customer password reset request, verification and change.
+- **CustomerApi**: admin and self-service customer profile, address and delete.
+- **CustomerNewsletterApi**: newsletter subscribe, update and unsubscribe.
+- **CustomerReviewApi**: reviews written about customers.
+- **ResetCustomerPasswordApi**: customer password reset request, verify and change.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -125,7 +125,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Default
 1 endpoints in DefaultController.
-- **DefaultController**: returns application version and build timestamp at `/`.
+- **DefaultController**: returns application version and build time at the root URL.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -141,7 +141,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Exception
 6 endpoints in RestErrorHandler.
-- **RestErrorHandler**: maps exceptions to HTTP status codes and JSON error bodies.
+- **RestErrorHandler**: turns exceptions into JSON error responses with HTTP status.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -154,7 +154,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Files
 2 endpoints in FilesController.
-- **FilesController**: serves static files and protected digital product downloads.
+- **FilesController**: serves static store files and protected digital product downloads.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -163,7 +163,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Images
 4 endpoints in ImagesController.
-- **ImagesController**: serves product, logo and content images, with a placeholder fallback.
+- **ImagesController**: serves product and store images, with a placeholder when missing.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -174,7 +174,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Marketplace
 3 endpoints in MarketPlaceApi.
-- **MarketPlaceApi**: marketplace info, store signup and signup verification.
+- **MarketPlaceApi**: marketplace view of a store and store signup.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -184,7 +184,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Merchant store
 15 endpoints in MerchantStoreApi.
-- **MerchantStoreApi**: creates and manages stores, child stores, branding and logo.
+- **MerchantStoreApi**: create, update and list stores, child stores, branding and logo.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -206,10 +206,10 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Order
 23 endpoints in OrderApi, OrderPaymentApi, OrderShippingApi, OrderStatusHistoryApi, OrderTotalApi.
-- **OrderApi**: checkout, order lists and details, customer and status changes.
-- **OrderPaymentApi**: payment init, capturable orders, transactions, capture and refund.
+- **OrderApi**: checkout, customer order list, admin order list, status and customer updates.
+- **OrderPaymentApi**: payment init, capturable orders, transactions, authorize, capture, refund.
 - **OrderShippingApi**: shipping quotes for a cart.
-- **OrderStatusHistoryApi**: reads and adds order status history entries.
+- **OrderStatusHistoryApi**: lists and adds order status history entries.
 - **OrderTotalApi**: calculates cart and order totals.
 
 | endpoint | changes | handler |
@@ -250,21 +250,21 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Product
 110 endpoints in ProductApi, ProductApiV2, ProductAttributeOptionApi, ProductGroupApi, ProductImageApi, ProductInventoryApi, ProductManufacturerApi, ProductPriceApi, ProductPropertySetApi, ProductRelationshipApi, ProductReviewApi, ProductTypeApi, ProductVariantApi, ProductVariantGroupApi, ProductVariationApi.
-- **ProductApi**: v1 product create, update, delete, list and category links.
-- **ProductApiV2**: v2 product create, read, update, delete and listing.
-- **ProductAttributeOptionApi**: manages product options, option values and product attributes.
-- **ProductGroupApi**: manages product groups and product membership in them.
-- **ProductImageApi**: uploads, updates, lists and deletes product images.
-- **ProductInventoryApi**: manages product inventory (availability) records.
-- **ProductManufacturerApi**: manages manufacturers and lists them by store or category.
-- **ProductPriceApi**: manages prices per product or inventory record.
-- **ProductPropertySetApi**: manages property sets, stored as product option sets.
-- **ProductRelationshipApi**: lists related products.
-- **ProductReviewApi**: creates, updates, deletes and lists product reviews.
-- **ProductTypeApi**: manages product types.
-- **ProductVariantApi**: manages variants (SKUs) of a product.
-- **ProductVariantGroupApi**: manages variant groups and their images.
-- **ProductVariationApi**: manages variations and calculates a variant from choices.
+- **ProductApi**: version 1 product create, update, delete, list and category links.
+- **ProductApiV2**: version 2 product endpoints using variants.
+- **ProductAttributeOptionApi**: product options, option values and product attributes.
+- **ProductGroupApi**: product groups such as featured items.
+- **ProductImageApi**: upload, update, list and delete product images.
+- **ProductInventoryApi**: stock records per product or SKU.
+- **ProductManufacturerApi**: manufacturer create, read, update, delete and lists.
+- **ProductPriceApi**: prices per product or inventory record.
+- **ProductPropertySetApi**: option sets (property sets) tied to product types.
+- **ProductRelationshipApi**: related products for a product.
+- **ProductReviewApi**: product reviews by customers.
+- **ProductTypeApi**: product type definitions.
+- **ProductVariantApi**: variants (SKUs) of a product.
+- **ProductVariantGroupApi**: groups of variants sharing images.
+- **ProductVariationApi**: option-value combinations and variant price calculation.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -381,7 +381,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## References
 5 endpoints in ReferencesApi.
-- **ReferencesApi**: lists countries, zones, currencies, languages and measures.
+- **ReferencesApi**: countries, zones, currencies, languages and measures.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -402,7 +402,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Security
 3 endpoints in SecurityApi.
-- **SecurityApi**: lists permission groups and permissions.
+- **SecurityApi**: lists groups and permissions.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -412,7 +412,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Shipping
 13 endpoints in ShippingConfigurationApi, ShippingExpeditionApi.
-- **ShippingConfigurationApi**: shipping modules, origin and package configuration.
+- **ShippingConfigurationApi**: shipping modules, origin and package definitions.
 - **ShippingExpeditionApi**: shipping expedition settings and ship-to countries.
 
 | endpoint | changes | handler |
@@ -433,7 +433,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Shopping cart
 9 endpoints in ShoppingCartApi.
-- **ShoppingCartApi**: creates, reads, modifies carts and removes cart items.
+- **ShoppingCartApi**: create, read, modify carts and remove items.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -449,11 +449,11 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## System
 8 endpoints in ContactApi, OptinApi, PublicConfigsApi, SearchToolsApi, SystemRESTController.
-- **ContactApi**: sends the storefront contact form email.
-- **OptinApi**: creates opt-in definitions such as newsletters.
-- **PublicConfigsApi**: returns public store configuration flags.
+- **ContactApi**: sends the public contact form as an email.
+- **OptinApi**: creates opt-in (consent) definitions.
+- **PublicConfigsApi**: public store configuration for the front end.
 - **SearchToolsApi**: triggers search re-indexing.
-- **SystemRESTController**: system endpoints for integration modules and opt-ins.
+- **SystemRESTController**: older system endpoints for modules and opt-ins.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -468,8 +468,8 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Tax
 12 endpoints in TaxClassApi, TaxRatesApi.
-- **TaxClassApi**: manages tax classes.
-- **TaxRatesApi**: manages tax rates by country and zone.
+- **TaxClassApi**: tax class management.
+- **TaxRatesApi**: tax rate management.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -488,9 +488,9 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## User
 14 endpoints in AuthenticateUserApi, ResetUserPasswordApi, UserApi.
-- **AuthenticateUserApi**: admin user login and JWT token refresh.
-- **ResetUserPasswordApi**: admin user password reset request, verification and change.
-- **UserApi**: manages admin users, passwords and enabled status.
+- **AuthenticateUserApi**: staff login and JWT token refresh.
+- **ResetUserPasswordApi**: staff password reset request, verify and change.
+- **UserApi**: staff user management, enable, password and profile.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -511,7 +511,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## V0
 2 endpoints in StoreContactRESTController.
-- **StoreContactRESTController**: older public store info and contact endpoint.
+- **StoreContactRESTController**: older public store info and contact endpoints.
 
 | endpoint | changes | handler |
 |---|---|---|

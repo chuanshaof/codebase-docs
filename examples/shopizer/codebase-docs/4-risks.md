@@ -2,26 +2,26 @@
 Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md) > [2-data-model](2-data-model.md) > [3-flows](3-flows.md) > [4-risks](4-risks.md) | Look up: [5-api](5-api.md) · [6-integrations](6-integrations.md)
 
 ## Top risks
-1. **Generic error handler can itself fail** (`RestErrorHandler.handleServiceException(Exception)`): It calls `Objects.requireNonNull(exception.getCause())`; any exception without a cause throws inside the handler. The `ServiceRuntimeException` handler also dereferences a possibly null cause.
-2. **Deleting a category deletes products** (`CategoryApi.delete`): The data access lists writes to `PRODUCT` and all product child tables. One admin call may remove many products.
-3. **Order status failures are swallowed** (`facade.OrderFacadeImpl.updateOrderStatus`): It calls `ServiceException.printStackTrace` instead of rethrowing, so the API may report success when nothing was saved.
-4. **Payment capture, refund and authorize show no logic** (`OrderPaymentApi.capturePayment`, `OrderPaymentApi.refundPayment`, `OrderPaymentApi.authorizePayment`): The digest shows no project calls from them. They may be stubs, or calls the analysis missed; money flows depend on them.
-5. **Read endpoints write data** (`ShoppingCartApi.getByCode`, `OrderTotalApi.calculateTotal`, `OrderShippingApi.shipping`): GET calls write cart tables, and `ShoppingCartServiceImpl.getByCode` can call `SalesManagerEntityServiceImpl.delete`. Retries and caches may change carts unexpectedly.
-6. **Authorization is coded per endpoint** (`AuthorizationUtils.authorizeUser`, `MerchantStoreApi.validateUserPermission`): Each controller must remember the check. Some private flows, such as `ProductApi.create`, show no check in the digest (inferred; may be in security config).
-7. **Integration options silently dropped** (`ConfigurationModulesLoader.loadIntegrationConfigurations`): It reads `integrationOptions` only when `integrationKeys` is non-null, a copy-paste check. Module options may vanish when keys are absent.
-8. **Product conversion breaks on partial data** (`ReadableProductPopulator.populate`): `availability.getProductQuantity().intValue()` and `getManufacturer().getDescriptions().iterator().next()` throw on missing data. Everything is wrapped as `ConversionException`, hiding the cause.
-9. **Image storage failures are hidden** (`ImagesController.printImage`): It logs `ServiceException` and returns a placeholder image. Broken S3 or GCP storage looks like missing images.
-10. **Misleading endpoint mapping** (`ContentApi.addFolder`): It is mapped as `DELETE /api/v1/content/folder`, returns 201 and has an empty body. Clients calling it get success with no effect.
+1. **Reads that write or delete data** (`ShoppingCartServiceImpl.getByCode`): It calls `SalesManagerEntityServiceImpl.delete`; GET cart, total and shipping endpoints write cart and quote tables. Caching, retries or crawlers can change data.
+2. **Error handler can crash itself** (`RestErrorHandler.handleServiceException`): The `Exception` handler calls `Objects.requireNonNull(exception.getCause())`; the `ServiceRuntimeException` handler dereferences a null cause. Errors without a cause then fail inside the handler.
+3. **Payment endpoints with no visible logic** (`OrderPaymentApi.capturePayment`, `OrderPaymentApi.refundPayment`, `OrderPaymentApi.authorizePayment`): Their flows show no project calls. They may be stubs, so capture and refund may not work (inferred).
+4. **Order and payment consistency unclear** (`facade.OrderFacadeImpl.processOrder`): Checkout writes 14 tables and calls a payment provider. No transaction boundary is visible, so partial orders or charges without orders are possible (inferred).
+5. **Inconsistent staff authorization** (`ProductApi.create`, `MerchantStoreApi.validateUserPermission`): Some private endpoints call `AuthorizationUtils.authorizeUser`, others show no check. Whether Spring Security config covers them is an analysis gap (DI and config not visible).
+6. **Order status errors swallowed** (`facade.OrderFacadeImpl.updateOrderStatus`): It calls `ServiceException.printStackTrace`, so a failed status update may return success to the admin.
+7. **Category delete removes products** (`CategoryApi.delete`): Its writes include `PRODUCT`, `PRODUCT_PRICE` and other product tables. Deleting a category may delete its products through JPA cascades.
+8. **Two handlers on one URL** (`ProductApi.changeProductOrder`, `ProductApi.update`): Both are mapped to PATCH /api/v1/private/product/{id}. Which one Spring picks depends on parameters; one may never run.
+9. **Module options parsed under the wrong check** (`ConfigurationModulesLoader.loadIntegrationConfigurations`): It reads `integrationOptions` only when `integrationKeys` is present. Options saved without keys are lost silently.
+10. **Duplicate facade classes** (`facade.CustomerFacadeImpl`, `customer.CustomerFacadeImpl`, `facade.OrderFacadeImpl`, `order.OrderFacadeImpl`): Same names in different packages do overlapping work. A fix in one copy can miss the other.
 
 ## Questions for the previous team
-- Are `OrderPaymentApi.capturePayment`, `refundPayment` and `authorizePayment` implemented, and which payment modules run in production?
-- Which file storage backend is active: local, Infinispan, S3 or GCP, and where is it configured?
-- Where is the key for `EncryptionImpl` kept, and how is it rotated?
-- Is deleting a category meant to delete its products through `CategoryApi.delete`?
-- Which facade generation is current: `facade.CustomerFacadeImpl` or `customer.CustomerFacadeImpl`, `facade.OrderFacadeImpl` or `order.OrderFacadeImpl`?
-- Are v1 product endpoints (`ProductApi`) still used, or only v2 (`ProductApiV2`)?
-- Which endpoints rely on Spring Security config instead of `AuthorizationUtils` for admin checks?
-- What does "tiles" mean in class names, and is that code still used?
+- Are `OrderPaymentApi.capturePayment`, `refundPayment` and `authorizePayment` finished, or stubs?
+- Which Spring Security rules protect `/api/v1/private/**`, and why do only some controllers call `AuthorizationUtils`?
+- Why does `ShoppingCartServiceImpl.getByCode` delete data, and which data?
+- Is checkout meant to be one transaction across order, payment and cart?
+- Which payment, shipping and file storage modules are used in production?
+- What is Drools used for, and where are its rule files?
+- Which of the two `CustomerFacade`, `OrderFacade` and `ShoppingCartFacade` versions is current?
+- Why is the root package called `salesmanager`, and what does "tiles" refer to?
 
 ## Possibly unused code (70 types, 91 methods)
 No static references found. Check reflection, Spring wiring, templates and config before deleting.

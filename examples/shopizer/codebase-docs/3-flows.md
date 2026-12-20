@@ -3,30 +3,31 @@ Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md)
 
 Table and entity names are explained in [data-model](2-data-model.md).
 
-## Checkout a cart
-Trigger: `POST /api/v1/auth/cart/{code}/checkout` -> `OrderApi.checkout`
+## Checkout of a cart
+Trigger: POST /api/v1/auth/cart/{code}/checkout -> `OrderApi.checkout`
 
 ```mermaid
 flowchart LR
-  T(["POST /api/v1/auth/cart/{code}/checkout"])
+  T(["POST /api/v1/cart/{code}/checkout"])
   OrderApi["OrderApi"]
-  CustomerServiceImpl["CustomerServiceImpl"]
   ShoppingCartServiceImpl["ShoppingCartServiceImpl"]
+  CredentialsServiceImpl["CredentialsServiceImpl"]
+  CustomerFacadeImpl["CustomerFacadeImpl"]
   OrderFacadeImpl["OrderFacadeImpl"]
+  LocaleUtils["LocaleUtils"]
   SalesManagerEntityServiceImpl["SalesManagerEntityServiceImpl"]
-  PersistableOrderApiPopulator["PersistableOrderApiPopulator"]
-  OrderProductPopulator["OrderProductPopulator"]
-  ShippingQuoteServiceImpl["ShippingQuoteServiceImpl"]
+  CustomerPopulator["CustomerPopulator"]
   T --> OrderApi
-  OrderApi --> CustomerServiceImpl
   OrderApi --> ShoppingCartServiceImpl
+  OrderApi --> CredentialsServiceImpl
+  OrderApi --> CustomerFacadeImpl
   OrderApi --> OrderFacadeImpl
+  OrderApi --> LocaleUtils
   ShoppingCartServiceImpl --> SalesManagerEntityServiceImpl
-  OrderFacadeImpl --> PersistableOrderApiPopulator
+  CustomerFacadeImpl --> CustomerPopulator
   OrderFacadeImpl --> ShoppingCartServiceImpl
-  OrderFacadeImpl --> OrderProductPopulator
-  OrderFacadeImpl --> ShippingQuoteServiceImpl
-  PersistableOrderApiPopulator --> CustomerServiceImpl
+  OrderFacadeImpl --> CustomerFacadeImpl
+  CustomerPopulator --> SalesManagerEntityServiceImpl
   W[("flow writes: CUSTOMER, CUSTOMER_ATTRIBUTE, ORDERS, ORDER_ATTRIBUTE, ORDER_PRODUCT, ORDER_PRODUCT_ATTRIBUTE +8")]
   OrderApi -.-> W
   X{{"flow uses libraries and services: AmazonSimpleEmailService, Configuration, JavaMailSender, KieServices"}}
@@ -34,102 +35,84 @@ flowchart LR
 ```
 
 1. `CustomerServiceImpl.getByNick` loads the logged-in customer.
-2. `ShoppingCartServiceImpl.getByCode` loads the cart.
+2. `ShoppingCartServiceImpl.getByCode` loads the cart by code.
 3. `facade.OrderFacadeImpl.processOrder` builds the order with `PersistableOrderApiPopulator.populate` and `OrderProductPopulator.populate`.
 4. `ShippingQuoteServiceImpl.getShippingSummary` and `OrderServiceImpl.caculateOrderTotal` compute shipping and totals.
-5. `OrderServiceImpl.processOrder` saves the order and payment transaction.
-6. `facade.ShoppingCartFacadeImpl.saveOrUpdateShoppingCart` updates the cart.
-7. `facade.OrderFacadeImpl.notify` sends the confirmation asynchronously.
-8. `order.OrderFacadeImpl.orderConfirmation` builds the response.
+5. `PersistablePaymentPopulator.populate` reads the payment; `OrderServiceImpl.processOrder` saves the order and payment.
+6. `facade.ShoppingCartFacadeImpl.saveOrUpdateShoppingCart` updates the cart; `facade.OrderFacadeImpl.notify` sends email asynchronously.
+7. `order.OrderFacadeImpl.orderConfirmation` builds the confirmation response.
 
-- **Reads:** `COUNTRY`, `CURRENCY`, `PRODUCT`, `PRODUCT_ATTRIBUTE`, `SHIPPING_QUOTE`, `TAX_CLASS`, `TAX_RATE`, `MERCHANT_CONFIGURATION`.
-- **Writes:** `ORDERS`, `ORDER_PRODUCT`, `ORDER_TOTAL`, `ORDER_STATUS_HISTORY`, `SM_TRANSACTION`, `SHOPPING_CART`, `CUSTOMER`.
-- **Outside calls:** payment provider through a `PaymentModule` (inferred from `PaymentServiceImpl.processPayment`); email.
-- **On failure:** exceptions reach `RestErrorHandler`; the digest stops at depth limit, so rollback behaviour is not visible. The anonymous variant `POST /api/v1/cart/{code}/checkout` first creates the customer through `facade.CustomerFacadeImpl.populateCustomerModel`.
+- **Reads:** `COUNTRY`, `CURRENCY`, `PRODUCT`, `PRODUCT_ATTRIBUTE`, `PRODUCT_DIGITAL`, `SHIPPING_QUOTE`, `TAX_CLASS`, `TAX_RATE`, `MERCHANT_CONFIGURATION`, `ZONE`.
+- **Writes:** `ORDERS`, `ORDER_PRODUCT`, `ORDER_TOTAL`, `ORDER_STATUS_HISTORY`, `SM_TRANSACTION`, `SHOPPING_CART`, `SHOPPING_CART_ITEM`, `CUSTOMER`.
+- **Outside calls:** the payment provider through a `PaymentModule` implementation (inferred, below the depth limit); email.
+- **On failure:** exceptions reach `RestErrorHandler`. Whether a failed payment rolls back the order is not visible; `processOrder` was cut at the depth limit.
 
-## Add to or change a cart
-Trigger: `POST /api/v1/cart` -> `ShoppingCartApi.addToCart`; `PUT /api/v1/cart/{code}` -> `ShoppingCartApi.modifyCart`
+## Guest checkout
+Trigger: POST /api/v1/cart/{code}/checkout -> `OrderApi.checkout`
 
 ```mermaid
 flowchart LR
-  T(["POST /api/v1/cart"])
-  ShoppingCartApi["ShoppingCartApi"]
-  ShoppingCartFacadeImpl["ShoppingCartFacadeImpl"]
+  T(["POST /api/v1/cart/{code}/checkout"])
+  OrderApi["OrderApi"]
   ShoppingCartServiceImpl["ShoppingCartServiceImpl"]
-  ShoppingCartCalculationServiceImpl["ShoppingCartCalculationServiceImpl"]
-  ReadableShoppingCartMapper["ReadableShoppingCartMapper"]
-  ProductServiceImpl["ProductServiceImpl"]
-  DateUtil["DateUtil"]
-  ProductAttributeServiceImpl["ProductAttributeServiceImpl"]
-  T --> ShoppingCartApi
-  ShoppingCartApi --> ShoppingCartFacadeImpl
-  ShoppingCartFacadeImpl --> ShoppingCartServiceImpl
-  ShoppingCartFacadeImpl --> ShoppingCartCalculationServiceImpl
-  ShoppingCartFacadeImpl --> ReadableShoppingCartMapper
-  ShoppingCartFacadeImpl --> ProductServiceImpl
-  ShoppingCartFacadeImpl --> DateUtil
-  ShoppingCartFacadeImpl --> ProductAttributeServiceImpl
-  ShoppingCartCalculationServiceImpl --> ShoppingCartServiceImpl
-  ReadableShoppingCartMapper --> ProductAttributeServiceImpl
-  ReadableShoppingCartMapper --> ShoppingCartCalculationServiceImpl
-  ShoppingCartServiceImpl --> ProductServiceImpl
-  W[("flow writes: SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM")]
-  ShoppingCartApi -.-> W
+  CredentialsServiceImpl["CredentialsServiceImpl"]
+  CustomerFacadeImpl["CustomerFacadeImpl"]
+  OrderFacadeImpl["OrderFacadeImpl"]
+  LocaleUtils["LocaleUtils"]
+  SalesManagerEntityServiceImpl["SalesManagerEntityServiceImpl"]
+  CustomerPopulator["CustomerPopulator"]
+  T --> OrderApi
+  OrderApi --> ShoppingCartServiceImpl
+  OrderApi --> CredentialsServiceImpl
+  OrderApi --> CustomerFacadeImpl
+  OrderApi --> OrderFacadeImpl
+  OrderApi --> LocaleUtils
+  ShoppingCartServiceImpl --> SalesManagerEntityServiceImpl
+  CustomerFacadeImpl --> CustomerPopulator
+  OrderFacadeImpl --> ShoppingCartServiceImpl
+  OrderFacadeImpl --> CustomerFacadeImpl
+  CustomerPopulator --> SalesManagerEntityServiceImpl
+  W[("flow writes: CUSTOMER, CUSTOMER_ATTRIBUTE, ORDERS, ORDER_ATTRIBUTE, ORDER_PRODUCT, ORDER_PRODUCT_ATTRIBUTE +8")]
+  OrderApi -.-> W
+  X{{"flow uses libraries and services: AmazonSimpleEmailService, Configuration, JavaMailSender, KieServices"}}
+  OrderApi -.-> X
 ```
 
-1. `facade.ShoppingCartFacadeImpl.addToCart` creates a cart with `uniqueShoppingCartCode` and adds the item.
-2. `facade.ShoppingCartFacadeImpl.modifyCart` loads the cart with `getCartModel` and changes items.
-3. Promo codes go through `POST /api/v1/cart/{code}/promo/{promo}`, saved by `SalesManagerEntityServiceImpl.save`.
-4. `ReadableShoppingCartMapper.convert` builds the response.
+1. `ShoppingCartServiceImpl.getByCode` loads the cart.
+2. `CredentialsServiceImpl.validateCredentials` checks the supplied password.
+3. `facade.CustomerFacadeImpl.populateCustomerModel` builds and saves the customer via `CustomerServiceImpl.saveOrUpdate`.
+4. `facade.CustomerFacadeImpl.checkIfUserExists` checks the user name in the store.
+5. `facade.OrderFacadeImpl.processOrder` runs the same order path as the logged-in checkout.
+6. `order.OrderFacadeImpl.orderConfirmation` returns the confirmation.
+
+- **Reads:** same as the logged-in checkout, plus `CUSTOMER_OPTION`, `LANGUAGE`.
+- **Writes:** `CUSTOMER`, `CUSTOMER_ATTRIBUTE`, `ORDERS` and order child tables, `SM_TRANSACTION`, cart tables.
+- **Outside calls:** payment provider (inferred) and email.
+- **On failure:** the customer is saved before the order. A later failure may leave a customer without an order (inferred).
+
+## Add to and change a cart
+Trigger: POST /api/v1/cart -> `ShoppingCartApi.addToCart`; PUT /api/v1/cart/{code} -> `ShoppingCartApi.modifyCart`
+
+```mermaid
+flowchart LR
+  T(["POST /api/v1/customers/{id}/cart"])
+  ShoppingCartApi["ShoppingCartApi"]
+  T --> ShoppingCartApi
+```
+
+1. `facade.ShoppingCartFacadeImpl.addToCart` creates a cart code with `uniqueShoppingCartCode`.
+2. The item is resolved against the product, its attributes and variant.
+3. `facade.ShoppingCartFacadeImpl.readableShoppingCart` returns the cart with prices.
+4. For changes, `facade.ShoppingCartFacadeImpl.modifyCart` loads the cart with `getCartModel` and updates items.
+5. A promo code goes through POST /api/v1/cart/{code}/promo/{promo}, saved with `SalesManagerEntityServiceImpl.save`.
 
 - **Reads:** `PRODUCT`, `PRODUCT_ATTRIBUTE`, `PRODUCT_VARIANT`.
 - **Writes:** `SHOPPING_CART`, `SHOPPING_CART_ITEM`, `SHOPPING_CART_ATTR_ITEM`.
 - **Outside calls:** none shown.
-- **On failure:** errors map through `RestErrorHandler`. Note that reading a cart (`GET /api/v1/cart/{code}`) also writes cart tables.
+- **On failure:** errors become JSON through `RestErrorHandler`. The cart code is the only key, so anyone with it can change the cart (inferred).
 
-## Start a payment
-Trigger: `POST /api/v1/auth/cart/{code}/payment/init` -> `OrderPaymentApi.init`
-
-```mermaid
-flowchart LR
-  T(["POST /api/v1/auth/cart/{code}/payment/init"])
-  OrderPaymentApi["OrderPaymentApi"]
-  CustomerServiceImpl["CustomerServiceImpl"]
-  ShoppingCartServiceImpl["ShoppingCartServiceImpl"]
-  PersistablePaymentPopulator["PersistablePaymentPopulator"]
-  PaymentServiceImpl["PaymentServiceImpl"]
-  ReadableTransactionPopulator["ReadableTransactionPopulator"]
-  SalesManagerEntityServiceImpl["SalesManagerEntityServiceImpl"]
-  PricingServiceImpl["PricingServiceImpl"]
-  T --> OrderPaymentApi
-  OrderPaymentApi --> CustomerServiceImpl
-  OrderPaymentApi --> ShoppingCartServiceImpl
-  OrderPaymentApi --> PersistablePaymentPopulator
-  OrderPaymentApi --> PaymentServiceImpl
-  OrderPaymentApi --> ReadableTransactionPopulator
-  ShoppingCartServiceImpl --> SalesManagerEntityServiceImpl
-  PersistablePaymentPopulator --> PricingServiceImpl
-  PaymentServiceImpl --> SalesManagerEntityServiceImpl
-  ReadableTransactionPopulator --> PricingServiceImpl
-  ShoppingCartServiceImpl --> PricingServiceImpl
-  W[("flow writes: SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM, SM_TRANSACTION")]
-  OrderPaymentApi -.-> W
-```
-
-1. `CustomerServiceImpl.getByNick` and `ShoppingCartServiceImpl.getByCode` load customer and cart.
-2. `PersistablePaymentPopulator.populate` builds the payment.
-3. `PaymentServiceImpl.initTransaction` reads configured modules with `getPaymentModulesConfigured`.
-4. The chosen `PaymentModule.initTransaction` runs, for example `Stripe3Payment` or `BraintreePayment`.
-5. `SalesManagerEntityServiceImpl.save` stores the transaction.
-6. `ReadableTransactionPopulator.populate` formats the response.
-
-- **Reads:** `CUSTOMER`, `MERCHANT_CONFIGURATION`, `MODULE_CONFIGURATION`, `PRODUCT`.
-- **Writes:** `SM_TRANSACTION`, `SHOPPING_CART`, `SHOPPING_CART_ITEM`, `SHOPPING_CART_ATTR_ITEM`.
-- **Outside calls:** the payment provider API of the selected module.
-- **On failure:** provider errors surface as exceptions to `RestErrorHandler` (inferred).
-
-## Get a shipping quote
-Trigger: `POST /api/v1/cart/{code}/shipping` -> `OrderShippingApi.shipping`
+## Shipping quote for a cart
+Trigger: POST /api/v1/cart/{code}/shipping -> `OrderShippingApi.shipping`
 
 ```mermaid
 flowchart LR
@@ -159,55 +142,59 @@ flowchart LR
 ```
 
 1. `facade.ShoppingCartFacadeImpl.getShoppingCartModel` loads the cart.
-2. `CountryServiceImpl.getByCode` resolves the delivery country (cached).
+2. `CountryServiceImpl.getByCode` resolves the delivery country, cached.
 3. `facade.OrderFacadeImpl.getShippingQuote` builds shipping products with `ShoppingCartServiceImpl.createShippingProduct`.
-4. `ShippingServiceImpl.getShippingQuote` asks the configured shipping modules.
+4. `ShippingServiceImpl.getShippingQuote` asks the configured shipping modules for options.
 5. `facade.OrderFacadeImpl.getShippingSummary` and `ReadableShippingSummaryPopulator.populate` format the result.
 
 - **Reads:** `COUNTRY`, `MERCHANT_CONFIGURATION`, `MODULE_CONFIGURATION`, `PRODUCT`, `SHIPING_ORIGIN`.
-- **Writes:** `SHIPPING_QUOTE`, `MERCHANT_LOG`, `SHOPPING_CART`, `SHOPPING_CART_ITEM`.
-- **Outside calls:** carrier APIs through `ShippingQuoteModule` (`UPSShippingQuote`, `USPSShippingQuote`).
-- **On failure:** carrier problems are logged to `MERCHANT_LOG` (inferred from the write list).
+- **Writes:** `SHIPPING_QUOTE`, `MERCHANT_LOG`, cart tables.
+- **Outside calls:** carrier APIs through `ShippingQuoteModule` implementations such as `UPSShippingQuote` and `USPSShippingQuote`.
+- **On failure:** messages come from `LabelUtils.getMessage`. Module errors are probably logged to `MERCHANT_LOG` (inferred from its writes).
 
-## Create or update a product
-Trigger: `POST /api/v1/private/product` -> `ProductApi.create`
+## Payment initialisation
+Trigger: POST /api/v1/cart/{code}/payment/init -> `OrderPaymentApi.init`
 
 ```mermaid
 flowchart LR
-  T(["POST /api/v1/private/product"])
-  ProductApi["ProductApi"]
-  ProductCommonFacadeImpl["ProductCommonFacadeImpl"]
+  T(["POST /api/v1/auth/cart/{code}/payment/init"])
+  OrderPaymentApi["OrderPaymentApi"]
+  CustomerServiceImpl["CustomerServiceImpl"]
+  ShoppingCartServiceImpl["ShoppingCartServiceImpl"]
+  PersistablePaymentPopulator["PersistablePaymentPopulator"]
+  PaymentServiceImpl["PaymentServiceImpl"]
+  ReadableTransactionPopulator["ReadableTransactionPopulator"]
   SalesManagerEntityServiceImpl["SalesManagerEntityServiceImpl"]
-  PersistableProductMapper["PersistableProductMapper"]
-  ProductServiceImpl["ProductServiceImpl"]
-  ManufacturerServiceImpl["ManufacturerServiceImpl"]
-  ProductTypeServiceImpl["ProductTypeServiceImpl"]
-  DateUtil["DateUtil"]
-  T --> ProductApi
-  ProductApi --> ProductCommonFacadeImpl
-  ProductCommonFacadeImpl --> SalesManagerEntityServiceImpl
-  ProductCommonFacadeImpl --> PersistableProductMapper
-  ProductCommonFacadeImpl --> ProductServiceImpl
-  PersistableProductMapper --> ManufacturerServiceImpl
-  PersistableProductMapper --> ProductTypeServiceImpl
-  PersistableProductMapper --> DateUtil
-  ProductServiceImpl --> SalesManagerEntityServiceImpl
-  W[("flow writes: PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION +4")]
-  ProductApi -.-> W
+  PricingServiceImpl["PricingServiceImpl"]
+  T --> OrderPaymentApi
+  OrderPaymentApi --> CustomerServiceImpl
+  OrderPaymentApi --> ShoppingCartServiceImpl
+  OrderPaymentApi --> PersistablePaymentPopulator
+  OrderPaymentApi --> PaymentServiceImpl
+  OrderPaymentApi --> ReadableTransactionPopulator
+  ShoppingCartServiceImpl --> SalesManagerEntityServiceImpl
+  PersistablePaymentPopulator --> PricingServiceImpl
+  PaymentServiceImpl --> SalesManagerEntityServiceImpl
+  ReadableTransactionPopulator --> PricingServiceImpl
+  ShoppingCartServiceImpl --> PricingServiceImpl
+  W[("flow writes: SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM, SM_TRANSACTION")]
+  OrderPaymentApi -.-> W
 ```
 
-1. `ProductCommonFacadeImpl.saveProduct` loads an existing product by id when given.
-2. `PersistableProductMapper.merge` copies input into the `Product` entity.
-3. `ProductServiceImpl.saveProduct` saves product and children.
-4. Product events trigger `IndexProductEventListener` for search indexing (inferred from `PublishProductAspect`).
+1. `ShoppingCartServiceImpl.getByCode` loads the cart.
+2. `PersistablePaymentPopulator.populate` builds the payment from the request.
+3. `PaymentServiceImpl.initTransaction` finds configured modules with `getPaymentModulesConfigured` and `getPaymentMethodByCode`.
+4. `PaymentModule.initTransaction` calls the selected provider, such as `Stripe3Payment` or `BraintreePayment`.
+5. `SalesManagerEntityServiceImpl.save` stores the transaction.
+6. `ReadableTransactionPopulator.populate` returns it with a display amount.
 
-- **Reads:** `CATEGORY`, `MANUFACTURER`, `PRODUCT_TYPE`, `LANGUAGE`.
-- **Writes:** `PRODUCT`, `PRODUCT_DESCRIPTION`, `PRODUCT_AVAILABILITY`, `PRODUCT_PRICE`, `PRODUCT_ATTRIBUTE`, `PRODUCT_IMAGE`, `PRODUCT_VARIANT`, `PRODUCT_RELATIONSHIP`.
-- **Outside calls:** search index through `SearchServiceImpl` (inferred).
-- **On failure:** errors go to `RestErrorHandler`. The v2 path `POST /api/v2/private/product` -> `ProductApiV2.createV2` writes the same tables plus option values.
+- **Reads:** `MERCHANT_CONFIGURATION`, `MODULE_CONFIGURATION`, `PRODUCT`.
+- **Writes:** `SM_TRANSACTION`, cart tables.
+- **Outside calls:** the payment provider's API.
+- **On failure:** provider errors surface as exceptions to `RestErrorHandler`; no retry is visible.
 
-## Register and log in a customer
-Trigger: `POST /api/v1/customer/register` -> `AuthenticateCustomerApi.register`
+## Customer registration and login
+Trigger: POST /api/v1/customer/register -> `AuthenticateCustomerApi.register`
 
 ```mermaid
 flowchart LR
@@ -233,18 +220,57 @@ flowchart LR
   AuthenticateCustomerApi -.-> W
 ```
 
-1. `facade.CustomerFacadeImpl.checkIfUserExists` rejects duplicate user names in the store.
-2. `facade.CustomerFacadeImpl.registerCustomer` builds the model and calls `CustomerServiceImpl.saveOrUpdate`.
-3. `AuthenticationManager.authenticate` logs the new customer in.
-4. `JWTTokenUtil.generateToken` returns a JWT.
+1. `facade.CustomerFacadeImpl.checkIfUserExists` rejects a user name already used in the store.
+2. `facade.CustomerFacadeImpl.registerCustomer` builds the customer with `getCustomerModel`.
+3. `CustomerServiceImpl.saveOrUpdate` saves it.
+4. `AuthenticationManager.authenticate` logs the new customer in.
+5. `UserDetailsService.loadUserByUsername` loads the details.
+6. `JWTTokenUtil.generateToken` returns a JWT.
 
-- **Reads:** `COUNTRY`, `ZONE`, `LANGUAGE`, `CUSTOMER_OPTION`, `SM_GROUP`.
+- **Reads:** `COUNTRY`, `CUSTOMER_OPTION`, `LANGUAGE`, `SM_GROUP`, `ZONE`.
 - **Writes:** `CUSTOMER`, `CUSTOMER_ATTRIBUTE`.
-- **Outside calls:** none shown.
-- **On failure:** authentication errors map through `RestErrorHandler`. Login alone is `POST /api/v1/customer/login` -> `AuthenticateCustomerApi.authenticate`.
+- **Outside calls:** none shown; a registration email is possible via `EmailTemplatesUtils.sendRegistrationEmail` (inferred).
+- **On failure:** a duplicate user name stops the flow before saving; other errors reach `RestErrorHandler`.
 
-## Change order status
-Trigger: `PUT /api/v1/private/orders/{id}/status` -> `OrderApi.updateOrderStatus`
+## Create or update a product
+Trigger: POST /api/v1/private/product -> `ProductApi.create`
+
+```mermaid
+flowchart LR
+  T(["POST /api/v1/private/product"])
+  ProductApi["ProductApi"]
+  ProductCommonFacadeImpl["ProductCommonFacadeImpl"]
+  SalesManagerEntityServiceImpl["SalesManagerEntityServiceImpl"]
+  PersistableProductMapper["PersistableProductMapper"]
+  ProductServiceImpl["ProductServiceImpl"]
+  ManufacturerServiceImpl["ManufacturerServiceImpl"]
+  ProductTypeServiceImpl["ProductTypeServiceImpl"]
+  DateUtil["DateUtil"]
+  T --> ProductApi
+  ProductApi --> ProductCommonFacadeImpl
+  ProductCommonFacadeImpl --> SalesManagerEntityServiceImpl
+  ProductCommonFacadeImpl --> PersistableProductMapper
+  ProductCommonFacadeImpl --> ProductServiceImpl
+  PersistableProductMapper --> ManufacturerServiceImpl
+  PersistableProductMapper --> ProductTypeServiceImpl
+  PersistableProductMapper --> DateUtil
+  ProductServiceImpl --> SalesManagerEntityServiceImpl
+  W[("flow writes: PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY, PRODUCT_DESCRIPTION, PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION +4")]
+  ProductApi -.-> W
+```
+
+1. `ProductCommonFacadeImpl.saveProduct` loads any existing product with `SalesManagerEntityService.getById`.
+2. `PersistableProductMapper.merge` copies the request onto the entity.
+3. `ProductServiceImpl.saveProduct` saves the product and its children.
+4. Product events go to `IndexProductEventListener`, which refreshes search (inferred from `PublishProductAspect`).
+
+- **Reads:** `CATEGORY`, `CATEGORY_DESCRIPTION`, `LANGUAGE`, `MANUFACTURER`, `PRODUCT_TYPE`.
+- **Writes:** `PRODUCT`, `PRODUCT_DESCRIPTION`, `PRODUCT_ATTRIBUTE`, `PRODUCT_AVAILABILITY`, `PRODUCT_PRICE`, `PRODUCT_IMAGE`, `PRODUCT_RELATIONSHIP`, `PRODUCT_VARIANT`.
+- **Outside calls:** the search engine through `SearchServiceImpl` (inferred).
+- **On failure:** errors reach `RestErrorHandler`. No group check appears in this flow, unlike `CategoryApi.create`.
+
+## Admin order status change
+Trigger: PUT /api/v1/private/orders/{id}/status -> `OrderApi.updateOrderStatus`
 
 ```mermaid
 flowchart LR
@@ -270,18 +296,19 @@ flowchart LR
   OrderApi -.-> W
 ```
 
-1. `AuthorizationUtils.authenticatedUser` and `AuthorizationUtils.authorizeUser` check the admin and store.
-2. `OrderServiceImpl.getOrder` loads the order.
-3. `facade.OrderFacadeImpl.updateOrderStatus` builds an `OrderStatusHistory` entry.
-4. `OrderServiceImpl.addOrderStatusHistory` saves it.
+1. `AuthorizationUtils.authenticatedUser` gets the staff user or throws `UnauthorizedException`.
+2. `AuthorizationUtils.authorizeUser` checks group and store access.
+3. `OrderServiceImpl.getOrder` loads the order.
+4. `facade.OrderFacadeImpl.updateOrderStatus` builds a status history entry with `setCustomerNotified(0)`.
+5. `OrderServiceImpl.addOrderStatusHistory` saves it.
 
 - **Reads:** `MERCHANT_STORE`, `USERS`.
-- **Writes:** `ORDERS`, `ORDER_STATUS_HISTORY`, `ORDER_TOTAL`, `ORDER_PRODUCT`.
+- **Writes:** `ORDERS`, `ORDER_STATUS_HISTORY` and other order child tables.
 - **Outside calls:** none shown.
-- **On failure:** `updateOrderStatus` catches `ServiceException` and only prints the stack trace, so the caller may see success.
+- **On failure:** `ServiceException` is caught and printed with `printStackTrace`, so the caller may see success anyway.
 
 ## Configure a payment module
-Trigger: `POST /api/v1/private/modules/payment` -> `PaymentApi.configure`
+Trigger: POST /api/v1/private/modules/payment -> `PaymentApi.configure`
 
 ```mermaid
 flowchart LR
@@ -306,15 +333,15 @@ flowchart LR
   PaymentApi -.-> W
 ```
 
-1. `PaymentServiceImpl.getPaymentMethods` lists available modules from `ModuleConfigurationServiceImpl.getIntegrationModules`.
-2. `PaymentServiceImpl.savePaymentModuleConfiguration` validates with `PaymentModule.validateModuleConfiguration`.
-3. It reads the current settings with `MerchantConfigurationServiceImpl.getMerchantConfiguration` and `EncryptionImpl.decrypt`.
-4. `ConfigurationModulesLoader.toJSONString` and `EncryptionImpl.encrypt` serialize and encrypt.
-5. `MerchantConfigurationServiceImpl.saveOrUpdate` stores it.
+1. `PaymentServiceImpl.getPaymentMethods` lists available modules via `ModuleConfigurationServiceImpl.getIntegrationModules`.
+2. `PaymentServiceImpl.getPaymentModulesConfigured` loads the current settings.
+3. `PaymentServiceImpl.savePaymentModuleConfiguration` validates with `PaymentModule.validateModuleConfiguration`.
+4. Existing settings are decrypted with `EncryptionImpl.decrypt` and parsed by `ConfigurationModulesLoader.loadIntegrationConfigurations`.
+5. The merged JSON is encrypted with `EncryptionImpl.encrypt` and saved by `MerchantConfigurationServiceImpl.saveOrUpdate`.
 
 - **Reads:** `MODULE_CONFIGURATION`.
 - **Writes:** `MERCHANT_CONFIGURATION`.
 - **Outside calls:** none.
-- **On failure:** validation errors become exceptions. The shipping equivalent is `ShippingConfigurationApi.configure`.
+- **On failure:** invalid keys raise exceptions from the module's validation. Shipping modules follow the same path in `ShippingServiceImpl.saveShippingQuoteModuleConfiguration`.
 
 _Every entry point with the data and systems it reaches is listed in [api](5-api.md)._
