@@ -41,18 +41,18 @@ flowchart TD
 ## Follow one request: Checkout of a cart
 `POST /api/v1/cart/{code}/checkout` as it moves down the boxes above, one class per box (traced from the code; the whole flow is in [flows](3-flows.md)).
 
-1. **Take requests** (controller, sm-shop): [`OrderApi`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderApi.java)
-2. **Business logic** (service, sm-shop): [`facade.CustomerFacadeImpl`](../sm-shop/src/main/java/com/salesmanager/shop/store/controller/customer/facade/CustomerFacadeImpl.java)
-3. **Business logic** (service, sm-core): [`CustomerServiceImpl`](../sm-core/src/main/java/com/salesmanager/core/business/services/customer/CustomerServiceImpl.java)
-4. **Read and write tables** (repository, sm-core): [`CustomerRepository`](../sm-core/src/main/java/com/salesmanager/core/business/repositories/customer/CustomerRepository.java)
+1. **Take requests** (controller, sm-shop): `OrderApi`
+2. **Business logic** (service, sm-shop): `facade.CustomerFacadeImpl`
+3. **Business logic** (service, sm-core): `CustomerServiceImpl`
+4. **Read and write tables** (repository, sm-core): `CustomerRepository`
 5. **Database**: writes `CUSTOMER`, `CUSTOMER_ATTRIBUTE`, `ORDERS`, `ORDER_ATTRIBUTE`, `ORDER_PRODUCT`, `ORDER_PRODUCT_ATTRIBUTE` +8
 
 ## Files to open first
 Open these to get your bearings before reading further:
-1. [**`ShopApplication.java`**](../sm-shop/src/main/java/com/salesmanager/shop/application/ShopApplication.java) (sm-shop): the entry point that starts Spring Boot.
-2. [**`OrderFacadeImpl.java`**](../sm-shop/src/main/java/com/salesmanager/shop/store/controller/order/facade/OrderFacadeImpl.java) (sm-shop): checkout, shipping quotes and order handling.
-3. [**`SalesManagerEntityServiceImpl.java`**](../sm-core/src/main/java/com/salesmanager/core/business/services/common/generic/SalesManagerEntityServiceImpl.java) (sm-core): base service every entity service extends.
-4. [**`RestErrorHandler.java`**](../sm-shop/src/main/java/com/salesmanager/shop/store/api/exception/RestErrorHandler.java) (sm-shop): how exceptions become HTTP error responses.
+1. **`ShopApplication.java`** (sm-shop): the entry point that starts Spring Boot.
+2. **`OrderFacadeImpl.java`** (sm-shop): checkout, shipping quotes and order handling.
+3. **`SalesManagerEntityServiceImpl.java`** (sm-core): base service every entity service extends.
+4. **`RestErrorHandler.java`** (sm-shop): how exceptions become HTTP error responses.
 
 ## Each layer in detail
 - **Controllers:** `*Api` classes under `com.salesmanager.shop.store.api` in `sm-shop`; resolve store and language, then delegate to one facade. Keep business logic out of them.
@@ -84,21 +84,28 @@ Open these to get your bearings before reading further:
 
 ## Shared concerns
 Handled once for the whole app, not in each feature:
-- **Security:** JWT tokens from `JWTTokenUtil`, checked by `JWTAdminAuthenticationProvider` and `JWTCustomerAuthenticationProvider`; staff checks use `AuthorizationUtils.authorizeUser` and `UserFacadeImpl.authorizedGroup`.
-- **Store scoping:** `AuthorizationUtils.authorizeUser` lets superadmins through and checks `UserFacadeImpl.authorizedStore` for everyone else.
-- **Error handling:** `RestErrorHandler` maps `ServiceRuntimeException`, `ResourceNotFoundException`, `UnauthorizedException` and others to JSON `ErrorEntity` with HTTP status.
-- **Transactions:** `@Transactional` appears on `ShoppingCartServiceImpl` methods; most other services rely on `saveAndFlush` per call (inferred from the digest).
-- **Caching:** `CacheUtils` wraps a Spring `Cache`; `CountryServiceImpl.getByCode` and `LanguageServiceImpl.getByCode` are `@Cacheable`; `CacheApi.clearCache` evicts a store.
-- **Events:** `ProductImageServiceImpl` and `PublishProductAspect` publish product events; `IndexProductEventListener` refreshes the search index.
-- **Async:** emails run `@Async`, for example `EmailTemplatesUtils.sendContactEmail` and `facade.OrderFacadeImpl.notify`.
-- **Secrets:** module settings are encrypted with `EncryptionImpl.encrypt` before `MerchantConfigurationServiceImpl.saveOrUpdate` stores them.
+
+| Concern | How it's done |
+|---|---|
+| Security | JWT tokens from `JWTTokenUtil`, checked by `JWTAdminAuthenticationProvider` and `JWTCustomerAuthenticationProvider`; staff checks use `AuthorizationUtils.authorizeUser` and `UserFacadeImpl.authorizedGroup`. |
+| Store scoping | `AuthorizationUtils.authorizeUser` lets superadmins through and checks `UserFacadeImpl.authorizedStore` for everyone else. |
+| Error handling | `RestErrorHandler` maps `ServiceRuntimeException`, `ResourceNotFoundException`, `UnauthorizedException` and others to JSON `ErrorEntity` with HTTP status. |
+| Transactions | `@Transactional` appears on `ShoppingCartServiceImpl` methods; most other services rely on `saveAndFlush` per call (inferred from the digest). |
+| Caching | `CacheUtils` wraps a Spring `Cache`; `CountryServiceImpl.getByCode` and `LanguageServiceImpl.getByCode` are `@Cacheable`; `CacheApi.clearCache` evicts a store. |
+| Events | `ProductImageServiceImpl` and `PublishProductAspect` publish product events; `IndexProductEventListener` refreshes the search index. |
+| Async | Emails run `@Async`, for example `EmailTemplatesUtils.sendContactEmail` and `facade.OrderFacadeImpl.notify`. |
+| Secrets | Module settings are encrypted with `EncryptionImpl.encrypt` before `MerchantConfigurationServiceImpl.saveOrUpdate` stores them. |
 
 ## Where the code breaks its own pattern
-- `ShoppingCartServiceImpl.getByCode` calls `SalesManagerEntityServiceImpl.delete`, so reading a cart can delete data.
-- `OrderShippingApi.shipping` is a GET that writes `SHIPPING_QUOTE` and `MERCHANT_LOG`.
-- `ProductImageApi`, `ProductApi.addProductToCategory` and `ProductManufacturerApi.delete` call services directly from the controller, skipping a facade.
-- `MerchantStoreApi.validateUserPermission` does its own store check; its comment says Spring Security should be used.
-- `CategoryApi` checks groups with `UserFacadeImpl.authorizedGroup`, while `ProductApi.create` shows no such call in its flow.
-- `ContentApi.addFolder` is mapped as DELETE and has an empty body.
-- `FilesController` and `ImagesController` serve bytes outside the `/api` tree and return placeholders instead of errors.
-- `SystemRESTController` and `StoreContactRESTController` use an older `/services` URL style.
+Places that do not work like the rest of the code: check them before you change them.
+
+| Where | What's odd |
+|---|---|
+| `ShoppingCartServiceImpl.getByCode` | Calls `SalesManagerEntityServiceImpl.delete`, so reading a cart can delete data. |
+| `OrderShippingApi.shipping` | Is a GET that writes `SHIPPING_QUOTE` and `MERCHANT_LOG`. |
+| `ProductImageApi`, `ProductApi.addProductToCategory` and `ProductManufacturerApi.delete` | Call services directly from the controller, skipping a facade. |
+| `MerchantStoreApi.validateUserPermission` | Does its own store check; its comment says Spring Security should be used. |
+| `CategoryApi` | Checks groups with `UserFacadeImpl.authorizedGroup`, while `ProductApi.create` shows no such call in its flow. |
+| `ContentApi.addFolder` | Is mapped as DELETE and has an empty body. |
+| `FilesController` and `ImagesController` | Serve bytes outside the `/api` tree and return placeholders instead of errors. |
+| `SystemRESTController` and `StoreContactRESTController` | Use an older `/services` URL style. |
