@@ -118,6 +118,8 @@ checks = {
     'docs: only the languages and entity kinds the code uses': '7 source files (Java), ' in docs['0-overview.md']
         and '1 entities (DynamoDB),' in docs['0-overview.md'],
     'docs: no README in the repo is said, not hidden': '- How to build and run: no README in the repo root' in docs['0-overview.md'],
+    'docs: with several functions, How it works shows one box per function and its trigger':
+        '    F0["DailyReportFunction (Map)"]\n    F1["IngestOrdersFunction (SQSEvent)"]\n  end\n  C --> F0\n  C --> F1' in docs['0-overview.md'],
     'docs: every table on the readable data-model page, with the item shape when there is no entity class':
         '| `${AUDIT_TABLE}` | - | key `orderId`; attributes this code writes: `TTL` number, `at` number, `orderId` string |' in docs['2-data-model.md']
         and '| `orders` | [OrderRecord]' in docs['2-data-model.md'],

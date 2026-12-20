@@ -158,6 +158,16 @@ def flow_diagram_case(graph):
     return docs.flows_with_diagrams(Graph(graph, include_tests=False), '## Placing an order\nTrigger: `POST /api/orders` -> `OrderController.create`.\n1. step')
 
 
+def multi_overview():
+    """The two-repo mock's overview, built from the hand-written answer."""
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / 'graph.json').write_text(json.dumps(mg), 'utf-8')
+        (Path(tmp) / 'answer.md').write_text(ANSWER, 'utf-8')
+        subprocess.run([sys.executable, str(CORE / 'docs.py'), 'graph.json', '--answer', 'answer.md', '-o', 'docs'],
+                       check=True, capture_output=True, cwd=tmp)
+        return (Path(tmp) / 'docs' / '0-overview.md').read_text('utf-8')
+
+
 def partial_case():
     """docs.py on an answer without overview.users, then on one in the old page format: (numbering closes up,
     the warning names the missing field, the old format is reported)."""
@@ -318,6 +328,9 @@ checks = {
     'docs: the overview\'s "How it works" fields drawn as a Mermaid chart, callers to system to what it uses':
         '## 3. How it works\n```mermaid\nflowchart LR\n  C["shop front end"] --> S["the order service"]\n  S --> U0["Database: PostgreSQL"]\n'
         '  S --> U1["Payments: a card gateway"]\n```' in docs['overview.md'],
+    'docs: with several repos, How it works shows each as a box, linked by the calls and messages found between them':
+        '  subgraph S["the order service"]\n    R0["mock"]\n    R1["mock-notifier"]\n'
+        '    R0 -->|"POST /api/notifications/{id}/resend"| R1\n    R0 -->|"orders.paid"| R1\n  end\n  C --> R0' in multi_overview(),
     'docs: controller and entity notes placed': '| [OrderController](#ordercontroller) | `/api/orders` | 4 | CTRL-NOTE |' in docs['api.md']
         and 'ENT-NOTE' in docs['data-model.md'],
     'docs: endpoint reaches tables through interface and inherited repo calls': '| GET | `/api/orders/{id}` | `get` (line 20) |  | orders |' in docs['api.md']

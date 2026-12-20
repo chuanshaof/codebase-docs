@@ -337,18 +337,51 @@ def bold_pairs(pairs):
     return [f'- **{k}:** {v}' for k, v in pairs]
 
 
-def system_map(called_by, system, uses):
+def parts_of(G, g):
+    """The inside of the system, from the code: one box per repo (arrows for the HTTP calls and messages found
+    between them) or, in one repo, per Lambda function. -> (boxes [(id, label)], arrows [(a, b, label)], ids callers
+    reach). Empty for a single app: the overview then draws it as one box."""
+    repos, links = g.get('repos') or [], g.get('links') or []
+    if len(repos) > 1:
+        def rid(mid):
+            f = G.types.get(G.methods[mid]['type'], {}).get('file', '') if mid in G.methods else ''
+            return next((f'R{i}' for i, r in enumerate(repos) if f.startswith(r['prefix'])), None)
+        arrows = []
+        for l in links:
+            a = (rid(l['from']), rid(l['to']), l['via'])
+            if l['cross_repo'] and None not in a and a not in arrows:
+                arrows.append(a)
+        inside = {l['to'] for l in links}  # entry points only the other services call
+        reached = {rid(m['id']) for m in G.methods.values()
+                   if (m.get('entry') or {}).get('kind') in ('http', 'lambda') and m['id'] not in inside} - {None}
+        return [(f'R{i}', r['name']) for i, r in enumerate(repos)], arrows, reached
+    fns = sorted((m for m in G.methods.values() if (m.get('entry') or {}).get('kind') == 'lambda'), key=lambda m: m['id'])
+    if len(fns) > 1:
+        def label(m):
+            event, _, name = m['entry'].get('detail', '').partition(', function ')
+            return f'{name or G.tname(m["type"])} ({event})' if event else name or G.tname(m['type'])
+        return [(f'F{i}', label(m)) for i, m in enumerate(fns)], [], {f'F{i}' for i in range(len(fns))}
+    return [], [], set()
+
+
+def system_map(called_by, system, uses, parts=([], [], set())):
     """Callers -> the system -> what it uses, as a Mermaid chart: boxes and arrows the viewer lays out, so long
-    labels wrap inside their box instead of breaking the picture."""
+    labels wrap inside their box instead of breaking the picture. With several services or functions (parts_of),
+    the system is a frame holding one box each, linked as the code links them."""
     q = lambda t: '"' + t.replace('"', '#quot;') + '"'
-    return (['```mermaid', 'flowchart LR', f'  C[{q(called_by)}] --> S[{q(system)}]']
-            + [f'  S --> U{i}[{q(k + ": " + v)}]' for i, (k, v) in enumerate(uses)] + ['```'])
+    boxes, arrows, reached = parts
+    if not boxes:
+        middle = [f'  C[{q(called_by)}] --> S[{q(system)}]']
+    else:
+        middle = ([f'  C[{q(called_by)}]', f'  subgraph S[{q(system)}]'] + [f'    {b}[{q(t)}]' for b, t in boxes]
+                  + [f'    {a} -->|{q(t)}| {b}' for a, b, t in arrows] + ['  end'] + [f'  C --> {b}' for b, _ in boxes if b in reached])
+    return ['```mermaid', 'flowchart LR'] + middle + [f'  S --> U{i}[{q(k + ": " + v)}]' for i, (k, v) in enumerate(uses)] + ['```']
 
 
-def overview_md(ans, files, out):
+def overview_md(ans, files, out, parts=([], [], set())):
     """The overview's numbered sections, from the fields the answer has: -> (lines, sections written)."""
     uses, starts, mods = ans.get('overview.uses') or [], ans.get('overview.start_files'), ans.get('overview.modules')
-    how = (system_map(ans['overview.called_by'], ans['overview.system'], uses) if ans.get('overview.called_by') and ans.get('overview.system')
+    how = (system_map(ans['overview.called_by'], ans['overview.system'], uses, parts) if ans.get('overview.called_by') and ans.get('overview.system')
            else bold_pairs(uses))
     start = lambda p: linked(p.strip('`'), out) if p.strip('`') in files else full_paths(f"`{p.strip('`')}`", files, out)
     parts = [('What it does', [ans['overview.what_it_does']] if ans.get('overview.what_it_does') else []),
@@ -451,7 +484,7 @@ def main():
     files = {t['file'] for t in G.types.values()} | set(g['config_keys'])
     ans = {part: mapv(v, lambda text: full_paths(text, files, out)) for part, v in ans.items()}
     ctrl_notes, ent_notes = dict(ans.get('controllers') or []), dict(ans.get('entities') or [])
-    intro, nsec = overview_md(ans, files, out)
+    intro, nsec = overview_md(ans, files, out, parts_of(G, g))
     meta, b = g['meta'], g['build']
     link = lambda k: f'[{FILES[k][:-3]}]({FILES[k]})'
     nav = 'Read in order: ' + ' > '.join(link(k) for k in READ) + ' | Look up: ' + ' · '.join(link(k) for k in LOOKUP)
