@@ -395,6 +395,20 @@ def start_list(starts, files, out):
     return [item(i, k, v) for i, (k, v) in enumerate(starts, 1)]
 
 
+def activity_line(g):
+    """Is anyone still changing this, and is it tested? From the git history and the test classes found."""
+    srcs = [r['source'] for r in g.get('repos') or []] or [g.get('source', {})]
+    tests = sum(1 for n in g['nodes'] if n.get('kind') == 'type' and n.get('test'))
+    if all('recent' in s and 'warning' not in s for s in srcs):  # a shallow clone or no git: no history to count
+        n = sum(len(s['recent']) for s in srcs)
+        more = any(len(s['recent']) >= 15 for s in srcs)  # the extractor keeps at most 15 recent commits per repo
+        when = (f"{n}{' or more' if more else ''} commits" if n else 'no commits') + \
+            f" in the {srcs[0].get('months', 12)} months before this analysis ran"
+    else:
+        when = 'unknown (no git history)'
+    return f'- Activity: {when}. Tests: {tests} test classes.'
+
+
 def overview_md(ans, files, out, parts=([], [], set())):
     """The overview's numbered sections, from the fields the answer has: -> (lines, sections written)."""
     uses, mods = ans.get('overview.uses') or [], ans.get('overview.modules')
@@ -404,6 +418,7 @@ def overview_md(ans, files, out, parts=([], [], set())):
              ('Who uses it', bold_pairs(ans.get('overview.users') or [])),
              ('How it works', how),
              ('Main features', [f'- {x}' for x in ans.get('overview.features') or []]),
+             ('Key terms', bold_pairs(ans.get('overview.terms') or [])),
              ('How the code is organised', ['| Module | Holds |', '|---|---|'] + [f'| `{k}` | {v} |' for k, v in mods] if mods else [])]
     lines = [f"> **In one line:** {ans['overview.one_line']}", ''] if ans.get('overview.one_line') else []
     n = 0
@@ -516,6 +531,7 @@ def main():
     by_kind = ', '.join(f'{n} {k}' for k, n in sorted(Counter(m['entry']['kind'] for m in other).items()))
     r = [f"# {meta['root']}", nav, ''] + (intro or [NO_ANSWER, '']) + [f'## {nsec + 1}. Key facts',
          f"- {source_line(g)}",
+         activity_line(g),
          f"- {meta['files']} source files{kinds(G)[0]}, {meta['loc']} lines, {len(G.types)} types (tests excluded).",
          (f"- {len(http)} HTTP endpoints in {len(controllers)} controllers"
           + (f", {len(other)} other entry points ({by_kind})" if other else '') + ": see [api](api.md)." if http else

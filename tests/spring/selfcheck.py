@@ -40,6 +40,8 @@ the order service
 - Payments: a card gateway
 === overview.features ===
 - orders
+=== overview.terms ===
+- Facade: TERM-TEXT
 === overview.modules ===
 - shop-orders: the order service
 === overview.start_files ===
@@ -301,7 +303,7 @@ checks = {
     'log messages are not SQL': not any(n.get('sql') for n in g['nodes'] if n['id'].endswith('RestockListener#onRestock(String)'))
         and 'raw SQL table `stock`' in md,
     'docs: 7 files, answer parts merged': len(docs) == 7 and 'README-TEXT' in docs['overview.md'] and 'ARCH-TEXT' in docs['architecture.md']
-        and 'FLOW-TEXT' in docs['flows.md'] and 'RISK-TEXT' in docs['risks.md'] and 'answer fields found: 19/19' in run_docs.stdout
+        and 'FLOW-TEXT' in docs['flows.md'] and 'RISK-TEXT' in docs['risks.md'] and 'answer fields found: 20/20' in run_docs.stdout
         and 'WARNING: ' not in run_docs.stdout.replace('WARNING: not found in code', ''),
     'docs: elided paths written in full, unknown ones left as written': '`src/main/java/com/acme/shop/domain/Order.java`' in docs['overview.md']
         and '`src/.../Nope.java` (not found in code)' in docs['overview.md'],
@@ -312,11 +314,11 @@ checks = {
         and '4 entities (DynamoDB and JPA):' in docs['overview.md'] and 'source files (Java and Kotlin), ' in mpages['overview.md'],
     'docs: other entry points counted by the kinds the code has': '- 6 HTTP endpoints in 3 controllers, 7 other entry points (1 framework, 1 kafka, 1 lambda, 1 main, 3 schedule): see [api](5-api.md).' in docs['overview.md'],
     'docs: the repo README is pointed to for build and run, not restated': '- How to build and run: `README.md`' in docs['overview.md']
-        and '## 6. Key facts' in docs['overview.md'],
+        and '## 7. Key facts' in docs['overview.md'],
     'ask: the model is asked for content fields, never layout': 'no headings, section numbers, tables or diagrams' in prompt
         and '=== overview.uses ===' in prompt and 'Put every code name in backticks' in prompt and '=== architecture.feature_map ===' in prompt and '## ' not in prompt.split('<source_excerpts>')[-1].split('</source_excerpts>')[-1],
     'docs: the script lays out the pages from the fields': re.search(r'> \*\*In one line:\*\* ONE-LINE\n\n## 1\. What it does\nREADME-TEXT.*## 2\. Who uses it\n- \*\*Shoppers:\*\* place orders.*'
-        r'## 5\. How the code is organised\n\| Module \| Holds \|\n\|---\|---\|\n\| `shop-orders` \| the order service \|.*## 6\. Key facts\n.*\*\*Next:\*\* \[architecture\]\(1-architecture\.md\)',
+        r'## 6\. How the code is organised\n\| Module \| Holds \|\n\|---\|---\|\n\| `shop-orders` \| the order service \|.*## 7\. Key facts\n.*\*\*Next:\*\* \[architecture\]\(1-architecture\.md\)',
         docs['overview.md'], re.S) is not None
         and '## Where each feature lives\n- **Orders:** `OrderController`, `OrderServiceImpl`' in docs['architecture.md']
         and '**Summary.** ARCH-TEXT\n\n## Start in the code\n1. **`Order.java`**: the central entity' in docs['architecture.md']
@@ -330,6 +332,11 @@ checks = {
     'docs: the overview\'s "How it works" fields drawn as a Mermaid chart, callers to system to what it uses':
         '## 3. How it works\n```mermaid\nflowchart LR\n  C["shop front end"] --> S["the order service"]\n  S --> U0["Database: PostgreSQL"]\n'
         '  S --> U1["Payments: a card gateway"]\n```' in docs['overview.md'],
+    'docs: the overview explains key terms in their own section':
+        '## 5. Key terms\n- **Facade:** TERM-TEXT' in docs['overview.md'],
+    'docs: Key facts say how active the repo is and how many test classes it has':
+        re.search(r'- Activity: (no commits|\d+ (or more )?commits) in the 12 months before this analysis ran\. Tests: \d+ test classes\.',
+                  docs['overview.md']) is not None,
     'docs: with several repos, How it works shows each as a box, linked by the calls and messages found between them':
         '  subgraph S["the order service"]\n    R0["mock"]\n    R1["mock-notifier"]\n'
         '    R0 -->|"POST /api/notifications/{id}/resend"| R1\n    R0 -->|"orders.paid"| R1\n  end\n  C --> R0' in multi_overview(),
