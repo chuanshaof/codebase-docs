@@ -19351,7 +19351,8 @@
        }
       }
      ],
-     "type": "java.util.List"
+     "type": "java.util.List",
+     "join_table": "PRODUCT_OPT_SET_OPT_VALUE"
     },
     "productTypes": {
      "type_raw": "Set<ProductType>",
@@ -19371,7 +19372,8 @@
        }
       }
      ],
-     "type": "java.util.Set"
+     "type": "java.util.Set",
+     "join_table": "PRODUCT_OPT_SET_PRD_TYPE"
     },
     "store": {
      "type_raw": "MerchantStore",
@@ -21648,7 +21650,8 @@
        }
       }
      ],
-     "type": "java.util.Set"
+     "type": "java.util.Set",
+     "join_table": "PRODUCT_CATEGORY"
     },
     "variants": {
      "type_raw": "Set<ProductVariant>",
@@ -27081,7 +27084,8 @@
        }
       }
      ],
-     "type": "java.util.List"
+     "type": "java.util.List",
+     "join_table": "CUSTOMER_GROUP"
     },
     "showCustomerStateList": {
      "type_raw": "String",
@@ -28011,7 +28015,8 @@
        }
       }
      ],
-     "type": "java.util.List"
+     "type": "java.util.List",
+     "join_table": "MERCHANT_LANGUAGE"
     },
     "useCache": {
      "type_raw": "boolean",
@@ -37241,7 +37246,8 @@
        }
       }
      ],
-     "type": "java.util.Set"
+     "type": "java.util.Set",
+     "join_table": "PERMISSION_GROUP"
     },
     "auditSection": {
      "type_raw": "AuditSection",
@@ -37619,7 +37625,8 @@
        }
       }
      ],
-     "type": "java.util.List"
+     "type": "java.util.List",
+     "join_table": "USER_GROUP"
     },
     "adminEmail": {
      "type_raw": "String",
@@ -266704,13 +266711,13 @@
   },
   {
    "src": "com.salesmanager.shop.store.facade.manufacturer.ManufacturerFacadeImpl",
-   "dst": "com.salesmanager.core.model.catalog.product.manufacturer.Manufacturer",
+   "dst": "com.salesmanager.shop.model.catalog.manufacturer.ReadableManufacturer",
    "kind": "has_field",
    "detail": "readableManufacturerConverter"
   },
   {
    "src": "com.salesmanager.shop.store.facade.manufacturer.ManufacturerFacadeImpl",
-   "dst": "com.salesmanager.shop.model.catalog.manufacturer.ReadableManufacturer",
+   "dst": "com.salesmanager.core.model.catalog.product.manufacturer.Manufacturer",
    "kind": "has_field",
    "detail": "readableManufacturerConverter"
   },
