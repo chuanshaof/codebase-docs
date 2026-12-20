@@ -65,6 +65,6 @@ flowchart LR
 - 92 entities (JPA): see [data-model](2-data-model.md).
 - 6 build modules and 64 dependencies: see [integrations](6-integrations.md#build).
 - Config files: `application-test.properties` (sm-shop tests), `application.properties` (sm-shop; sm-core tests). Keys: see [integrations](6-integrations.md).
-- How to build and run: `README.md`
+- How to build and run: [`README.md`](https://github.com/shopizer-ecommerce/shopizer/blob/6a4a0a65a3408ee8f62597b51d1b3aac24b77dee/README.md)
 
 **Next:** [architecture](1-architecture.md): how the code is built, and the files to open first.
