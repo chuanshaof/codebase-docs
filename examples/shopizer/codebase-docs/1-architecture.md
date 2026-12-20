@@ -3,37 +3,48 @@ Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md)
 
 **Summary.** A layered Spring Boot app split into Maven modules. A request hits a REST controller in `sm-shop`, which calls a facade. The facade converts API models with mappers or populators and calls services in `sm-core`. Services use Spring Data repositories over JPA entities from `sm-core-model`, and pluggable modules for payment, shipping, files and search.
 
-## Diagram: modules and layers
-Boxes are classes by role (count in brackets); arrows are calls between them, found in the code.
+## How a request moves through the code
+Each box is one kind of class (how many in brackets), grouped by build module; arrows are calls found in the code.
 
 ```mermaid
-flowchart LR
+flowchart TD
+  IN(["incoming requests"])
   subgraph mod_sm_core["sm-core"]
-    sm_coreservices["services (119)"]
-    sm_corerepositories["repositories (81)"]
+    sm_coreservices["services (60): business logic"]
+    sm_corerepositories["repositories (81): read and write tables"]
   end
   subgraph mod_sm_shop["sm-shop"]
-    sm_shopcontrollers["controllers (59)"]
-    sm_shopservices["services (53)"]
+    sm_shopcontrollers["controllers (59): take requests"]
+    sm_shopservices["services (40): business logic"]
   end
-  subgraph mod_sm_shop_model["sm-shop-model"]
-    sm_shop_modelservices["services (19)"]
-  end
-  sm_shopservices -->|318 calls| sm_coreservices
-  sm_coreservices -->|261 calls| sm_corerepositories
-  sm_shopcontrollers -->|216 calls| sm_shop_modelservices
-  sm_shopcontrollers -->|81 calls| sm_shopservices
-  sm_shopcontrollers -->|54 calls| sm_coreservices
-  sm_shopservices -->|1 calls| sm_shop_modelservices
+  IN --> sm_shopcontrollers
+  sm_shopservices --> sm_coreservices
+  sm_shopcontrollers --> sm_shopservices
+  sm_coreservices --> sm_corerepositories
+  sm_shopcontrollers --> sm_coreservices
+  DB[("database: H2, MySQL")]
+  sm_corerepositories --> DB
 ```
 
-## Start in the code
+- **`sm-core`:** business services, repositories, integration modules (payment, shipping, CMS, search, email).
+- **`sm-shop`:** the runnable app: REST controllers, facades, mappers, populators, security, configuration.
+
+## Follow one request: Checkout a cart
+`POST /api/v1/auth/cart/{code}/checkout` as it moves down the boxes above, one class per box (traced from the code; the whole flow is in [flows](3-flows.md)).
+
+1. **Take requests** (controller, sm-shop): `OrderApi`
+2. **Business logic** (service, sm-shop): `facade.OrderFacadeImpl`
+3. **Business logic** (service, sm-core): `OrderServiceImpl`
+4. **Database**: writes `CUSTOMER`, `CUSTOMER_ATTRIBUTE`, `ORDERS`, `ORDER_ATTRIBUTE`, `ORDER_PRODUCT`, `ORDER_PRODUCT_ATTRIBUTE` +8
+
+## Files to open first
+Open these to get your bearings before reading further:
 1. **`ShopApplication.java`** (sm-shop): the application entry point.
 2. **`application.properties`** (sm-shop): port, schema, actuator and logging settings.
 3. **`OrderFacadeImpl.java`** (sm-shop): checkout, shipping and order logic meet here.
 4. **`SalesManagerEntityServiceImpl.java`** (sm-core): base save, delete and lookup every service inherits.
 
-## Layers and request path
+## Each layer in detail
 Controllers live in `sm-shop` under `com.salesmanager.shop.store.api.v1` and `v2`, plus a few older ones like `FilesController`, `ImagesController` and `SystemRESTController`. Public paths start with `/api/v1`; admin paths contain `/private`; logged-in customer paths contain `/auth`.
 
 Controllers receive the current `MerchantStore` and `Language` as hidden parameters (`@ApiIgnore`), so every call is scoped to one store (inferred: resolved from the `store` and `lang` request parameters).
@@ -45,16 +56,6 @@ Services in `sm-core` (`OrderServiceImpl`, `ShoppingCartServiceImpl`, `PaymentSe
 Repositories such as `CustomerRepository` and `ShoppingCartRepository` use JPQL queries plus some custom `*RepositoryImpl` classes.
 
 Integrations sit behind interfaces: `PaymentModule`, `ShippingQuoteModule`, `FileGet` and `SearchModule`. Their per-store settings are stored as encrypted JSON in `MERCHANT_CONFIGURATION`, read by `ConfigurationModulesLoader.loadIntegrationConfigurations`.
-
-## Cross-cutting parts
-- **Security:** JWT tokens from `JWTTokenUtil`; separate admin and customer providers (`JWTAdminAuthenticationProvider`, `JWTCustomerAuthenticationProvider`); passwords via Spring `PasswordEncoder`.
-- **Authorization:** checked in code per endpoint through `AuthorizationUtils.authorizeUser` and `UserFacadeImpl.authorizedGroup`; `FilesController.downloadProduct` uses `@PreAuthorize`.
-- **Transactions:** `@Transactional` on `ShoppingCartServiceImpl` methods; elsewhere each `SalesManagerEntityServiceImpl.save` flushes immediately.
-- **Error handling:** `RestErrorHandler` maps exception types to HTTP status and an `ErrorEntity`; `ShopErrorController` handles `/error`.
-- **Caching:** `CacheUtils` wraps a Spring `Cache`; `@Cacheable` on `CountryServiceImpl.getByCode` and `LanguageServiceImpl.getByCode`; `CacheApi.clearCache` evicts per store.
-- **Events:** `ProductImageServiceImpl` and `PublishProductAspect` publish product events; `IndexProductEventListener` refreshes the product for search indexing.
-- **Async:** `facade.OrderFacadeImpl.notify`, `EmailTemplatesUtils.sendContactEmail` and `customer.CustomerFacadeImpl.resetPasswordRequest` run with `@Async`.
-- **Secrets:** payment and shipping module settings are encrypted with `EncryptionImpl` before saving.
 
 ## Where each feature lives
 | Feature | API | Logic | Entity |
@@ -74,6 +75,17 @@ Integrations sit behind interfaces: `PaymentModule`, `ShippingQuoteModule`, `Fil
 | Content and files | `ContentApi`, `ContentAdministrationApi` | `ContentFacadeImpl`, `ContentServiceImpl` | `Content` |
 | Tax | `TaxClassApi`, `TaxRatesApi` |  | `TaxClass`, `TaxRate` |
 | Search | `SearchApi`, `SearchToolsApi` | `SearchServiceImpl` |  |
+
+## Shared concerns
+Handled once for the whole app, not in each feature:
+- **Security:** JWT tokens from `JWTTokenUtil`; separate admin and customer providers (`JWTAdminAuthenticationProvider`, `JWTCustomerAuthenticationProvider`); passwords via Spring `PasswordEncoder`.
+- **Authorization:** checked in code per endpoint through `AuthorizationUtils.authorizeUser` and `UserFacadeImpl.authorizedGroup`; `FilesController.downloadProduct` uses `@PreAuthorize`.
+- **Transactions:** `@Transactional` on `ShoppingCartServiceImpl` methods; elsewhere each `SalesManagerEntityServiceImpl.save` flushes immediately.
+- **Error handling:** `RestErrorHandler` maps exception types to HTTP status and an `ErrorEntity`; `ShopErrorController` handles `/error`.
+- **Caching:** `CacheUtils` wraps a Spring `Cache`; `@Cacheable` on `CountryServiceImpl.getByCode` and `LanguageServiceImpl.getByCode`; `CacheApi.clearCache` evicts per store.
+- **Events:** `ProductImageServiceImpl` and `PublishProductAspect` publish product events; `IndexProductEventListener` refreshes the product for search indexing.
+- **Async:** `facade.OrderFacadeImpl.notify`, `EmailTemplatesUtils.sendContactEmail` and `customer.CustomerFacadeImpl.resetPasswordRequest` run with `@Async`.
+- **Secrets:** payment and shipping module settings are encrypted with `EncryptionImpl` before saving.
 
 ## Where the code breaks its own pattern
 - `FilesController`, `ImagesController`, `SystemRESTController` and `StoreContactRESTController` sit outside the versioned `store.api` packages.
