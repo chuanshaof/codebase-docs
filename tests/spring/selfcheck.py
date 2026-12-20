@@ -315,8 +315,9 @@ checks = {
     'docs: a missing field leaves its section out, numbering closes up, the warning names it; an old-format answer and an answer citing no names are reported':
         partial_case() == (True, True, True, True),
     'docs: a file two folders up is not linked as the repo\'s': deep_link == '`README.md`',
-    'docs: the overview\'s "How it works" list drawn as a tree, one item per line':
-        '## 3. How it works\n```\nshop front end\n   │\n   ▼\nthe order service\n   ├── Database: PostgreSQL\n   └── Payments: a card gateway\n```' in docs['overview.md'],
+    'docs: the overview\'s "How it works" fields drawn as a Mermaid chart, callers to system to what it uses':
+        '## 3. How it works\n```mermaid\nflowchart LR\n  C["shop front end"] --> S["the order service"]\n  S --> U0["Database: PostgreSQL"]\n'
+        '  S --> U1["Payments: a card gateway"]\n```' in docs['overview.md'],
     'docs: controller and entity notes placed': '| [OrderController](#ordercontroller) | `/api/orders` | 4 | CTRL-NOTE |' in docs['api.md']
         and 'ENT-NOTE' in docs['data-model.md'],
     'docs: endpoint reaches tables through interface and inherited repo calls': '| GET | `/api/orders/{id}` | `get` (line 20) |  | orders |' in docs['api.md']

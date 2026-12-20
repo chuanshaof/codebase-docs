@@ -337,17 +337,18 @@ def bold_pairs(pairs):
     return [f'- **{k}:** {v}' for k, v in pairs]
 
 
-def tree(called_by, system, uses):
-    """Callers, the system and what it uses, one item per line: a diagram whose layout cannot break."""
-    last, mid = '   \u2514\u2500\u2500 ', '   \u251c\u2500\u2500 '
-    return ['```', called_by, '   \u2502', '   \u25bc', system] + [
-        (last if i == len(uses) - 1 else mid) + f'{k}: {v}' for i, (k, v) in enumerate(uses)] + ['```']
+def system_map(called_by, system, uses):
+    """Callers -> the system -> what it uses, as a Mermaid chart: boxes and arrows the viewer lays out, so long
+    labels wrap inside their box instead of breaking the picture."""
+    q = lambda t: '"' + t.replace('"', '#quot;') + '"'
+    return (['```mermaid', 'flowchart LR', f'  C[{q(called_by)}] --> S[{q(system)}]']
+            + [f'  S --> U{i}[{q(k + ": " + v)}]' for i, (k, v) in enumerate(uses)] + ['```'])
 
 
 def overview_md(ans, files, out):
     """The overview's numbered sections, from the fields the answer has: -> (lines, sections written)."""
     uses, starts, mods = ans.get('overview.uses') or [], ans.get('overview.start_files'), ans.get('overview.modules')
-    how = (tree(ans['overview.called_by'], ans['overview.system'], uses) if ans.get('overview.called_by') and ans.get('overview.system')
+    how = (system_map(ans['overview.called_by'], ans['overview.system'], uses) if ans.get('overview.called_by') and ans.get('overview.system')
            else bold_pairs(uses))
     start = lambda p: linked(p.strip('`'), out) if p.strip('`') in files else full_paths(f"`{p.strip('`')}`", files, out)
     parts = [('What it does', [ans['overview.what_it_does']] if ans.get('overview.what_it_does') else []),
