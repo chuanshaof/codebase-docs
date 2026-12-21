@@ -5,5 +5,6 @@
   "description": "Onboarding docs for an inherited codebase, one skill per stack (today: Spring, and AWS Lambda functions in Java or Kotlin): static analysis builds the tables and diagrams, one model call writes the explanations.",
   "author": { "name": "chuanshaof" },
   "repository": "https://github.com/chuanshaof/codebase-docs",
+  "license": "MIT",
   "keywords": ["java", "spring", "kotlin", "aws-lambda", "onboarding", "docs", "knowledge-graph"]
 }

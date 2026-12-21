@@ -65,6 +65,8 @@ Bugs and ideas: open an [issue](https://github.com/chuanshaof/codebase-docs/issu
 request. [CONTRIBUTING.md](CONTRIBUTING.md) says where a change goes and how to test it; never share code from a
 private codebase in an issue.
 
+Licensed under [MIT](LICENSE).
+
 ## How it works
 
 The tool builds a knowledge graph of the code **locally**, then hands a model one compact digest in **one call**.
