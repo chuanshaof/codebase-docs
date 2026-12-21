@@ -169,4 +169,6 @@ python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # bin/ o
 - One change per commit, so each can be reverted alone. Conventional messages with a scope, as in
   the history: `feat(extract): ...`, `fix(cite): ...`, `docs(readme): ...`, `refactor: ...`.
 - Keep the README in step with the change in the same commit (paths, flags, "Tested on").
-- Bump `version` in `.claude-plugin/plugin.json` for each release that installed users should get.
+- Bump `version` in `.claude-plugin/plugin.json` for each release that installed users should get. Then tag
+  `v<version>` and attach `git archive --format=zip -o codebase-docs-<version>.zip v<version>` to a GitHub release, for
+  users without access to the repo (`claude --plugin-dir <zip>`).
