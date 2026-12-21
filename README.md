@@ -33,6 +33,12 @@ In Claude Code, run the skill for your stack on the repo:
 
 Several paths document several services as one system. `-o <folder>` picks the output folder.
 
+**Follow-up questions:** ask them in plain words, in any session in the repo. Claude picks up `/codebase-docs:ask`
+(or type it with your question). It answers in a fresh context, so the conversation so far is not sent again: a local
+lookup in `.work/graph.json` finds the classes, routes and tables your question names, then it reads only the doc
+lines and the source methods that lookup points to, instead of searching the code. Write names out in the question
+("why does `OrderService.cancel` skip the refund?", not "why does it skip that?"): the answer sees nothing else.
+
 **What you get:** `<repo>/codebase-docs/`, which git ignores. Start at `0-overview.md` and read 0-4 in order
 (overview, architecture, data model, flows, risks); look things up in `5-api.md`, `6-integrations.md` and
 `reference/`. Diagrams are Mermaid: GitHub and GitLab draw them, VS Code needs a Mermaid preview extension.
@@ -96,6 +102,7 @@ codebase_docs/spring/   stage 1 for Spring: Java and Kotlin repo -> graph.json (
 codebase_docs/java_lambda/  stage 1 for Java Lambda: the same front end, Lambda wording in rules.py
 skills/spring/          the /codebase-docs:spring skill (SKILL.md, setup.sh shared by every skill)
 skills/java-lambda/     the /codebase-docs:java-lambda skill
+skills/ask/             the /codebase-docs:ask skill: follow-up questions, answered from the docs and core/lookup.py
 tests/<stack>/          selfcheck.py and the mock repos it runs on
 ```
 

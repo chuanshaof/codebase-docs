@@ -19,7 +19,9 @@ goes, how to add a stack, and what every change must keep true.
 - **Local first, one model call.** Parsing, the graph, the digest and the docs are made by scripts,
   locally, for free. The model is called once per run, with a budgeted prompt: in a skill, by one
   subagent that reads only `prompt.md`; from the command line, by `ask.py --send`. No agent loops, no
-  exploring the code, no second call to "fix up" the first.
+  exploring the code, no second call to "fix up" the first. Follow-up questions after a run go through
+  `skills/ask`: a fresh context per question, `lookup.py` instead of a code search, and reads limited to the
+  lines the lookup names.
 - **Nothing is built or run.** Analysis reads source files only. A repo that does not compile must
   still give a (partial) graph.
 - **Config values are never read**, only key names. Secrets must not be able to reach the prompt. Three exceptions,
@@ -56,6 +58,7 @@ codebase_docs/core/      graph.json -> digest, prompt, docs, checks. Shared by e
   docs.py                stage 4: the docs from graph.json and the model's answer
   cite.py, diagrams.py   name checks and Mermaid diagrams, used by docs.py
   deskcheck.py           can a fresh reader answer real questions from the docs alone?
+  lookup.py              follow-up questions: the part of graph.json and the pages a question names
 codebase_docs/<stack>/   stage 1 for one stack: repo -> graph.json
   spring/extract.py      Java and Spring (also Maven/Gradle builds, AWS Lambda handlers in Java)
   spring/kotlin.py       the Kotlin front end, called by extract.py
@@ -63,6 +66,7 @@ codebase_docs/<stack>/   stage 1 for one stack: repo -> graph.json
   java_lambda/           Java Lambda: extract.py runs spring/extract.py as stack java_lambda; rules.py takes the
                          spring rules and changes the wording. A stack on the same language reuses its front end.
 skills/<stack>/          the skill: SKILL.md (steps the agent follows)
+skills/ask/              follow-up questions for every stack (runs core/lookup.py)
   spring/setup.sh        the Python env, shared: every skill runs this one
 tests/<stack>/           selfcheck.py and the mock repos it runs on
 examples/<name>/         a skill's whole output for a public repo, copied (docs on top, working files in .work/);

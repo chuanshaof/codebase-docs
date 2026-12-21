@@ -427,10 +427,34 @@ def switch_pages():
         return (Path(tmp) / 'docs' / '0-overview.md').read_text('utf-8'), (Path(tmp) / 'digest.md').read_text('utf-8')
 
 
+def lookup_case():
+    """lookup.py in the skill layout (<out>/.work/graph.json, pages in <out>): what a follow-up question names."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / 'codebase-docs'
+        subprocess.run([sys.executable, str(STACK / 'extract.py'), str(MOCK), '-o', str(out / '.work' / 'graph.json')],
+                       check=True, capture_output=True)
+        subprocess.run([sys.executable, str(CORE / 'docs.py'), str(out / '.work' / 'graph.json'), '-o', str(out)],
+                       check=True, capture_output=True)
+        run = lambda q: subprocess.run([sys.executable, str(CORE / 'lookup.py'), str(out / '.work' / 'graph.json'), q],
+                                       capture_output=True, text=True)
+        return run('when an order is cancelled, how is the customer told by sms? zebra'), run('how does it work?')
+
+
 sw_page, sw_digest = switch_pages()
+lk, lk_empty = lookup_case()
+lk_types = re.findall(r'^## (\S+)', lk.stdout, re.M)
 sw = (sw_graph.get('switches') or [{}])[0]
 words_line = next((l for l in md.splitlines() if l.startswith('Words used across names')), '')
 checks = {
+    'lookup: a follow-up question finds its classes, with doc pages, line ranges, callers and calls':
+        lk.returncode == 0 and lk_types[:1] == ['SmsNotificationService']
+        and re.search(r'^## SmsNotificationService .*\n.*\ndocs: [^\n]*6-integrations\.md:\d+', lk.stdout, re.M) is not None
+        and '- orderCancelled(Order) L19-20\n  calls: SmsNotificationService.SmsGateway.text' in lk.stdout
+        and 'called by: OrderController.cancel' in lk.stdout,
+    'lookup: words no name holds are named, and a prefix only matches with a word ending (customer is not Custom)':
+        "'zebra'" in lk.stdout and 'WARNING' in lk.stdout and re.search(r'^## OrderItemRepositoryCustom .*\nmatched: order\n', lk.stdout, re.M) is not None,
+    'lookup: a question with no searchable words is an ERROR, not an empty answer':
+        lk_empty.returncode == 1 and 'ERROR' in lk_empty.stderr,
     'digest: words recurring across names, for key terms, without common programming words':
         bool(re.search(r'\border \d+', words_line)) and not re.search(r'\b(service|controller|impl|repository) \d', words_line),
     'extract: a deploy-template parameter with several values is a deployment switch, with what each value adds':

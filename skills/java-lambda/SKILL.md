@@ -93,5 +93,8 @@ Give the user:
   the pages, in any shell), or delete `<out>/.gitignore` (everything, working files included). An existing folder is never
   given a new `.gitignore`, so that choice stays.
 - Diagrams are Mermaid: GitHub and GitLab draw them; VS Code needs a Mermaid preview extension.
+- Follow-up questions: ask them in plain words, or with `/codebase-docs:ask <question>`. Each is answered in a fresh
+  context from the docs, a local lookup in `.work/graph.json` and the few source lines it names, so the conversation is
+  not sent again and the code is not searched. Write names out in the question: the answer sees nothing else.
 - What the analysis cannot see: event sources and IAM wired outside the repo, environment variable values (names of
   queues, buckets, topics set at deploy time), reflection, and functions in other repos. Tables can miss these.
