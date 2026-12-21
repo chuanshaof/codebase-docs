@@ -21,8 +21,8 @@ goes, how to add a stack, and what every change must keep true.
   subagent that reads only `prompt.md`; from the command line, by `ask.py --send`. No agent loops, no
   exploring the code, no second call to "fix up" the first. Follow-up questions after a run are answered the
   same way: `hooks/lookup.sh` runs `lookup.py` before the model's turn and adds the result to the prompt, so the
-  model answers in one turn instead of searching. Without prompt caching each turn resends the user's whole
-  context, so a change here is measured in turns.
+  model answers in one request instead of searching. One prompt becomes one request per tool step, and without
+  prompt caching each request resends the user's whole context, so a change here is measured in requests.
 - **Nothing is built or run.** Analysis reads source files only. A repo that does not compile must
   still give a (partial) graph.
 - **Config values are never read**, only key names. Secrets must not be able to reach the prompt. Three exceptions,

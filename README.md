@@ -36,12 +36,24 @@ Several paths document several services as one system. `-o <folder>` picks the o
 **Follow-up questions:** ask them in plain words in a session in the repo, or with `/codebase-docs:ask <question>`.
 A hook runs a local lookup in `codebase-docs/.work/graph.json` first and adds what the question names to the prompt:
 the classes, routes and tables, the doc pages that mention them, their callers and calls, and the source of the
-methods it names. Claude can then answer in one turn instead of searching the code. Without prompt caching every
-turn resends the whole context (your setup, the conversation, each file read), so turns are what a question costs:
-on the mock repo, one question took 10 turns and 233k input tokens without the hook, 1 turn and 42k with it.
-The hook adds nothing to a prompt that is not a question or finds no docs; `CODEBASE_DOCS_LOOKUP=off` turns it off.
-Docs in another folder (`-o`): `/codebase-docs:ask` runs the lookup as one command instead. Long conversations still
-resend their history on every turn: `/clear` before a new topic.
+methods it names. Claude can then answer at once instead of searching the code.
+
+Why that saves tokens: one prompt you type can become several requests to the model. The model cannot open files
+itself, so each time it wants to search, grep or read a file, Claude Code runs that step and sends a new request.
+Every request carries your whole setup again (system prompt, tool definitions, plugins, CLAUDE.md, memory: about
+40k tokens on a typical setup) plus the conversation so far, files read included. Without prompt caching each
+request is paid in full. Measured on the mock repo, one question, `claude -p`:
+
+| | Requests | Input tokens |
+|---|---|---|
+| No hook: search, read, grep, read, then answer | 5 (39k, 44k, 47k, 50k, 52k) | 233k |
+| Hook: the lookup comes with the question, then answer | 1 (39k setup + 3k lookup) | 42k |
+
+The hook does the searching locally, for free, before the first request, so the setup is paid once instead of once
+per search step. It adds nothing to a prompt that is not a question or finds no docs; `CODEBASE_DOCS_LOOKUP=off`
+turns it off. Docs in another folder (`-o`): `/codebase-docs:ask` runs the lookup as one command instead (one more
+request). The conversation itself is still resent with each request and grows with each question: `/clear` before a
+new topic.
 
 **What you get:** `<repo>/codebase-docs/`, which git ignores. Start at `0-overview.md` and read 0-4 in order
 (overview, architecture, data model, flows, risks); look things up in `5-api.md`, `6-integrations.md` and
