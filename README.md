@@ -35,16 +35,31 @@ model cited, 122 were found in the code; the 5 not found are four DynamoDB API o
 
 ## Use it from Claude Code (plugin)
 
+With read access to this GitHub repo (it is private), add it as a marketplace once and install:
+
 ```
-/plugin install codebase-docs --marketplace chuanshaof/codebase-docs
+/plugin marketplace add chuanshaof/codebase-docs
+/plugin install codebase-docs@codebase-docs
 ```
+
+`/plugin marketplace update codebase-docs` picks up a new version later. Without access to the repo, download
+`codebase-docs-<version>.zip` from a release and start Claude Code with it (for that session only):
+
+```
+claude --plugin-dir path/to/codebase-docs-<version>.zip
+```
+
+**Needs:** Python 3.9+ on PATH, and PyPI reachable on the first run. On Windows, Git for Windows, whose
+`sh` the skill runs. Optional: git, for the commit pin and change hotspots.
+Without Python or PyPI the skill stops at its first step with an `ERROR:` line that names the cause. Without git the
+docs say so and leave out change history.
 
 Then `/codebase-docs:spring <path-to-repo>`, or `/codebase-docs:java-lambda <path-to-repo>` for a repo of Lambda
 functions (several paths for one system, `-o <folder>` for the output; default
 `<repo>/codebase-docs/`, which git ignores: read `0-overview.md` in it; the working files are out of sight in its
 `.work/` folder). It sets up its own Python packages on first run (tree-sitter only, about 20 MB, needs
 Python 3.9+ on PATH), runs stages 1-4 below, and makes the one model call through a fresh Claude Code subagent,
-on the session's model, instead of an API key. The marketplace repo is private: teammates need read access to it.
+on the session's model, instead of an API key.
 
 ## Pipeline
 
