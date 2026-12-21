@@ -86,7 +86,7 @@ Give the user:
   the pages, in any shell), or delete `<out>/.gitignore` (everything, working files included). An existing folder is never
   given a new `.gitignore`, so that choice stays.
 - Diagrams are Mermaid: GitHub and GitLab draw them; VS Code needs a Mermaid preview extension.
-- Follow-up questions: ask them in plain words, or with `/codebase-docs:ask <question>`. Each is answered in a fresh
-  context from the docs, a local lookup in `.work/graph.json` and the few source lines it names, so the conversation is
-  not sent again and the code is not searched. Write names out in the question: the answer sees nothing else.
+- Follow-up questions: ask them in plain words in this repo, or with `/codebase-docs:ask <question>`. A hook adds a
+  local lookup from `.work/graph.json` (classes, callers, calls, source of the methods named) to each question, so the
+  answer needs no code search. With docs outside `<repo>/codebase-docs/`, use `/codebase-docs:ask`.
 - What the analysis cannot see: Spring XML config, reflection, AOP, runtime wiring. Tables can miss these.

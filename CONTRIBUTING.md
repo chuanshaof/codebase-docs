@@ -19,9 +19,10 @@ goes, how to add a stack, and what every change must keep true.
 - **Local first, one model call.** Parsing, the graph, the digest and the docs are made by scripts,
   locally, for free. The model is called once per run, with a budgeted prompt: in a skill, by one
   subagent that reads only `prompt.md`; from the command line, by `ask.py --send`. No agent loops, no
-  exploring the code, no second call to "fix up" the first. Follow-up questions after a run go through
-  `skills/ask`: a fresh context per question, `lookup.py` instead of a code search, and reads limited to the
-  lines the lookup names.
+  exploring the code, no second call to "fix up" the first. Follow-up questions after a run are answered the
+  same way: `hooks/lookup.sh` runs `lookup.py` before the model's turn and adds the result to the prompt, so the
+  model answers in one turn instead of searching. Without prompt caching each turn resends the user's whole
+  context, so a change here is measured in turns.
 - **Nothing is built or run.** Analysis reads source files only. A repo that does not compile must
   still give a (partial) graph.
 - **Config values are never read**, only key names. Secrets must not be able to reach the prompt. Three exceptions,
@@ -67,6 +68,7 @@ codebase_docs/<stack>/   stage 1 for one stack: repo -> graph.json
                          spring rules and changes the wording. A stack on the same language reuses its front end.
 skills/<stack>/          the skill: SKILL.md (steps the agent follows)
 skills/ask/              follow-up questions for every stack (runs core/lookup.py)
+hooks/                   hooks.json and lookup.sh: the follow-up lookup on each question asked in a repo with docs
   spring/setup.sh        the Python env, shared: every skill runs this one
 tests/<stack>/           selfcheck.py and the mock repos it runs on
 examples/<name>/         a skill's whole output for a public repo, copied (docs on top, working files in .work/);

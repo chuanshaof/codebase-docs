@@ -9,6 +9,8 @@ matched type its file, the doc pages that mention it, and per method the line ra
 import argparse
 import difflib
 import json
+import math
+import os
 import re
 import sys
 from collections import defaultdict
@@ -52,69 +54,64 @@ def doc_mentions(docs, name, limit=4):
                 break  # first mention per page is enough to point the reader there
     return out[:limit]
 
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument('graph')
-    ap.add_argument('question')
-    ap.add_argument('--docs', help='the docs folder (default: the folder holding .work/)')
-    ap.add_argument('--tokens', type=int, default=4000, help='approx size of the output')
-    a = ap.parse_args()
-    gp = Path(a.graph)
-    g = json.loads(gp.read_text('utf-8'))
+def lookup(gp, question, tokens=4000, docs_dir=None, excerpt_tokens=0, repo=None):
+    """The lookup as lines of text. Raises ValueError when the question has no word to search for."""
+    lines = []
+    emit = lines.append
+    g = json.loads(Path(gp).read_text('utf-8'))
     G = Graph(g, include_tests=False)
-    docs_dir = Path(a.docs) if a.docs else (gp.parent.parent if gp.parent.name == '.work' else gp.parent)
-    docs = sorted(docs_dir.glob('*.md')) + sorted(docs_dir.glob('reference/*.md'))
+    docs = sorted(Path(docs_dir).glob('*.md')) + sorted(Path(docs_dir).glob('reference/*.md'))
 
-    qws = question_words(a.question)
+    qws = question_words(question)
     if not qws:
-        sys.exit('ERROR: no searchable words in the question. Name a class, table, route or feature.')
+        raise ValueError('no searchable words in the question. Name a class, table, route or feature.')
 
-    score, why, meth_hits = defaultdict(int), defaultdict(set), defaultdict(set)
+    name_w, meth_w, why, meth_hits, entry_hit = defaultdict(set), defaultdict(set), defaultdict(set), defaultdict(set), set()
     for t in G.types.values():
-        h = hits(qws, words(t['name']) | words(t.get('table')))
-        if h:
-            score[t['id']] += 3 * len(h)
-            why[t['id']] |= h
+        name_w[t['id']] = hits(qws, words(t['name']) | words(t.get('table')))
     for m in G.methods.values():
-        if m['kind'] != 'method' or G.is_accessor(m):
+        if m['kind'] != 'method' or G.is_accessor(m) or m['type'] not in G.types:
             continue
         e = m.get('entry') or {}
         # a word its class name already holds says nothing about the method (every method of CartFacade says cart)
-        h = hits(qws, words(m['name']) | words(e.get('path')) | words(e.get('detail'))) - hits(qws, words(G.types[m['type']]['name']))
+        h = hits(qws, words(m['name']) | words(e.get('path')) | words(e.get('detail'))) - name_w[m['type']]
+        # tables named only in SQL (no entity class): the methods that touch them
+        h |= {w for q in m.get('sql', []) for tb in q['tables'] for w in hits(qws, words(tb))} - name_w[m['type']]
         if h:
-            score[m['type']] += len(h) + (2 if e else 0)
-            why[m['type']] |= h
+            meth_w[m['type']] |= h
             meth_hits[m['type']].add(m['id'])
-    # tables named only in SQL (no entity class): credit the methods that touch them
-    for m in G.methods.values():
-        for q in m.get('sql', []):
-            if any(hits(qws, words(tb)) for tb in q['tables']) and m['kind'] == 'method':
-                score[m['type']] += 1
-                meth_hits[m['type']].add(m['id'])
-                why[m['type']] |= {w for tb in q['tables'] for w in hits(qws, words(tb))}
+            if e:
+                entry_hit.add(m['type'])
+    for tid in G.types:
+        why[tid] = name_w[tid] | meth_w[tid]
+    # a word few classes match tells more than one most of them match (order in a shop): weight by rarity (IDF)
+    df = {q: sum(1 for w in why.values() if q in w) for q in qws}
+    idf = {q: math.log((len(G.types) + 1) / (df[q] + 1)) + 0.1 for q in qws}
+    score = {tid: 1.5 * sum(idf[q] for q in name_w[tid]) + sum(idf[q] for q in meth_w[tid] - name_w[tid])
+             + (0.5 if tid in entry_hit else 0) for tid in G.types if why[tid]}
+    why = {k: v for k, v in why.items() if v}
 
-    ranked = sorted((t for t in score if t in G.types), key=lambda t: (-score[t], G.types[t]['role'] == 'other', t))  # DTOs last among equals
+    ranked = sorted(score, key=lambda t: (-score[t], G.types[t]['role'] == 'other', t))  # DTOs last among equals
     found = set().union(*why.values()) if why else set()
     missing = [q for q in qws if q not in found]
     vocab = sorted({w for x in G.types.values() for w in words(x['name']) | words(x.get('table')) if len(w) >= 3}
                    | {w for x in G.methods.values() if x['kind'] == 'method' for w in words(x['name']) if len(w) >= 3})
 
     commits = [r.get('source', {}).get('commit') for r in g.get('repos') or []] or [g.get('source', {}).get('commit')]
-    print(f"[lookup] graph of commit {', '.join(c[:10] for c in commits if c) or 'unknown (not a git checkout)'}: "
+    emit(f"[lookup] graph of commit {', '.join(c[:10] for c in commits if c) or 'unknown (not a git checkout)'}: "
           'line numbers are from it; a newer checkout may have moved them.')
-    print(f"[lookup] {g['meta']['root']}: question words {', '.join(qws)}; {len(ranked)} types match. "
+    emit(f"[lookup] {g['meta']['root']}: question words {', '.join(qws)}; {len(ranked)} types match. "
           f"Paths are relative to the repo root.")
     if missing:
         near = {q: difflib.get_close_matches(q, vocab, n=4, cutoff=0.6) for q in missing}
-        print('[lookup] WARNING: no name holds ' + '; '.join(f"'{q}'" + (f" (close: {', '.join(n)})" if n else '')
+        emit('[lookup] WARNING: no name holds ' + '; '.join(f"'{q}'" + (f" (close: {', '.join(n)})" if n else '')
                                                          for q, n in near.items())
               + '. In-house abbreviations or words the code never uses: check the terms in 0-overview.md.')
     if not ranked:
-        print('[lookup] WARNING: nothing in the graph matches. Answer from the docs pages, or name a class.')
-        return
+        emit('[lookup] WARNING: nothing in the graph matches. Answer from the docs pages, or name a class.')
+        return lines
 
-    out, left = [], []
+    out, left, shown = [], [], []
     for tid in ranked:
         t = G.types[tid]
         ms = [m for m in G.methods.values() if m.get('type') == tid and m['kind'] == 'method' and not G.is_accessor(m)
@@ -142,14 +139,105 @@ def main():
         if rest:
             block.append(f"- other methods: {', '.join(rest)}")
         text = '\n'.join(block)
-        if est_tokens('\n\n'.join(out + [text])) > a.tokens and out:
+        if out and (score[tid] < score[ranked[0]] / 3 or est_tokens('\n\n'.join(out + [text])) > tokens):
             left.append(G.tname(tid))
             continue
         out.append(text)
-    print('\n\n'.join(out))
+        shown.append(tid)
+    emit('\n\n'.join(out))
     if left:
-        print(f"\n[lookup] {len(left)} more types match, cut by --tokens {a.tokens}: {', '.join(left[:20])}"
+        emit(f"\n[lookup] {len(left)} more types match weakly or past --tokens {tokens}: {', '.join(left[:20])}"
               + (' ...' if len(left) > 20 else ''))
+    if excerpt_tokens and repo:
+        emit(excerpts(G, [m for tid in shown for m in sorted(meth_hits[tid], key=lambda x: G.methods[x].get('line', 0))
+                          if G.methods[m].get('end_line')], repo, excerpt_tokens))
+    return lines
+
+
+def excerpts(G, mids, repo, budget):
+    """The source of the methods the question names, as numbered lines, so the reader needs no file read for them."""
+    out, files = ['## Source of the matched methods'], {}
+    for mid in mids:
+        m = G.methods[mid]
+        if m.get('abstract') or G.is_setter(m):
+            continue
+        f = G.types[m['type']]['file']
+        if f not in files:
+            path = Path(repo) / f
+            files[f] = path.read_text('utf-8', 'replace').splitlines() if path.is_file() else None
+        src = files[f]
+        if src is None:
+            continue
+        lo, hi = m['line'], min(m['end_line'], m['line'] + 39)  # shortcut: 40 lines a method, enough for most handlers
+        text = f"{f}:{lo}-{hi}\n" + '\n'.join(f'{i} {src[i - 1]}' for i in range(lo, min(hi, len(src)) + 1))
+        if est_tokens('\n'.join(out + [text])) > budget:
+            out.append(f'(more methods cut by the budget: read {f}:{lo}-{m["end_line"]} if needed)')
+            break
+        out.append(text)
+    missing = [f for f, v in files.items() if v is None]
+    if missing:
+        out.append(f"(source not found under {repo}: {', '.join(missing[:5])}; the graph may be from another checkout)")
+    return '\n\n'.join(out) if len(out) > 1 else '(no source excerpts: the matched methods are abstract or not found)'
+
+
+ASKING = re.compile(r'\?|^\s*(how|what|where|why|which|who|when|does|do|is|are|can|explain|show|walk|tell)\b', re.I)
+
+
+def find_graph(start):
+    """<dir>/codebase-docs/.work/graph.json in the start folder or a parent (a skill's default output folder)."""
+    for d in [Path(start), *Path(start).parents][:8]:
+        if (d / 'codebase-docs' / '.work' / 'graph.json').is_file():
+            return d / 'codebase-docs' / '.work' / 'graph.json'
+        if (d / '.work' / 'graph.json').is_file():
+            return d / '.work' / 'graph.json'
+    return None
+
+
+def hook():
+    """UserPromptSubmit hook: for a question in a repo with codebase docs, add the lookup to the model's context, so
+    it can answer in the turn already paid for instead of searching the code over several turns. Silent otherwise:
+    it runs on every prompt and must never block one."""
+    try:
+        ev = json.load(sys.stdin)
+        prompt = (ev.get('prompt') or '').strip()
+        asked = re.match(r'/(?:codebase-docs:)?ask\b', prompt)  # the ask skill: always a question, never runs Bash itself
+        if asked:
+            prompt = prompt[asked.end():]
+        elif prompt.startswith('/') or not ASKING.search(prompt):
+            return  # another command, or not a question: add nothing
+        if os.environ.get('CODEBASE_DOCS_LOOKUP', '').lower() in ('0', 'off', 'false'):
+            return
+        gp = find_graph(ev.get('cwd') or os.getcwd())
+        if not gp:
+            return
+        out = gp.parent.parent
+        text = '\n'.join(lookup(gp, prompt, tokens=1500, docs_dir=out, excerpt_tokens=1200, repo=out.parent))
+    except Exception:  # noqa: BLE001 - a broken lookup must not stop the user's prompt
+        return
+    if '\n## ' not in text:
+        return  # nothing matched: adding only warnings would cost tokens for no help
+    print(f"[codebase-docs] Local lookup for this question in {out} (docs pages there; paths relative to {out.parent}). "
+          "Answer from it, the source below and the docs pages it names; open other files only if these do not answer "
+          "the question, and say so. Ignore it if the question is not about this code.\n" + text)
+
+
+def main():
+    if sys.argv[1:] == ['--hook']:
+        return hook()
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument('graph')
+    ap.add_argument('question')
+    ap.add_argument('--docs', help='the docs folder (default: the folder holding .work/)')
+    ap.add_argument('--tokens', type=int, default=4000, help='approx size of the graph part')
+    ap.add_argument('--source-tokens', type=int, default=1500, help='approx size of the source excerpts; 0 = none')
+    ap.add_argument('--repo', help='the repo root, for the excerpts (default: the folder holding the docs folder)')
+    a = ap.parse_args()
+    gp = Path(a.graph)
+    docs_dir = Path(a.docs) if a.docs else (gp.parent.parent if gp.parent.name == '.work' else gp.parent)
+    try:
+        print('\n'.join(lookup(gp, a.question, a.tokens, docs_dir, a.source_tokens, Path(a.repo) if a.repo else docs_dir.parent)))
+    except ValueError as e:
+        sys.exit(f'ERROR: {e}')
 
 
 if __name__ == '__main__':

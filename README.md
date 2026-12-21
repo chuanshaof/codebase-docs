@@ -33,11 +33,15 @@ In Claude Code, run the skill for your stack on the repo:
 
 Several paths document several services as one system. `-o <folder>` picks the output folder.
 
-**Follow-up questions:** ask them in plain words, in any session in the repo. Claude picks up `/codebase-docs:ask`
-(or type it with your question). It answers in a fresh context, so the conversation so far is not sent again: a local
-lookup in `.work/graph.json` finds the classes, routes and tables your question names, then it reads only the doc
-lines and the source methods that lookup points to, instead of searching the code. Write names out in the question
-("why does `OrderService.cancel` skip the refund?", not "why does it skip that?"): the answer sees nothing else.
+**Follow-up questions:** ask them in plain words in a session in the repo, or with `/codebase-docs:ask <question>`.
+A hook runs a local lookup in `codebase-docs/.work/graph.json` first and adds what the question names to the prompt:
+the classes, routes and tables, the doc pages that mention them, their callers and calls, and the source of the
+methods it names. Claude can then answer in one turn instead of searching the code. Without prompt caching every
+turn resends the whole context (your setup, the conversation, each file read), so turns are what a question costs:
+on the mock repo, one question took 10 turns and 233k input tokens without the hook, 1 turn and 42k with it.
+The hook adds nothing to a prompt that is not a question or finds no docs; `CODEBASE_DOCS_LOOKUP=off` turns it off.
+Docs in another folder (`-o`): `/codebase-docs:ask` runs the lookup as one command instead. Long conversations still
+resend their history on every turn: `/clear` before a new topic.
 
 **What you get:** `<repo>/codebase-docs/`, which git ignores. Start at `0-overview.md` and read 0-4 in order
 (overview, architecture, data model, flows, risks); look things up in `5-api.md`, `6-integrations.md` and
@@ -103,6 +107,7 @@ codebase_docs/java_lambda/  stage 1 for Java Lambda: the same front end, Lambda 
 skills/spring/          the /codebase-docs:spring skill (SKILL.md, setup.sh shared by every skill)
 skills/java-lambda/     the /codebase-docs:java-lambda skill
 skills/ask/             the /codebase-docs:ask skill: follow-up questions, answered from the docs and core/lookup.py
+hooks/                  the follow-up hook: runs core/lookup.py on a question asked in a repo with docs
 tests/<stack>/          selfcheck.py and the mock repos it runs on
 ```
 

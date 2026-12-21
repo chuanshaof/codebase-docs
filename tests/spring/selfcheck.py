@@ -440,8 +440,35 @@ def lookup_case():
         return run('when an order is cancelled, how is the customer told by sms? zebra'), run('how does it work?')
 
 
+def hook_case():
+    """lookup.py --hook as Claude Code runs it: the prompt event on stdin, docs in <repo>/codebase-docs/."""
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp) / 'shop'
+        shutil.copytree(MOCK, repo)
+        subprocess.run([sys.executable, str(STACK / 'extract.py'), str(repo), '-o', str(repo / 'codebase-docs' / '.work' / 'graph.json')],
+                       check=True, capture_output=True)
+        subprocess.run([sys.executable, str(CORE / 'docs.py'), str(repo / 'codebase-docs' / '.work' / 'graph.json'), '-o',
+                        str(repo / 'codebase-docs')], check=True, capture_output=True)
+        env = {k: v for k, v in __import__('os').environ.items() if k != 'CODEBASE_DOCS_LOOKUP'}
+        out, codes = {}, set()
+        for key, stdin, extra in [('question', json.dumps({'prompt': 'What happens when an order is cancelled?', 'cwd': str(repo / 'src')}), {}),
+                                  ('ask', json.dumps({'prompt': '/codebase-docs:ask order cancelled', 'cwd': str(repo)}), {}),
+                                  ('statement', json.dumps({'prompt': 'rename the cancel method', 'cwd': str(repo)}), {}),
+                                  ('command', json.dumps({'prompt': '/review what about cancel?', 'cwd': str(repo)}), {}),
+                                  ('bad', '{not json', {}),
+                                  ('off', json.dumps({'prompt': 'What happens when an order is cancelled?', 'cwd': str(repo)}),
+                                   {'CODEBASE_DOCS_LOOKUP': 'off'})]:
+            r = subprocess.run([sys.executable, '-I', str(CORE / 'lookup.py'), '--hook'], input=stdin, capture_output=True,
+                               text=True, env=env | extra)
+            out[key], codes = r.stdout, codes | {r.returncode}
+        return out | {'codes': codes}
+
+
 sw_page, sw_digest = switch_pages()
 lk, lk_empty = lookup_case()
+hk = hook_case()
+sys.path.insert(0, str(CORE))
+import lookup as lookup_py  # noqa: E402
 lk_types = re.findall(r'^## (\S+)', lk.stdout, re.M)
 sw = (sw_graph.get('switches') or [{}])[0]
 words_line = next((l for l in md.splitlines() if l.startswith('Words used across names')), '')
@@ -452,7 +479,15 @@ checks = {
         and '- orderCancelled(Order) L19-20\n  calls: SmsNotificationService.SmsGateway.text' in lk.stdout
         and 'called by: OrderController.cancel' in lk.stdout,
     'lookup: words no name holds are named, and a prefix only matches with a word ending (customer is not Custom)':
-        "'zebra'" in lk.stdout and 'WARNING' in lk.stdout and re.search(r'^## OrderItemRepositoryCustom .*\nmatched: order\n', lk.stdout, re.M) is not None,
+        "'zebra'" in lk.stdout and 'WARNING' in lk.stdout and re.search(r'^## OrderItemRepositoryCustom .*\nmatched: [^\n]*customer', lk.stdout, re.M) is None
+        and 'OrderItemRepositoryCustom' in lk.stdout
+        and lookup_py.hits(['customer'], {'custom'}) == set() and lookup_py.hits(['cancelled', 'pay'], {'cancel', 'payment'}) == {'cancelled', 'pay'},
+    'lookup hook: a question in a repo with docs gets the lookup and the source of the methods it names; '
+    'other prompts, other commands, bad input and CODEBASE_DOCS_LOOKUP=off get nothing':
+        hk['question'].startswith('[codebase-docs] Local lookup') and '## Source of the matched methods' in hk['question']
+        and 'OrderServiceImpl.java:51-' in hk['question'] and 'notificationService.orderCancelled(order);' in hk['question']
+        and '## OrderServiceImpl' in hk['ask'] and hk['statement'] == hk['command'] == hk['bad'] == hk['off'] == ''
+        and hk['codes'] == {0},
     'lookup: a question with no searchable words is an ERROR, not an empty answer':
         lk_empty.returncode == 1 and 'ERROR' in lk_empty.stderr,
     'digest: words recurring across names, for key terms, without common programming words':
