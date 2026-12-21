@@ -254,6 +254,39 @@ def where_case():
     return getattr(docs_py, 'where_table', lambda *a: [])(['`A.b`: is odd.', '`C` / `D`: two of one name.'], ('Where', "What's odd"))
 
 
+def linked_case():
+    """A repo whose entities all sit in one package (code laid out by layer): two groups of entities that point within
+    themselves (16 together: over the size kept as one group), one link between the groups, two entities linked to nothing. The expected groups are what networkx's
+    Louvain finds on these links, on every seed. The data-model page built from it."""
+    links = {'Order': ['Member'], 'OrderLine': ['Order'], 'Payment': ['Order'], 'Refund': ['Payment', 'Order'], 'Shipment': ['Order'],
+             'Parcel': ['Shipment', 'Order'], 'Invoice': ['Order'], 'Coupon': ['Order'], 'Member': ['Role', 'Permission'], 'Role': ['Permission'],
+             'Permission': [], 'Session': ['Member'], 'Device': ['Member'], 'Preference': ['Member'], 'Address': ['Member'], 'Badge': ['Member'],
+             'AuditEntry': [], 'Setting': []}
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, to in links.items():
+            f = Path(tmp) / 'repo' / 'src' / 'main' / 'java' / 'com' / 'acme' / 'entity' / f'{name}.java'
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(f'package com.acme.entity;\nimport jakarta.persistence.*;\n@Entity @Table(name = "{name.lower()}")\n'
+                         f'public class {name} {{\n  @Id Long id;\n' + ''.join(f'  @ManyToOne {b} {b.lower()};\n' for b in to) + '}\n', 'utf-8')
+        (Path(tmp) / 'repo' / 'pom.xml').write_text('<project><artifactId>repo</artifactId></project>', 'utf-8')
+        subprocess.run([sys.executable, str(STACK / 'extract.py'), str(Path(tmp) / 'repo'), '-o', str(Path(tmp) / 'graph.json')],
+                       check=True, capture_output=True)
+        subprocess.run([sys.executable, str(CORE / 'docs.py'), str(Path(tmp) / 'graph.json'), '-o', str(Path(tmp) / 'docs')],
+                       check=True, capture_output=True)
+        page = (Path(tmp) / 'docs' / '2-data-model.md').read_text('utf-8')
+    return [ln for ln in page.splitlines() if ln.startswith('## ') or ln.startswith('Jump to:')], page
+
+
+def hub_case():
+    """Six entities in one package, in four groups: S is pointed to from three of them."""
+    try:
+        return diagrams_py.hubs([{'name': n, 'package': 'p', 'table': n} for n in 'SABCDE'],
+                                [('A', 'S', False, None), ('C', 'S', False, None), ('E', 'S', False, None), ('A', 'B', False, None)],
+                                {'S': 's', 'A': 'a', 'B': 'a', 'C': 'c', 'D': 'c', 'E': 'e'})
+    except TypeError as e:  # no domain argument yet
+        return str(e)
+
+
 def stack_case():
     from report import Graph
     G = Graph(g, include_tests=False)
@@ -633,6 +666,12 @@ checks = {
         and '| [Address](reference/data-model.md#address) | inside `INVOICE`, `PERSON` |  | - |' in ac
         and '| [Person](reference/data-model.md#person) | `PERSON` |  | no entry point reaches it |' in ac and 'Address' not in ac.split('```mermaid')[1].split('```')[0]
         and '1 join table (linking two entities' in ac,
+    'docs: entities that all sit in one package are grouped by how they link, each group named after its most-linked entity':
+        (lk := linked_case())[0] == ['## Areas', 'Jump to: [Member (8)](#member-8) · [Order (8)](#order-8) · [Other (2)](#other-2)',
+                                     '## Member (8)', '## Order (8)', '## Other (2)']
+        and 'so they are grouped by how they point to each other, each group named after its most-linked entity' in lk[1],
+    'diagrams: with no packages to tell domains apart, an entity pointed to from most groups is a hub':
+        hub_case() == ['S'],
     'docs: the risks page opens with its sections, lists unused code by class, and says so under the gaps when there is no history':
         docs['risks.md'].startswith('# Risks') and '**On this page:**\n1. [Top risks](#top-risks): what could break' in docs['risks.md']
         and '6. [Analysis gaps](#analysis-gaps): ' in docs['risks.md']

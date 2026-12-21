@@ -187,16 +187,17 @@ def relations(entities):
     return rel
 
 
-def hubs(entities, rel):
+def hubs(entities, rel, domain=None):
     """Entities most others point to (the store, the language): pointed to from many packages (domains), not from one
-    domain's own child tables. Drawn everywhere, they turn every picture into a star: name them once instead."""
-    pkg = {t['name']: t.get('package') for t in entities}
+    domain's own child tables. Drawn everywhere, they turn every picture into a star: name them once instead. `domain`
+    (entity name -> its group) stands in for the package when the packages do not tell domains apart."""
+    pkg = domain or {t['name']: t.get('package') for t in entities}
     tabled = {t['name'] for t in entities if t.get('table')}  # a piece embedded in others' tables is not a hub
     from_pkgs = defaultdict(set)
     for a, b, many, _ in rel:
         if not many:
             from_pkgs[b].add(pkg[a])
-    n = len({t.get('package') for t in entities if t.get('table')})
+    n = len({pkg[t['name']] for t in entities if t.get('table')})
     return sorted(x for x, ps in from_pkgs.items() if x in tabled and len(ps) >= max(3, n // 3))
 
 

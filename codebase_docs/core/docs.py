@@ -614,22 +614,92 @@ def contents(lines, parts):
                                     for i, h in enumerate(heads, 1)] + [''] if len(heads) > 2 else []
 
 
-def entity_areas(entities, big=15):
+def entity_areas(entities, rel=None, big=15):
     """Entity name -> its area: the package level below what all entities share (catalog, order...); an area with more
-    than `big` entities is split one level further down (catalog.product)."""
+    than `big` entities is split one level further down (catalog.product). An area still over `big` whose entities all
+    sit in one package (code laid out by layer) is split by how its entities point to each other (`rel`) instead."""
     pk = [t.get('package', '').split('.') for t in entities]
     cut = len(os.path.commonprefix(pk)) if len(entities) > 1 else 0
     seg = lambda t, i: (t.get('package', '').split('.')[cut + i:cut + i + 1] or [''])[0]
     first = Counter(seg(t, 0) for t in entities)
-    return {t['name']: '.'.join(x for x in (seg(t, 0), seg(t, 1) if first[seg(t, 0)] > big else '') if x) for t in entities}
+    area = {t['name']: '.'.join(x for x in (seg(t, 0), seg(t, 1) if first[seg(t, 0)] > big else '') if x) for t in entities}
+    for k, n in Counter(area.values()).items():
+        mine = [t for t in entities if area[t['name']] == k]
+        if rel is not None and n > big and len({t.get('package') for t in mine}) == 1:
+            area.update({x: '.'.join(y for y in (k, g) if y) for x, g in linked_groups({t['name'] for t in mine}, rel, big, {t['name'] for t in mine if t.get('table')}).items()})
+    return area
+
+
+def linked_groups(names, rel, big, tabled=()):
+    """Entity name -> its group: entities that point to each other, named after the group's most-linked entity (one with its own
+    table first: a piece embedded in many is no name for a group); '' for one linked to nothing. A linked island over `big` is cut where links are sparse (`modularity_groups`)."""
+    adj = defaultdict(set)
+    for a, b, *_ in rel:
+        if a in names and b in names and a != b:
+            adj[a].add(b)
+            adj[b].add(a)
+    group, seen = {}, set()
+    for start in sorted(names):
+        if start in seen:
+            continue
+        island, todo = set(), [start]
+        while todo:
+            x = todo.pop()
+            if x not in island:
+                island.add(x)
+                todo += adj[x] - island
+        seen |= island
+        comm = modularity_groups(island, adj) if len(island) > big else {x: start for x in island}
+        for c in set(comm.values()):
+            members = [x for x in island if comm[x] == c]
+            top = min(members, key=lambda x: (x not in tabled, -len(adj[x] & set(members)), -len(adj[x]), x)) if len(island) > 1 else ''
+            group.update({x: top for x in members})
+    return group
+
+
+def modularity_groups(nodes, adj):
+    """Node -> its group, cut where links are sparse (Louvain: move each node to the neighbours' group that gains most
+    links over chance until none moves, merge each group into one node, repeat while anything moves)."""
+    part = {x: x for x in nodes}
+    w = {x: Counter({y: 1 for y in adj[x] if y in nodes}) for x in nodes}
+    inner = Counter()  # links inside a merged node
+    while True:
+        k = {x: sum(w[x].values()) + 2 * inner[x] for x in w}
+        m2 = sum(k.values()) or 1
+        comm, tot, changed, moved = {x: x for x in w}, Counter(k), False, True
+        while moved:
+            moved = False
+            for x in sorted(w):
+                here = comm[x]
+                tot[here] -= k[x]
+                near = Counter()
+                for y, v in w[x].items():
+                    near[comm[y]] += v
+                best = max(set(near) | {here}, key=lambda c: (near[c] - tot[c] * k[x] / m2, c == here, c))
+                tot[best] += k[x]
+                if best != here:
+                    comm[x], moved, changed = best, True, True
+        if not changed:
+            return part
+        part = {x: comm[part[x]] for x in part}
+        nw, ni = defaultdict(Counter), Counter()
+        for x in w:
+            ni[comm[x]] += inner[x]
+            for y, v in w[x].items():
+                if comm[x] == comm[y]:
+                    ni[comm[x]] += v / 2  # each link is seen from both ends
+                else:
+                    nw[comm[x]][comm[y]] += v
+        w, inner = {c: nw[c] for c in set(comm.values())}, ni
 
 
 def data_model_md(entities, bare, notes, shape_note, use=None):
     """Entities by business area: a map of the areas, then per area its diagram and its entities with their tables. Join
     tables are drawn as the links they are; an entity with no table of its own says whose table holds it."""
     rel = diagrams.relations(entities)
-    hub = set(diagrams.hubs(entities, rel))
-    area = entity_areas(entities)
+    area = entity_areas(entities, rel)
+    linked = area != entity_areas(entities)  # some areas come from links, not packages
+    hub = set(diagrams.hubs(entities, rel, area if linked else None))
     table = {t['name']: t.get('table') for t in entities}
     holder = defaultdict(list)
     for a, b, many, _ in rel:  # an entity with no table of its own lives in the tables of the entities that hold it
@@ -642,8 +712,8 @@ def data_model_md(entities, bare, notes, shape_note, use=None):
     top = Counter()
     for k, v in members.items():
         top[k.split('.')[0]] += len(v)
-    order = sorted(members, key=lambda k: (-top[k.split('.')[0]], k.split('.')[0], -len(members[k]), k))  # a split area stays together
-    label = {k: (': '.join(x.capitalize() if i == 0 else x for i, x in enumerate(k.split('.'))) or 'Other') + f' ({len(members[k])})'
+    order = sorted(members, key=lambda k: (linked and not k, -top[k.split('.')[0]], k.split('.')[0], -len(members[k]), k))  # a split area stays together; unlinked last
+    label = {k: (': '.join(x[:1].upper() + x[1:] if i == 0 else x for i, x in enumerate(k.split('.'))) or 'Other') + f' ({len(members[k])})'
              for k in order}
     joins = sorted({j for *_, j in rel if j})
     use = use or {}
@@ -664,6 +734,8 @@ def data_model_md(entities, bare, notes, shape_note, use=None):
     if len(order) > 1:
         out += (['## Areas', 'Each box is an area: the package its entities sit in (how many entities). An arrow means entities '
                  'in one area point to entities in another (how many links).', ''] + amap + [''] if amap else []) + [
+            *(['One package holds many of the entities, so they are grouped by how they point to each other, each group named '
+               'after its most-linked entity. "Other" holds entities linked to none.', ''] if linked else []),
             'Jump to: ' + ' · '.join(f'[{label[k]}](#{anchor(label[k])})' for k in order), '']
     for k in order:
         names = {t['name'] for t in members[k]}
