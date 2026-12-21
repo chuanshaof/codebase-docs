@@ -144,7 +144,8 @@ def cite_cases(graph):
     sys.path.insert(0, str(CORE))
     import cite
     idx = cite.Index(graph)
-    real = ['SpringApplication.run', '.../shop/domain/Order.java', 'GET', 'ORDERS_PAID', 'POST /api/orders',
+    idx.packages.add(next(iter(idx.packages)) + '.Admin')  # a package folder with a capitalised name
+    real = ['Admin', 'SpringApplication.run', '.../shop/domain/Order.java', 'GET', 'ORDERS_PAID', 'POST /api/orders',
             'ReceiptService.kt', 'Order.java', 'notifier/receipt/Receipt', '/api/orders/**']
     fake = ['NO_SUCH_CONSTANT', '.../shop/domain/Invoice.java', 'NoSuchReceipt.kt', 'OrderServiceImpl.refundEverything',
             '/api/refunds/**', '/no-such-page.html']

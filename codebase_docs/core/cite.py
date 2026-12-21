@@ -133,6 +133,8 @@ class Index:
         if not fqns:
             if parts[0] in self.library or re.search(r'(Exception|Error)$', parts[0]):
                 return None  # a library or JDK class: exists, but not in this graph
+            if len(parts) == 1 and any(t in p.split('.') for p in self.packages):
+                return 'package', True  # a package folder with a capitalised name
             return 'class', False
         for i, x in enumerate(parts[1:], 1):
             inner = {f'{f}.{x}' for f in fqns} & {fq for s in self.types.values() for fq in s}
