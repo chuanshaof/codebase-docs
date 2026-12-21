@@ -469,6 +469,12 @@ lk, lk_empty = lookup_case()
 hk = hook_case()
 sys.path.insert(0, str(CORE))
 import lookup as lookup_py  # noqa: E402
+with tempfile.TemporaryDirectory() as tmp:  # a page in plain words, the class cited on the line below it
+    (Path(tmp) / '3-flows.md').write_text('## When a shopper buys\nTrigger: `Checkout.run`.\n\n\n'
+                                          'Refunds are not covered here.\n\n\n\n`Unrelated` is cited far from both words.\n', 'utf-8')
+    found = lookup_py.doc_words([Path(tmp) / '3-flows.md'], ['buy', 'refund'],
+                                {'t.Checkout': {'name': 'Checkout'}, 't.Unrelated': {'name': 'Unrelated'}})
+    lk_docs = {q: {t for t, ws in found.items() if q in ws} for q in ['buy', 'refund']}
 lk_types = re.findall(r'^## (\S+)', lk.stdout, re.M)
 sw = (sw_graph.get('switches') or [{}])[0]
 words_line = next((l for l in md.splitlines() if l.startswith('Words used across names')), '')
@@ -482,6 +488,10 @@ checks = {
         "'zebra'" in lk.stdout and 'WARNING' in lk.stdout and re.search(r'^## OrderItemRepositoryCustom .*\nmatched: [^\n]*customer', lk.stdout, re.M) is None
         and 'OrderItemRepositoryCustom' in lk.stdout
         and lookup_py.hits(['customer'], {'custom'}) == set() and lookup_py.hits(['cancelled', 'pay'], {'cancel', 'payment'}) == {'cancelled', 'pay'},
+    'lookup: plain words reach code names through the docs pages, and a verb with its particle is tried as one word':
+        lk_docs == {'buy': {'t.Checkout'}, 'refund': set()}
+        and {'login', 'signup'} <= set(lookup_py.question_words('how do people log in, and who signs up?'))
+        and lookup_py.question_words('how does it work?') == [],
     'lookup hook: a question in a repo with docs gets the lookup and the source of the methods it names; '
     'other prompts, other commands, bad input and CODEBASE_DOCS_LOOKUP=off get nothing':
         hk['question'].startswith('[codebase-docs] Local lookup') and '## Source of the matched methods' in hk['question']

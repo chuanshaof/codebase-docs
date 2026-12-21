@@ -23,9 +23,11 @@ from report import COMMON_WORDS, Graph, est_tokens, label, noise  # noqa: E402
 QUESTION_WORDS = set("""how what where when why which who whom whose does did do done can could should would will was were
 are been being has have had this that these those there here into onto out about after before then than them they
 their its it our your you me my we us an any some each every work works working happen happens handled handle
-called call calls used use uses using show tells tell explain mean means goes going get gets got make makes made""".split())
+called call calls used use uses using show tells tell explain mean means goes going get gets got make makes made stuff
+thing things someone somebody something people person kept keep keeps""".split())
 
 
+PARTICLES = {'up', 'in', 'out', 'on', 'off', 'back', 'over', 'down'}
 ENDINGS = {'s', 'es', 'd', 'ed', 'led', 'ing', 'ling'}
 
 
@@ -34,7 +36,30 @@ def words(name):
 
 
 def question_words(q):
-    return sorted({w for w in words(q) if len(w) >= 3 and w not in COMMON_WORDS and w not in QUESTION_WORDS})
+    """The words worth searching for, plus each pair of words written apart that code writes as one (log in: login)."""
+    raw = [w.lower() for w in re.findall(r'[A-Za-z]+', q)]
+    # a verb and its particle, the verb also without its ending: signs up -> signup, logged in -> login
+    joined = {re.sub(r'(?<=\w\w\w)(s|ed|ged|ing)$', '', a) + b for a, b in zip(raw, raw[1:]) if b in PARTICLES and len(a) >= 3}
+    joined |= {a + b for a, b in zip(raw, raw[1:]) if b in PARTICLES and len(a) >= 3}
+    return sorted({w for w in words(q) | joined if len(w) >= 3 and w not in COMMON_WORDS and w not in QUESTION_WORDS})
+
+
+def doc_words(docs, qws, types):
+    """Plain words to code names through the docs: a page line that holds a question word (a shopper checks out) links
+    it to the names cited in backticks on that line and the two after it (`OrderApi.checkout`): {type id: words}."""
+    by_name = defaultdict(set)
+    for tid, t in types.items():
+        by_name[t['name']].add(tid)
+    out = defaultdict(set)
+    for p in docs:
+        lines = p.read_text('utf-8', 'replace').splitlines()
+        for i, line in enumerate(lines):
+            h = hits(qws, words(line))
+            if h:
+                for name in re.findall(r'`([A-Z]\w*)', '\n'.join(lines[i:i + 3])):
+                    for tid in by_name.get(name, ()):
+                        out[tid] |= h
+    return out
 
 
 def hits(qws, names):
@@ -82,18 +107,21 @@ def lookup(gp, question, tokens=4000, docs_dir=None, excerpt_tokens=0, repo=None
             meth_hits[m['type']].add(m['id'])
             if e:
                 entry_hit.add(m['type'])
+    doc_w = doc_words(docs, qws, G.types)
     for tid in G.types:
-        why[tid] = name_w[tid] | meth_w[tid]
+        why[tid] = name_w[tid] | meth_w[tid] | doc_w[tid]
     # a word few classes match tells more than one most of them match (order in a shop): weight by rarity (IDF)
     df = {q: sum(1 for w in why.values() if q in w) for q in qws}
     idf = {q: math.log((len(G.types) + 1) / (df[q] + 1)) + 0.1 for q in qws}
     score = {tid: 1.5 * sum(idf[q] for q in name_w[tid]) + sum(idf[q] for q in meth_w[tid] - name_w[tid])
+             + 0.75 * sum(idf[q] for q in doc_w[tid] - name_w[tid] - meth_w[tid])  # the docs: weaker than a name
              + (0.5 if tid in entry_hit else 0) for tid in G.types if why[tid]}
     why = {k: v for k, v in why.items() if v}
 
     ranked = sorted(score, key=lambda t: (-score[t], G.types[t]['role'] == 'other', t))  # DTOs last among equals
     found = set().union(*why.values()) if why else set()
-    missing = [q for q in qws if q not in found]
+    typed = words(question)  # warn about the words asked, not the joined forms tried (signsup), nor one a join covered
+    missing = [q for q in qws if q not in found and q in typed and not any(f.startswith(q) and f not in typed for f in found)]
     vocab = sorted({w for x in G.types.values() for w in words(x['name']) | words(x.get('table')) if len(w) >= 3}
                    | {w for x in G.methods.values() if x['kind'] == 'method' for w in words(x['name']) if len(w) >= 3})
 

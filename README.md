@@ -51,7 +51,14 @@ request is paid in full. Measured on the mock repo, one question, `claude -p`:
 
 The hook does the searching locally, for free, before the first request, so the setup is paid once instead of once
 per search step. It adds nothing to a prompt that is not a question or finds no docs; `CODEBASE_DOCS_LOOKUP=off`
-turns it off. Docs in another folder (`-o`): `/codebase-docs:ask` runs the lookup as one command instead (one more
+turns it off.
+
+The lookup matches words, not meaning: the question's words against the names in the code, and against the docs
+pages, whose plain-English lines cite the classes they describe ("log in" finds the login API through them). Bad
+wording costs the saving, not more: a question that names something found answers in 1 request; one that half-matches
+took 3 on the mock repo (130k); one whose words neither the code nor the docs use (a synonym such as "buying" for
+orders, an in-house abbreviation) adds nothing, and Claude searches as it would without the plugin (5 requests,
+227k). Naming the class, route or table in the question gets the 1-request answer. Docs in another folder (`-o`): `/codebase-docs:ask` runs the lookup as one command instead (one more
 request). The conversation itself is still resent with each request and grows with each question: `/clear` before a
 new topic.
 
