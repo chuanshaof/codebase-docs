@@ -1,67 +1,72 @@
 # codebase-docs
 
-Build a knowledge graph of an inherited codebase **locally**, then hand an LLM one compact
-digest in **one call**. The LLM never reads the raw repo and never runs an agent loop. An agent
-loop re-sends its context on every turn, and that is expensive without prompt caching.
+Onboarding docs for a codebase you have inherited, made by a Claude Code plugin. Point it at a Spring or Java/Kotlin
+AWS Lambda repo; it writes a folder of linked pages: overview, architecture, data model, key flows, risks, API and
+integrations, with diagrams. It needs no README, no build and no running app: it reads the source.
 
-One skill per stack. Today: **Spring** (`/codebase-docs:spring`: Java and Kotlin, Maven or Gradle) and
-**Java Lambda** (`/codebase-docs:java-lambda`: AWS Lambda functions in Java or Kotlin, with SAM, CloudFormation,
-Serverless, Terraform or CDK deploy config). To add a stack or change the tool, see [CONTRIBUTING.md](CONTRIBUTING.md).
+## Install
 
-
-## Example: Shopizer
-
-[Shopizer](https://github.com/shopizer-ecommerce/shopizer) is an open-source Spring Boot e-commerce
-platform (1,204 Java files, 315 entry points). Its docs were made by `/codebase-docs:spring`, and the
-folder it wrote is copied here: **[examples/shopizer/codebase-docs/](examples/shopizer/codebase-docs/)**
-(start at [0-overview.md](examples/shopizer/codebase-docs/0-overview.md); the upstream commit is in
-[SOURCE](examples/shopizer/SOURCE)). The whole folder is kept, so the working files in its `.work/` folder
-(`graph.json`, `prompt.md`, the model's `answer.md`, `citations.md`) can be inspected too. See [examples/](examples/).
-The model saw a cut digest (about 62k tokens, see the skill's step 2), so the explanations cover the
-main flows. The tables list all endpoints and entities. Of the 202 names the model cited, 197 were found in
-the code; the 5 not found are URL patterns from the security config.
-
-## Example: a Java Lambda app on DynamoDB
-
-[serverless-graalvm-demo](https://github.com/aws-samples/serverless-graalvm-demo) is an AWS sample: a product API of
-four Java Lambda functions (GraalVM native images) behind API Gateway, storing items in DynamoDB through the
-low-level client, deployed with CDK. Its docs were made by `/codebase-docs:java-lambda`, and the folder it wrote is
-copied here: **[examples/serverless-graalvm-demo/codebase-docs/](examples/serverless-graalvm-demo/codebase-docs/)**
-(start at [0-overview.md](examples/serverless-graalvm-demo/codebase-docs/0-overview.md); the upstream
-commit is in [SOURCE](examples/serverless-graalvm-demo/SOURCE)).
-The table's key and attributes are inferred from the code's writes (no entity class exists). Of the 127 names the
-model cited, 122 were found in the code; the 5 not found are four DynamoDB API operation names (`PutItem`, `GetItem`,
-`DeleteItem`, `Scan`) and a build output path.
-
-## Use it from Claude Code (plugin)
-
-With read access to this GitHub repo (it is private), add it as a marketplace once and install:
+In Claude Code:
 
 ```
 /plugin marketplace add chuanshaof/codebase-docs
 /plugin install codebase-docs@codebase-docs
 ```
 
-`/plugin marketplace update codebase-docs` picks up a new version later. Without access to the repo, download
-`codebase-docs-<version>.zip` from a release and start Claude Code with it (for that session only):
+Later, `/plugin marketplace update codebase-docs` gets a new version. To try it for one session without installing,
+download `codebase-docs-<version>.zip` from [Releases](https://github.com/chuanshaof/codebase-docs/releases) and run
+`claude --plugin-dir path/to/codebase-docs-<version>.zip`.
+
+**Needs:** Python 3.9+ on PATH, and PyPI reachable on the first run: the skill installs its own packages
+(tree-sitter, about 20 MB) into a private virtualenv. On Windows, Git for Windows, whose `sh` the skill runs.
+Optional: git, for the analysed commit and change hotspots. When Python or PyPI is missing, the skill stops at its
+first step with an `ERROR:` line that names the cause.
+
+## Use
+
+In Claude Code, run the skill for your stack on the repo:
 
 ```
-claude --plugin-dir path/to/codebase-docs-<version>.zip
+/codebase-docs:spring <path-to-repo>        # Spring app: Java or Kotlin, Maven or Gradle
+/codebase-docs:java-lambda <path-to-repo>   # AWS Lambda functions in Java or Kotlin, no Spring app
 ```
 
-**Needs:** Python 3.9+ on PATH, and PyPI reachable on the first run. On Windows, Git for Windows, whose
-`sh` the skill runs. Optional: git, for the commit pin and change hotspots.
-Without Python or PyPI the skill stops at its first step with an `ERROR:` line that names the cause. Without git the
-docs say so and leave out change history.
+Several paths document several services as one system. `-o <folder>` picks the output folder.
 
-Then `/codebase-docs:spring <path-to-repo>`, or `/codebase-docs:java-lambda <path-to-repo>` for a repo of Lambda
-functions (several paths for one system, `-o <folder>` for the output; default
-`<repo>/codebase-docs/`, which git ignores: read `0-overview.md` in it; the working files are out of sight in its
-`.work/` folder). It sets up its own Python packages on first run (tree-sitter only, about 20 MB, needs
-Python 3.9+ on PATH), runs stages 1-4 below, and makes the one model call through a fresh Claude Code subagent,
-on the session's model, instead of an API key.
+**What you get:** `<repo>/codebase-docs/`, which git ignores. Start at `0-overview.md` and read 0-4 in order
+(overview, architecture, data model, flows, risks); look things up in `5-api.md`, `6-integrations.md` and
+`reference/`. Diagrams are Mermaid: GitHub and GitLab draw them, VS Code needs a Mermaid preview extension.
 
-## Pipeline
+**What it costs and sends:** the analysis runs locally and is free. One model call, made by a Claude Code subagent
+on your session's model, writes the explanations; no API key is needed. It sends a digest of the code plus source
+excerpts (`codebase-docs/.work/prompt.md`, readable before the call), as any Claude Code session reading that code
+would. Config values are never read, only key names. A 111-file app used about 130k tokens in the subagent.
+
+## Examples
+
+Each is the folder the skill wrote for a public repo, copied unchanged (see [examples/](examples/)):
+
+- **[Shopizer](examples/shopizer/codebase-docs/0-overview.md)** (`/codebase-docs:spring`): an open-source Spring
+  Boot e-commerce platform, 1,204 Java files, 315 entry points. The model saw a cut digest (about 62k tokens), so
+  the explanations cover the main flows; the tables list every endpoint and entity. All 308 names the model cited
+  were found in the code.
+- **[serverless-graalvm-demo](examples/serverless-graalvm-demo/codebase-docs/0-overview.md)**
+  (`/codebase-docs:java-lambda`): an AWS sample, four Java Lambda functions behind API Gateway storing items in
+  DynamoDB through the low-level client, deployed with CDK. The table's key and attributes are inferred from the
+  code's writes. Of 127 names cited, 122 were found; the 5 not found are four DynamoDB API operation names and a
+  build output path.
+
+Every name the model cites is checked against the code; names it invented are marked "(not found in code)" in the
+pages and listed in `.work/citations.md`.
+
+## How it works
+
+The tool builds a knowledge graph of the code **locally**, then hands a model one compact digest in **one call**.
+The model never reads the raw repo and never runs an agent loop, which re-sends its context on every turn and is
+expensive without prompt caching. The rest of this page is for people changing the tool or running the scripts
+without Claude Code. To add a stack, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Pipeline
 
 ```
 Java repo ──(1) extract.py──> graph.json ──(2) report.py──> digest.md ──(3) ask.py──> answer.md ──(4) docs.py──> docs/
