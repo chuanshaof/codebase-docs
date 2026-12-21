@@ -139,6 +139,15 @@ with tempfile.TemporaryDirectory() as d:
     answer_text = answer.read_text('utf-8')
     citations = (Path(d) / 'citations.md').read_text('utf-8') if (Path(d) / 'citations.md').exists() else ''
 
+def no_git_case():
+    """extract.py with no git on PATH: (exit code, the warning names the missing git, no traceback)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {k: v for k, v in __import__('os').environ.items() if k.upper() != 'PATH'} | {'PATH': tmp}
+        r = subprocess.run([sys.executable, '-I', STACK / 'extract.py', MOCK, '-o', Path(tmp) / 'g.json'],
+                           capture_output=True, text=True, env=env)
+        return r.returncode, 'git is not installed' in r.stdout + r.stderr, 'Traceback' in r.stderr
+
+
 def cite_cases(graph):
     """cite.Index on the multi-repo mock graph: names that exist must not be flagged, invented ones must."""
     sys.path.insert(0, str(CORE))
@@ -649,6 +658,7 @@ checks = {
     'diagrams: a flow with an endpoint trigger gets its call diagram and the tables it writes':
         all(x in flow_diagram_case(mg) for x in ('```mermaid', 'T(["POST /api/orders"])', 'OrderController --> OrderServiceImpl',
                                                   'flow writes: order_items, orders, stock')),
+    'extract: no git on PATH is a warning, not a crash': no_git_case() == (0, True, False),
     'graph names its stack; the core holds no Spring names (they are in spring/rules.py)':
         g['meta'].get('stack') == 'spring' and core_stack_words() == [],
     'ask: task lists controllers and entities': 'Controllers: OrderController, PaymentWebhookController, SupportController' in prompt and 'Entities: LoyaltyAccount, LoyaltyAudit, Order, OrderItem' in prompt,

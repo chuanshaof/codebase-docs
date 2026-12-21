@@ -10,6 +10,7 @@ Edges: extends, implements, has_field, calls, instantiates, overrides.
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -902,6 +903,8 @@ def git(root, *args):
 
 def git_info(root, months=12):
     """Commit the analysis describes, plus change hotspots from history. No author names are kept."""
+    if not shutil.which('git'):
+        return {'warning': 'git is not installed: no commit pin and no change history'}
     if git(root, 'rev-parse', '--is-inside-work-tree') != 'true':
         return {'warning': 'not a git checkout: no commit pin and no change history'}
     info = {'commit': git(root, 'rev-parse', 'HEAD'), 'branch': git(root, 'rev-parse', '--abbrev-ref', 'HEAD'),
