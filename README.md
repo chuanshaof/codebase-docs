@@ -59,6 +59,12 @@ Each is the folder the skill wrote for a public repo, copied unchanged (see [exa
 Every name the model cites is checked against the code; names it invented are marked "(not found in code)" in the
 pages and listed in `.work/citations.md`.
 
+## Contributing
+
+Bugs and ideas: open an [issue](https://github.com/chuanshaof/codebase-docs/issues). Code: fork and open a pull
+request. [CONTRIBUTING.md](CONTRIBUTING.md) says where a change goes and how to test it; never share code from a
+private codebase in an issue.
+
 ## How it works
 
 The tool builds a knowledge graph of the code **locally**, then hands a model one compact digest in **one call**.

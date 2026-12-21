@@ -4,6 +4,16 @@ codebase-docs turns a codebase someone has inherited into onboarding docs. It is
 plugin with one skill per stack (today: `/codebase-docs:spring`, `/codebase-docs:java-lambda`). This guide says where a change
 goes, how to add a stack, and what every change must keep true.
 
+## How to contribute
+
+- **A bug or a wrong page:** open an [issue](https://github.com/chuanshaof/codebase-docs/issues). Say which skill,
+  and paste what `extract.py` printed and the `ERROR:` or `WARNING:` lines. Point at a public repo that shows it if
+  you can. Never paste code, `prompt.md` or generated docs from a private codebase: they hold its source.
+- **An idea or a new stack:** open an issue first, so the design can be agreed before the work.
+- **A code change:** fork, branch, make one change per commit (see [Commits and releases](#commits-and-releases)),
+  run every selfcheck ([Testing](#testing)), and open a pull request that says what changed and how you checked it.
+  Coding agents also read [AGENTS.md](AGENTS.md).
+
 ## Rules every change keeps
 
 - **Local first, one model call.** Parsing, the graph, the digest and the docs are made by scripts,
@@ -171,4 +181,4 @@ python -m venv .venv && .venv/Scripts/pip install -r requirements.txt   # bin/ o
 - Keep the README in step with the change in the same commit (paths, flags, "Tested on").
 - Bump `version` in `.claude-plugin/plugin.json` for each release that installed users should get. Then tag
   `v<version>` and attach `git archive --format=zip -o codebase-docs-<version>.zip v<version>` to a GitHub release, for
-  users without access to the repo (`claude --plugin-dir <zip>`).
+  trying it for one session without installing (`claude --plugin-dir <zip>`).
