@@ -150,6 +150,91 @@ def no_git_case():
         return r.returncode, 'git is not installed' in r.stdout + r.stderr, 'Traceback' in r.stderr
 
 
+HIDDEN_LOGIC = {  # logic a name or a declaration elsewhere can hide: SQL in constants, getters that do work
+    'com/acme/depot/Tables.java': 'package com.acme.depot;\npublic interface Tables { String PALLETS = "pallets"; }\n',
+    'com/acme/depot/PalletDao.java': 'package com.acme.depot;\nimport java.util.List;\npublic interface PalletDao {\n  List<String> getHeavy();\n  String getOne(long id);\n  void setMoved(long id);\n}\n',
+    'com/acme/depot/JdbcPalletDao.java': """package com.acme.depot;
+import static com.acme.depot.Shared.COUNT_TRUCKS;
+import java.util.List;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+@Repository
+public class JdbcPalletDao implements PalletDao {
+  private static final String HINT = "delete a row from settings where needed";
+  private JdbcTemplate jdbc;
+  private String label;
+  public List<String> getHeavy() { return jdbc.queryForList(Sql.HEAVY, String.class); }
+  public String getOne(long id) { return jdbc.queryForObject("SELECT code FROM " + Tables.PALLETS + " WHERE id = ?", String.class, id); }
+  public void setMoved(long id) { jdbc.update(Statement.MOVE.text, id); }
+  public int trucks() { return jdbc.queryForObject(COUNT_TRUCKS, Integer.class); }
+  public int recent() { return jdbc.queryForObject(Sql.RECENT, Integer.class); }
+  public void explain() { log.info(HINT); }
+  public int shadowed(String COUNT_TRUCKS) { return jdbc.update(COUNT_TRUCKS); }
+  public String getLabel() {
+
+    if (label == null) {
+
+      label = "x";
+
+    }
+
+    return label;
+  }
+  public String getCopy() { return copy(label); }
+  private String copy(String s) { return s == null ? null : s.trim(); }
+  public String getSummary() { StringBuilder b = new StringBuilder(); b.append(label); b.append(1); return b.toString(); }
+  static class Sql {
+    static final String HEAVY = \"\"\"
+        SELECT code
+        FROM heavy_pallets
+        \"\"\";
+    static final String RECENT = "WITH recent AS (SELECT id FROM arrivals) SELECT count(*) FROM recent";
+  }
+  enum Statement {
+    MOVE("UPDATE moves SET done = 1 WHERE id = ?");
+    final String text;
+    Statement(String text) { this.text = text; }
+  }
+}
+""",
+    'com/acme/depot/Shared.java': 'package com.acme.depot;\nclass Shared { static final String COUNT_TRUCKS = "SELECT count(*) " + "FROM trucks"; }\n',
+    'com/acme/depot/PalletController.java': """package com.acme.depot;
+import org.springframework.web.bind.annotation.*;
+@RestController
+public class PalletController {
+  private PalletDao dao;
+  @GetMapping("/heavy") public Object getHeavy() { return dao.getHeavy(); }
+}
+""",
+    'com/acme/depot/Drivers.kt': """package com.acme.depot
+private const val DRIVERS = "drivers"
+private const val FIND_DRIVERS = "SELECT name FROM $DRIVERS WHERE active = 1"
+class DriverStore(private val jdbc: org.springframework.jdbc.core.JdbcTemplate) {
+    companion object { const val ROUTES = \"\"\"SELECT id
+        FROM routes\"\"\" }
+    fun getDrivers(): List<String> = jdbc.queryForList(FIND_DRIVERS, String::class.java)
+    fun routes(): List<String> = jdbc.queryForList(ROUTES, String::class.java)
+}
+"""}
+
+
+def hidden_logic_case(files=HIDDEN_LOGIC):
+    """({method: its SQL tables}, digest, names of the methods excerpted, extractor output) for a small repo."""
+    env = {k: v for k, v in __import__('os').environ.items() if k not in ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN')}
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, text in files.items():
+            p = Path(tmp) / 'repo/src/main/java' / name
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text, 'utf-8')
+        run = subprocess.run([sys.executable, STACK / 'extract.py', Path(tmp) / 'repo', '-o', Path(tmp) / 'graph.json'],
+                             check=True, capture_output=True, text=True)
+        subprocess.run([sys.executable, CORE / 'ask.py', Path(tmp) / 'graph.json', '--repo', Path(tmp) / 'repo'],
+                       env=env, check=True, capture_output=True)
+        nodes = json.loads((Path(tmp) / 'graph.json').read_text('utf-8'))['nodes']
+        return ({n['name']: n['sql'][0]['tables'] for n in nodes if n.get('sql')}, (Path(tmp) / 'digest-full.md').read_text('utf-8'),
+                set(re.findall(r'^### \S+?#(\w+)\(', (Path(tmp) / 'prompt.md').read_text('utf-8'), re.M)), run.stdout)
+
+
 def cite_cases(graph):
     """cite.Index on the multi-repo mock graph: names that exist must not be flagged, invented ones must."""
     sys.path.insert(0, str(CORE))
@@ -538,7 +623,15 @@ with tempfile.TemporaryDirectory() as tmp:  # a page in plain words, the class c
 lk_types = re.findall(r'^## (\S+)', lk.stdout, re.M)
 sw = (sw_graph.get('switches') or [{}])[0]
 words_line = next((l for l in md.splitlines() if l.startswith('Words used across names')), '')
+hidden = hidden_logic_case()
+XML_MAPPER = {'com/acme/depot/BoxMapper.java': 'package com.acme.depot;\nimport org.apache.ibatis.annotations.Mapper;\n@Mapper public interface BoxMapper { String find(long id); }\n'}
 checks = {
+    'extract: SQL is found through constants (nested class, static import, enum, joined table name, Kotlin top level and companion); '
+    'a WITH name, a shadowing parameter and a log text are no tables':
+        hidden[0] == {'getHeavy': ['heavy_pallets'], 'getOne': ['pallets'], 'setMoved': ['moves'], 'trucks': ['trucks'],
+                      'recent': ['arrivals'], 'getDrivers': ['drivers'], 'routes': ['routes']},
+    'extract: data access classes with no table found are a loud warning, and only then':
+        'WARNING: no table found for 1 of 1 data access classes' in hidden_logic_case(XML_MAPPER)[3] and 'no table found' not in hidden[3],
     'lookup: a follow-up question finds its classes, with doc pages, line ranges, callers and calls':
         lk.returncode == 0 and lk_types[:1] == ['SmsNotificationService']
         and re.search(r'^## SmsNotificationService .*\n.*\ndocs: [^\n]*6-integrations\.md:\d+', lk.stdout, re.M) is not None

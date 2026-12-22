@@ -347,8 +347,9 @@ in a local and a parameter, a DynamoDB table, and a handler the template names t
   up in "Analysis gaps".
 - Calls on the results of library calls (`StringBuilder` chains, streams) and unqualified calls in a
   file with a library `import static ...*` are treated as library noise without checking.
-- SQL tables come from regexes on string literals. MyBatis XML mappers and JPQL `@NamedQuery` in XML
-  are not read yet.
+- SQL tables come from regexes on string literals, followed through constants, fields, enum constants and `+` in Java
+  and Kotlin. Not read: SQL in XML (MyBatis mappers, JPQL `@NamedQuery`), in config or `.sql` files, or assigned in a
+  constructor or static block. `extract.py` warns when most data access classes end up with no table.
 - Lambda: event sources, IAM and environment values (bucket, queue and topic names) are deploy-time and not read,
   so the docs show which AWS service a function calls, not which bucket or queue. A handler named in deploy config
   by a non-literal (`!Sub`, a variable) is not found. Python and Node handlers are listed as outside the code.

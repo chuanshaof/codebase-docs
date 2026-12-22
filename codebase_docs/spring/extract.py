@@ -86,6 +86,7 @@ ENTRY_SUPERTYPES = {'HttpServlet': {'doGet', 'doPost', 'doPut', 'doDelete', 'ser
 SQL_TABLE_RE = re.compile(r'\b(?:FROM|JOIN(?:\s+FETCH)?|UPDATE|INTO|TABLE)\s+([A-Za-z_][\w.]*)', re.I)
 # aliases a query defines ("from Product p", "join p.categories c"), so "c.descriptions" is known as a path, not a table
 SQL_ALIAS_RE = re.compile(r'\b(?:FROM|JOIN(?:\s+FETCH)?)\s+[\w.]+\s+(?:AS\s+)?([A-Za-z_]\w*)', re.I)
+SQL_CTE_RE = re.compile(r'\b(\w+)\s*(?:\([^()]*\)\s*)?AS\s*(?:NOT\s+MATERIALIZED\s*|MATERIALIZED\s*)?\(\s*(?:SELECT|WITH|INSERT|UPDATE|DELETE|VALUES)\b', re.I)  # WITH recent AS (SELECT: no table
 SQL_WORDS = {'WHERE', 'LEFT', 'RIGHT', 'INNER', 'OUTER', 'JOIN', 'ON', 'ORDER', 'GROUP', 'SET', 'VALUES', 'FETCH', 'SELECT', 'AND', 'OR'}
 SQL_NOT_TABLES = {'SELECT', 'FETCH', 'WHERE', 'SET', 'AND', 'OR', 'ON', 'AS', 'IN', 'NOT', 'NULL', 'VALUES'}
 SQL_CLAUSE_START = re.compile(r'^\s*(FROM|JOIN|LEFT|RIGHT|INNER|OUTER|WHERE|AND|OR|ORDER\s+BY|GROUP\s+BY|SET|VALUES)\b', re.I)
@@ -106,6 +107,7 @@ methods = {}    # method id -> method dict
 edges = []
 stats = Counter()
 unresolved_samples = Counter()
+top_inits = {}  # 'package.name' -> (value node, ctx) of a Kotlin top-level property
 duplicates = []  # (fqn, file kept, file dropped): one class name defined twice, e.g. two copies of one app
 dynamo_tables = {}  # entity fqn -> table name, from client.table("name", TableSchema.fromBean(X.class))
 
@@ -251,7 +253,7 @@ def collect(container, ctx, outer, rel, is_test):
         t = {'id': fqn, 'kind': 'type', 'type_kind': TYPE_DECLS[decl.type], 'name': name, 'package': ctx['package'],
              'outer': outer, 'file': rel, 'line': decl.start_point[0] + 1, 'end_line': decl.end_point[0] + 1,
              'test': is_test, 'abstract': has_mod(decl, 'abstract'), 'annotations': annotations(decl),
-             'doc': doc_of(decl), 'supers_raw': supers, 'fields': {}, '_ctx': ctx, '_methods': []}
+             'doc': doc_of(decl), 'supers_raw': supers, 'fields': {}, '_ctx': ctx, '_methods': [], '_inits': {}}
         tp = decl.child_by_field_name('type_parameters')
         if tp is not None:
             t['type_params'] = [txt(next((c for c in x.named_children if c.type in ('type_identifier', 'identifier')), x)).split()[0]
@@ -268,6 +270,7 @@ def collect(container, ctx, outer, rel, is_test):
             continue
         if decl.type == 'enum_declaration':
             t['constants'] = [txt(c.child_by_field_name('name')) for c in body.named_children if c.type == 'enum_constant']
+            t['_inits'].update((txt(c.child_by_field_name('name')), c) for c in body.named_children if c.type == 'enum_constant')
         for m in body.named_children:
             if m.type in ('field_declaration', 'constant_declaration'):
                 for d in m.named_children:
@@ -275,6 +278,7 @@ def collect(container, ctx, outer, rel, is_test):
                         val = d.child_by_field_name('value')
                         if val is not None:
                             t.setdefault('_field_inits', []).append(txt(val))
+                            t['_inits'][txt(d.child_by_field_name('name'))] = val
                         t['fields'][txt(d.child_by_field_name('name'))] = {
                             'type_raw': txt(m.child_by_field_name('type')), 'static': has_mod(m, 'static'),
                             'annotations': annotations(m) + ([{'name': 'transient', 'args': {}}] if has_mod(m, 'transient') else [])} | (
@@ -484,6 +488,108 @@ def find_field(fqn, name):
         if name in types[tf]['fields']:
             return types[tf]['fields'][name]['type']
     return None
+
+
+# ---------------------------------------------------------------- SQL text, followed through constants
+
+STRING_NODES = {'string_literal', 'multiline_string_literal'}  # the second is Kotlin's text block
+MEMBER_NODES = {'field_access', 'navigation_expression'}  # Queries.FIND in Java, in Kotlin
+QUERY_ANNOTATIONS = ('Query', 'Select', 'Update', 'Insert', 'Delete', 'NamedQuery')
+
+
+def find_init(name, ctx, scope):
+    """The value a constant, field or enum constant is declared with, wherever it is declared: (node, its ctx, its type)."""
+    head, _, field = name.rpartition('.')
+    owners = []
+    if head and head != 'this':
+        r = resolve(head, ctx, scope)
+        owners = [r if is_project(r) else scope and find_field(scope, head)]
+    else:
+        o = scope
+        while o:
+            owners.append(o)
+            o = types[o]['outer']
+        if not head:
+            owners += [ctx['static_imports'].get(field)] + ctx['static_wildcards']
+    for o in owners:
+        for tf in [o] + ancestors(o) if is_project(o) else ():
+            if field in types[tf]['_inits']:
+                return types[tf]['_inits'][field], types[tf]['_ctx'], tf
+    for full in [f"{ctx['package']}.{name}".lstrip('.'), ctx['imports'].get(name, name)] + [f'{w}.{name}' for w in ctx['wildcards']]:
+        if full in top_inits:
+            return (*top_inits[full], None)
+    return None
+
+
+def text_of(n, ctx, scope, seen=()):
+    """The text of a string expression: literals, constants and + joined; a part only known at run time is a space."""
+    out, todo = [], [n]
+    while todo:
+        x = todo.pop()
+        if x.type in ('binary_expression', 'parenthesized_expression'):
+            todo.extend(reversed(x.named_children))
+        elif x.type in STRING_NODES:
+            s = re.sub(r'\\[nrt]', ' ', txt(x).strip('"'))
+            if ctx['file'].endswith('.kt'):  # "from $TABLE", "from ${Tables.ORDERS}"
+                s = re.sub(r'\$(?:\{([\w.]+)\}|(\w+))', lambda m: constant_text(m.group(1) or m.group(2), ctx, scope, seen), s)
+            out.append(s)
+        else:
+            out.append(constant_text(txt(x), ctx, scope, seen) if x.type == 'identifier' or x.type in MEMBER_NODES else ' ')
+    return ''.join(out)
+
+
+def constant_text(name, ctx, scope, seen):
+    hit = find_init(name, ctx, scope) if name not in seen else None
+    return text_of(*hit, (*seen, name)) if hit else ' '
+
+
+def sql_in(node, ctx, scope, local=(), seen=None):
+    """SQL texts a piece of code uses: written there, joined from parts, or held by a constant or field it names."""
+    seen = set() if seen is None else seen  # declarations already followed: constants can name each other
+    out = []
+    for n in preorder(node):
+        p = n.parent.type if n.parent is not None else ''
+        if n.type in STRING_NODES or n.type == 'binary_expression' and p not in ('binary_expression', 'parenthesized_expression'):
+            s = text_of(n, ctx, scope)
+            if SQL_TABLE_RE.search(s) and looks_like_sql(s, p == 'binary_expression') and not in_log_call(n):
+                out.append(s)
+        elif n.type in MEMBER_NODES or n.type == 'identifier' and p not in MEMBER_NODES:
+            name = txt(n)
+            if name.split('.')[0] in local or in_log_call(n) \
+                    or p == 'method_invocation' and n == n.parent.child_by_field_name('name'):  # orders(): a method, not the field
+                continue
+            hit = find_init(name, ctx, scope) if re.fullmatch(r'[\w.]+', name) else None
+            if hit and hit[0].id not in seen:
+                seen.add(hit[0].id)
+                out += sql_in(*hit, seen=seen)
+    return out
+
+
+def sql_entry(sql):
+    """One entry per method: string pieces of one query are often split across literals."""
+    ops = sorted({SQL_OP_RE.match(s).group(1).upper() for s in sql if SQL_OP_RE.match(s)}) or ['?']
+    aliases = {a for s in sql for a in SQL_ALIAS_RE.findall(s) if a.upper() not in SQL_WORDS} | {a for s in sql for a in SQL_CTE_RE.findall(s)}
+    tables = sorted({t for s in sql for t in SQL_TABLE_RE.findall(s)
+                     if t.split('.')[0] not in aliases and t.upper() not in SQL_NOT_TABLES})  # "Order" can be a table
+    return [{'op': ','.join(ops), 'tables': tables}] if tables else None
+
+
+# library handles a class runs queries through; a class holding one is expected to name tables
+DB_CLIENTS = re.compile(r'\b(\w*JdbcTemplate|\w*JdbcOperations|JdbcClient|EntityManager|SessionFactory|SqlSession\w*|DSLContext|'
+                        r'MongoTemplate|MongoOperations|R2dbcEntityTemplate|DatabaseClient)\b')
+
+
+def blind_stores():
+    """Data access classes whose tables were not found: (their ids, how many data access classes there are)."""
+    family = defaultdict(set)  # a DAO interface and its implementation are one store
+    for x in types:
+        for y in [x] + ancestors(x):
+            family[x].add(y)
+            family[y].add(x)
+    known = {m['type'] for m in methods.values() if any(q['tables'] != ['?'] for q in m.get('sql', []))} \
+        | {x for x, t in types.items() if t.get('repo_entity')}
+    stores = [x for x, t in types.items() if not t['test'] and (t['role'] == 'repository' or ann(t, 'Mapper') or any(DB_CLIENTS.search(f['type_raw']) for f in t['fields'].values()))]
+    return sorted(x for x in stores if not family[x] & known), len(stores)
 
 
 def link_overrides():
@@ -702,7 +808,6 @@ class Body:
 
     def run(self, node):
         body = node.child_by_field_name('body') if node is not None else None
-        sql = []
         for n in (preorder(body) if body is not None else ()):  # no body: still read @Query below
             k = n.type
             if k == 'local_variable_declaration' or k == 'resource':
@@ -757,27 +862,21 @@ class Body:
                 r = resolve(txt(n.child_by_field_name('type')), self.ctx, self.scope)
                 if is_project(r):
                     edges.append({'src': self.m['id'], 'dst': r, 'kind': 'instantiates', 'line': n.start_point[0] + 1})
-            elif k == 'string_literal':
-                s = txt(n).strip('"')
-                if SQL_TABLE_RE.search(s) and looks_like_sql(s, n.parent is not None and n.parent.type == 'binary_expression') \
-                        and not in_log_call(n):
-                    sql.append(s)
+        sql = sql_in(body, self.ctx, self.scope, self.locals) if body is not None else []
         for a in self.m.get('annotations', []):  # @Query("select ...") on repository methods
-            if a['name'] in ('Query', 'Select', 'Update', 'Insert', 'Delete', 'NamedQuery'):
+            if a['name'] in QUERY_ANNOTATIONS:
                 sql += strings(a['args'].get('value', ''))
+        for a in (modifiers(node).named_children if node is not None and modifiers(node) else ()):  # @Query(Queries.FIND)
+            if a.type == 'annotation' and txt(a.child_by_field_name('name')).split('.')[-1] in QUERY_ANNOTATIONS:
+                sql += sql_in(a.child_by_field_name('arguments'), self.ctx, self.scope)
         names = self.m.pop('_table_names', [])
         if names:  # the client calls of this method use the tables its request builders name
             # shortcut: a request built in one method and sent in another gives "DYNAMODB ?" there and table ? here
             dyn = self.m.get('_dynamo', [])
             ops = [op for op, ent, tn in dyn if ent is None and tn is None] or ['?']
             self.m['_dynamo'] = [d for d in dyn if d[1] is not None or d[2] is not None] + [(op, None, tn) for op in ops for tn in names]
-        if sql:  # one entry per method: string pieces of one query are often split across literals
-            ops = sorted({SQL_OP_RE.match(s).group(1).upper() for s in sql if SQL_OP_RE.match(s)}) or ['?']
-            aliases = {a for s in sql for a in SQL_ALIAS_RE.findall(s) if a.upper() not in SQL_WORDS}
-            tables = sorted({t for s in sql for t in SQL_TABLE_RE.findall(s)
-                             if t.split('.')[0] not in aliases and t.upper() not in SQL_NOT_TABLES})  # "Order" can be a table
-            if tables:
-                self.m['sql'] = [{'op': ','.join(ops), 'tables': tables}]
+        if entry := sql_entry(sql):
+            self.m['sql'] = entry
 
 
 # ---------------------------------------------------------------- pass 4: links over HTTP and messaging
@@ -1298,6 +1397,10 @@ def main():
         print(f'[extract] NOTE: deploy config names {len(other)} handlers outside this code (another language, or a framework adapter): {other[:5]}')
     if not entries:
         print('[extract] WARNING: no entry points found. Flows will be empty; add your framework to TRIGGERS/HTTP_VERBS/ENTRY_SUPERTYPES.')
+    blind, stores = blind_stores()
+    if len(blind) * 2 > stores:
+        print(f'[extract] WARNING: no table found for {len(blind)} of {stores} data access classes: the docs will miss what they read and '
+              f'write. Their queries may be in XML, config files or built at run time: {[types[x]["name"] for x in blind[:5]]}')
     if rate < 0.7:
         print(f'[extract] WARNING: only {rate:.0%} of calls resolved. Top unresolved: {[x for x in unresolved_samples.most_common(5) if x[1]]}')
     if parse_errors:

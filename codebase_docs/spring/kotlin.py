@@ -102,12 +102,16 @@ def field_of(p, static):
     f = {'type_raw': raw or 'Any', 'static': static, 'annotations': annotations(p)}
     if init_ is not None and init_.type == 'string_literal' and not kid(init_, 'interpolation', 'string_template_expression'):
         f['value'] = txt(init_).strip('"')
-    return txt(kid(v, 'identifier')), f
+    return txt(kid(v, 'identifier')), f, init_
 
 
 def collect(container, ctx, outer, rel, is_test, stem):
     top = None
     for decl in container.named_children:
+        if decl.type == 'property_declaration' and outer is None:
+            name, _, init_ = field_of(decl, True)
+            if init_ is not None:
+                X.top_inits[f"{ctx['package']}.{name}".lstrip('.')] = (init_, ctx)
         if decl.type == 'function_declaration' and outer is None:  # top-level function -> <File>Kt
             if top is None:
                 fqn = (ctx['package'] + '.' if ctx['package'] else '') + stem + 'Kt'
@@ -138,6 +142,7 @@ def collect(container, ctx, outer, rel, is_test, stem):
         body = kid(decl, 'class_body', 'enum_class_body')
         if body is not None and body.type == 'enum_class_body':
             t['constants'] = [txt(kid(e, 'identifier')) for e in kids(body, 'enum_entry')]
+            t['_inits'].update((txt(kid(e, 'identifier')), e) for e in kids(body, 'enum_entry'))
         members(body, t, ctx, fqn, rel, is_test, stem, static=decl.type == 'object_declaration')
     return top
 
@@ -145,8 +150,10 @@ def collect(container, ctx, outer, rel, is_test, stem):
 def members(body, t, ctx, fqn, rel, is_test, stem, static):
     for m in body.named_children if body is not None else []:
         if m.type == 'property_declaration':
-            n, f = field_of(m, static)
+            n, f, init_ = field_of(m, static)
             t['fields'][n] = f
+            if init_ is not None:
+                t['_inits'][n] = init_
         elif m.type == 'function_declaration':
             t['_methods'].append((method_of(m, t, static), m))
         elif m.type == 'companion_object':  # companion members belong to the class, statically
@@ -159,7 +166,7 @@ def new_type(fqn, name, kind, ctx, outer, rel, is_test, decl, supers):
     return {'id': fqn, 'kind': 'type', 'type_kind': kind, 'name': name, 'package': ctx['package'], 'outer': outer,
             'file': rel, 'line': decl.start_point[0] + 1, 'end_line': decl.end_point[0] + 1, 'test': is_test,
             'abstract': False, 'annotations': annotations(decl), 'doc': kdoc(decl), 'supers_raw': supers,
-            'fields': {}, '_ctx': ctx, '_methods': [], 'lang': 'kotlin'}
+            'fields': {}, '_ctx': ctx, '_methods': [], '_inits': {}, 'lang': 'kotlin'}
 
 
 def parse_file(path, root, prefix=''):
@@ -277,7 +284,6 @@ class KBody:
 
     def run(self, node):
         body = kid(node, 'function_body') if node is not None else None
-        sql = []
         for n in (X.preorder(body) if body is not None else ()):
             k = n.type
             if k == 'property_declaration':
@@ -303,17 +309,12 @@ class KBody:
                     if dst not in X.methods:
                         X.methods[dst] = {'id': dst, 'kind': r['kind'], 'name': r['name'], 'type': r['recv']}
                     X.edges.append({'src': self.m['id'], 'dst': dst, 'kind': 'calls', 'line': line, 'detail': detail})
-            elif k == 'string_literal':
-                s = txt(n).strip('"')
-                if X.SQL_TABLE_RE.search(s) and X.looks_like_sql(s, n.parent is not None and n.parent.type == 'additive_expression'):
-                    sql.append(s)
+        sql = X.sql_in(body, self.ctx, self.scope, self.locals) if body is not None else []
         for a in self.m.get('annotations', []):
-            if a['name'] in ('Query', 'Select', 'Update', 'Insert', 'Delete', 'NamedQuery'):
+            if a['name'] in X.QUERY_ANNOTATIONS:
                 sql += X.strings(a['args'].get('value', ''))
-        if sql:
-            ops = sorted({X.SQL_OP_RE.match(s).group(1).upper() for s in sql if X.SQL_OP_RE.match(s)}) or ['?']
-            aliases = {a for s in sql for a in X.SQL_ALIAS_RE.findall(s) if a.upper() not in X.SQL_WORDS}
-            tables = sorted({tb for s in sql for tb in X.SQL_TABLE_RE.findall(s)
-                             if tb.split('.')[0] not in aliases and tb.upper() not in X.SQL_NOT_TABLES})
-            if tables:
-                self.m['sql'] = [{'op': ','.join(ops), 'tables': tables}]
+        for a in (kids(kid(node, 'modifiers'), 'annotation') if node is not None else ()):  # @Query(Queries.FIND)
+            if txt(kid(kid(a, 'constructor_invocation'), 'user_type')).split('.')[-1] in X.QUERY_ANNOTATIONS:
+                sql += X.sql_in(a, self.ctx, self.scope)
+        if entry := X.sql_entry(sql):
+            self.m['sql'] = entry
