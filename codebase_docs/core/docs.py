@@ -775,7 +775,7 @@ def data_model_md(entities, bare, notes, shape_note, use=None, kinds=None, story
         out += ['## The main tables' if split else '## How the tables connect',
                 'Follow an arrow from the one to the many: one customer, many orders.'
                 + (' A dotted one is a guess from a field name.' if any(' -.->' in x for x in picture) else '')
-                + (' Only the tables to know first; the rest are under their area below.' if split else ''), ''] + picture + ['']
+                + (' Only the tables to know first; the rest are under "Look up a table".' if split else ''), ''] + picture + ['']
         if hub:
             out += ['Not drawn, because so many entities point to them: ' + ', '.join(f'`{x}`' for x in sorted(hub)) + '.', '']
         out += folded('How to read the pictures', [f'- {line}' for mark, line in PICTURE_KEY if mark in drawn])
@@ -794,7 +794,7 @@ def data_model_md(entities, bare, notes, shape_note, use=None, kinds=None, story
         links = [f"`{j}` links `{a}` and `{b}`" for a, b, _, j in rel if j and (a in names or b in names)]
         body = (er + [''] if er else []) + [
             '| entity | table | meaning | written by (entry points) |', '|---|---|---|---|'] + rows + ([''] + ['Join tables: ' + '; '.join(links) + '.'] if links else [])
-        out += [f'### {label[k]}', ''] + folded(('Picture and tables' if er else 'Tables') + ': ' + short(sorted((t['name'] for t in members[k]), key=lambda x: (-len(near.get(x, ())), x)), 3), body) if len(order) > 1 else body + ['']
+        out += [f'### {label[k]}', ''] + folded(('Picture and tables' if er else 'Tables') + ': ' + short(sorted((t['name'] for t in members[k]), key=lambda x: (-len(near.get(x, ())), x)), 3), body) if len(order) > 1 else folded('Picture and tables', body) if split else body + ['']
     if bare:
         out += [f'## Tables with no entity class ({len(bare)})', 'Named by queries or written directly by the code.', '',
                 '| table | what the code writes |', '|---|---|'] + [f"| `{tb}` | {shape_note(tb) or '-'} |" for tb in bare] + ['']
