@@ -11,7 +11,7 @@ Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md)
 6. An `Order` copies product names, SKUs, prices and addresses, and keeps only the `Customer` id, so later edits do not change old orders.
 
 ## The main tables
-Follow an arrow from the one to the many: one customer, many orders. A dotted one is a guess from a field name. Only the tables to know first; the rest are under their area below.
+Follow an arrow from the one to the many: one customer, many orders. A dotted one is a guess from a field name. Only the tables to know first; the rest are under "Look up a table".
 
 ```mermaid
 flowchart LR
@@ -30,7 +30,7 @@ flowchart LR
   Order -.->|orderId| ShoppingCart
 ```
 
-Not drawn, because most entities point to them: `MerchantStore`.
+Not drawn, because so many entities point to them: `MerchantStore`.
 
 <details>
 <summary>How to read the pictures</summary>
