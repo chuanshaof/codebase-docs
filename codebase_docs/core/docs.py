@@ -245,9 +245,10 @@ def path_types(G, start, depth=6):
     return order
 
 
-def reach(G, start, depth=6):
+def reach(G, start, depth=float('inf')):
     """Entities/tables and external systems reachable from a method through project calls, split into
-    (tables written, tables only read, external systems)."""
+    (tables written, tables only read, external systems). No depth limit: a cut walk drops tables without a word, and
+    walk() visits each method once per receiver, so loops end."""
     written, read, ext = set(), set(), set()
     for mid, d, c, steps, _ in walk(G, start, depth):
         m = G.methods[mid]

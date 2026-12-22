@@ -236,7 +236,8 @@ def hidden_logic_case(files=HIDDEN_LOGIC):
 
 
 def shared_base_case():
-    """Tables written by one method that saves through two services inheriting the same save()."""
+    """Tables written by one method that saves through two services inheriting the same save(), and by one at the top
+    of a long chain of calls that loops."""
     src = """package com.acme.depot;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Service;
@@ -255,6 +256,8 @@ abstract class BaseService<E> {
 @Service class Till {
   BillService bills; StockService stocks;
   void sell(Bill b, Stock s) { bills.store(b); stocks.store(s); }
+  void a(Bill b) { c(b); } void c(Bill b) { d(b); } void d(Bill b) { e(b); } void e(Bill b) { f(b); } void f(Bill b) { h(b); }
+  void h(Bill b) { i(b); } void i(Bill b) { j(b); } void j(Bill b) { a(b); bills.store(b); }
 }
 """
     sys.path.insert(0, str(CORE))
@@ -264,7 +267,7 @@ abstract class BaseService<E> {
         (Path(tmp) / 'repo/Till.java').write_text(src, 'utf-8')
         subprocess.run([sys.executable, STACK / 'extract.py', Path(tmp) / 'repo', '-o', Path(tmp) / 'g.json'], check=True, capture_output=True)
         G = Graph(json.loads((Path(tmp) / 'g.json').read_text('utf-8')), include_tests=False)
-        return docs_py.reach(G, next(i for i in G.methods if '.Till#sell' in i))[0]
+        return [docs_py.reach(G, next(i for i in G.methods if f'.Till#{m}(' in i))[0] for m in ('sell', 'a')]
 
 
 def cite_cases(graph):
@@ -662,7 +665,8 @@ checks = {
     'a WITH name, a shadowing parameter and a log text are no tables':
         hidden[0] == {'getHeavy': ['heavy_pallets'], 'getOne': ['pallets'], 'setMoved': ['moves'], 'trucks': ['trucks'],
                       'recent': ['arrivals'], 'getDrivers': ['drivers'], 'routes': ['routes']},
-    'extract: one method saving through two services with a shared base class writes both tables': shared_base_case() == ['Bill', 'Stock'],
+    'extract: one method saving through two services with a shared base class writes both tables': shared_base_case()[0] == ['Bill', 'Stock'],
+    'docs: a table written at the end of a long call chain is still listed': shared_base_case()[1] == ['Bill'],
     'report: a getter that reads the database is a step of the flow':
         'JdbcPalletDao.getHeavy' in hidden[1].split('GET /heavy', 1)[-1][:400] and 'SQL SELECT heavy_pallets' in hidden[1],
     'ask: methods named like accessors are excerpted when they do work, by what they do and not by their line count':
