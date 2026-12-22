@@ -15,6 +15,9 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves this folder out
+import diagrams  # noqa: E402
+
 STACKS = Path(__file__).resolve().parents[1]  # codebase_docs/: one folder per stack, each with its rules.py
 
 
@@ -245,6 +248,22 @@ def stored(entities, rules):
     return [t | {'fields': {n: f for n, f in t['fields'].items() if keep(f)}} for t in entities]
 
 
+def table_fields(entities, budget):
+    """Entity id -> its field names, a link with the entity it points to: what a table stores itself and what it only refers
+    to. Most linked entities first, until the token budget is spent: the type catalog shows few entities of a big repo."""
+    names = {t['name'] for t in entities}
+    links = Counter(x for r in diagrams.relations(entities) for x in r[:2])
+    out = {}
+    for t in sorted((t for t in entities if t.get('table')), key=lambda t: (-links[t['name']], t['id'])):
+        to = lambda f: next((w for w in re.findall(r'[A-Z]\w*', f['type_raw']) if w in names), None)
+        line = ', '.join(n + (f' -> {to(f)}' if to(f) else '') for n, f in t['fields'].items() if not f['static'])
+        budget -= est_tokens(line) + 8  # and the entity's name
+        if budget < 0:
+            break
+        out[t['id']] = line
+    return out
+
+
 def entry_title(G, m):
     e = m['entry']
     where = f"{G.tname(m['type'])}.{m['name']}"
@@ -385,7 +404,12 @@ def main():
 
     # flows get what is left after the small sections, minus 20% kept for the type catalog;
     # too big -> lower the depth, then drop the last flows (they stay listed in the entry table)
-    fl_budget = int(a.budget * 0.8) - est_tokens('\n\n'.join(sec[k] for k in ('overview', 'entries', 'data', 'health')))
+    small = lambda: est_tokens('\n\n'.join(sec[k] for k in ('overview', 'entries', 'data', 'health')))
+    held = table_fields(stored([t for t in G.types.values() if t['role'] == 'entity'], G.rules), min(a.budget // 10, (int(a.budget * 0.8) - small()) // 2))
+    if held:
+        sec['data'] += '\n'.join(['', '## Fields of the tables (most linked first; `->` points to another entity)']
+                                 + [f'- {G.tname(k)}: {v}' for k, v in held.items()])
+    fl_budget = int(a.budget * 0.8) - small()
     head = '## Flows (call trees from each entry point; getters and copy-setters hidden; each subtree shown once; EXT = external system, DB = repository)'
     full = est_tokens('\n'.join(flows_at(a.depth)))
     for depth in range(a.depth, 0, -1):

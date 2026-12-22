@@ -303,6 +303,16 @@ def link_case():
     return sorted(link), diagrams_py.parts(link, ents), diagrams_py.self_links(ents)
 
 
+def table_fields_case():
+    """What the prompt says a table holds: its own fields by name, links with their target; most linked first when cut."""
+    import report
+    f = lambda **k: {n: {'type_raw': t, 'static': False} for n, t in k.items()}
+    ents = [{'id': 'p.' + n, 'name': n, 'table': n, 'fields': x} for n, x in (
+        ('Alone', f(note='String')), ('Bill', f(lines='Set<Line>', payer='Person')), ('Line', f(sku='String')), ('Person', f(name='String')))]
+    fields = getattr(report, 'table_fields', lambda *a: None)
+    return fields(ents, 1000), fields(ents, 40)
+
+
 def story_case():
     """Fourteen linked entities: the opening picture holds the ones the story names (a small table through its owner, a hub
     or unknown name skipped), else the seven most linked."""
@@ -769,6 +779,9 @@ checks = {
     'docs: a field the class fills in memory is no link, and the reference says it is not stored':
         not re.search(r'Team .*Invoice|Invoice .*Team', ac.split('```')[1]) and 'shownTeam: Team (not stored)' in (ar := area_case('reference/data-model.md'))
         and 'shownTeam ->' not in ar and 'buyer -> Person' in ar,
+    'digest: each table with its field names, links with their target, the most linked first when the budget cuts':
+        table_fields_case() == ({'p.Bill': 'lines -> Line, payer -> Person', 'p.Line': 'sku', 'p.Person': 'name', 'p.Alone': 'note'},
+                                {'p.Bill': 'lines -> Line, payer -> Person', 'p.Line': 'sku', 'p.Person': 'name'}),
     'docs: the data model opens with the story, then the picture; the rest is folded for looking up':
         docs['data-model.md'].index('## What to understand first\n\n1. STORY-TEXT') < docs['data-model.md'].index('## How the tables connect')
         < docs['data-model.md'].index('<summary>How to read the pictures</summary>') < docs['data-model.md'].index('## Look up a table')
