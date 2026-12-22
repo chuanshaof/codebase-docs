@@ -251,10 +251,9 @@ def short_names(names, ends=(-1, 0)):
     return ws
 
 
-def id_links(entities, rel=()):
-    """(entity, entity it points to, its fields) for links kept only as an id field, with no relation declared: customerId,
-    customer_id, or with a role before it (fromAccountId). The name before Id is matched to a class or table name; one that
-    fits two entities is no link, nor one that fits after a role only without its first word (productLineId is no OrderLine). A pair in `rel` (declared) is left out."""
+def id_targets(entities):
+    """(entity, field) -> the entity the field keeps an id of, with no relation declared: customerId, customer_id, or with a role before it (fromAccountId). The name before Id is matched to a class or table name; one that
+    fits two entities is no link, nor one that fits after a role only without its first word (productLineId is no OrderLine). An entity's own id is none; parentCategoryId of a Category is."""
     tabled = [t for t in entities if t.get('table')]
     known, whole = defaultdict(set), defaultdict(set)  # words -> entities; whole: only when they are all the field says
     for key in ('name', 'table'):
@@ -264,8 +263,7 @@ def id_links(entities, rel=()):
             for ws in {name_words(t[key]), last[t[key]]}:
                 known[ws].add(t['name'])
             whole[both[t[key]]].add(t['name'])
-    declared = {frozenset(x[:2]) for x in rel}
-    out = defaultdict(list)
+    out = {}
     for t in tabled:
         for field, f in t['fields'].items():
             m = re.match(r'(.+?)(?:Id|ID|_id|_ID)$', field)
@@ -275,8 +273,18 @@ def id_links(entities, rel=()):
             if ws[:1] in (('external',), ('ext',)):  # an id in some other system
                 continue
             to = known.get(ws) or whole.get(ws) or next((known[ws[i:]] for i in range(1, len(ws)) if ws[i:] in known), ())  # the longest name that fits
-            if len(to) == 1 and t['name'] not in to and frozenset((t['name'], *to)) not in declared:
-                out[(t['name'], *to)].append(field)
+            if len(to) == 1 and (t['name'] not in to or ws not in known and ws not in whole):
+                out[(t['name'], field)] = next(iter(to))
+    return out
+
+
+def id_links(entities, rel=()):
+    """(entity, entity it points to, its fields) for the links of `id_targets`, but for the pairs `rel` declares."""
+    declared = {frozenset(x[:2]) for x in rel}
+    out = defaultdict(list)
+    for (a, field), b in id_targets(entities).items():
+        if a != b and frozenset((a, b)) not in declared:
+            out[(a, b)].append(field)
     return [(a, b, fs) for (a, b), fs in out.items()]
 
 
@@ -321,7 +329,8 @@ def main_entities(link, area, owner, cap=12):
 
 def self_links(entities):
     """Entity -> its fields that point to another row of the same table, such as the parent of a category."""
-    own = {t['name']: [n for n, f in t['fields'].items() if not f['static'] and f['type_raw'] == t['name']] for t in entities}
+    by_id = id_targets(entities)
+    own = {t['name']: [n for n, f in t['fields'].items() if not f['static'] and t['name'] in (f['type_raw'], by_id.get((t['name'], n)))] for t in entities}
     return {k: v for k, v in own.items() if v}
 
 

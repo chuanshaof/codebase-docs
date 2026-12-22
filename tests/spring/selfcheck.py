@@ -830,6 +830,9 @@ checks = {
         diagrams_py.parts(diagrams_py.links(oe := id_ents({'Order': 'customerId', 'OrderLine': 'orderId', 'OrderNote': 'orderId', 'OrderTax': 'orderId', 'Customer': ''}), [], [], {}), oe)
         == {'OrderLine': 'Order', 'OrderNote': 'Order', 'OrderTax': 'Order'}
         and diagrams_py.id_links(id_ents({'OrderHeader': '', 'OrderLine': '', 'OrderNote': '', 'Shipment': 'productLineId'})) == [],
+    'diagrams: a parent kept as an id is a row of the same table; the id of the entity itself is not':
+        getattr(diagrams_py, 'id_targets', diagrams_py.id_links)(ce := id_ents({'Category': 'categoryId parentCategoryId'})) == {('Category', 'parentCategoryId'): 'Category'}
+        and diagrams_py.self_links(ce) == {'Category': ['parentCategoryId']},
     'diagrams: with no packages to tell domains apart, an entity pointed to from most groups is a hub':
         hub_case() == ['S'],
     'docs: the risks page opens with its sections, lists unused code by class, and says so under the gaps when there is no history':

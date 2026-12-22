@@ -253,8 +253,8 @@ def table_fields(entities, budget):
     to. Most linked entities first, until the token budget is spent: the type catalog shows few entities of a big repo."""
     names = {t['name'] for t in entities}
     rel = diagrams.relations(entities)
-    by_id = {(a, f): b for a, b, fs in diagrams.id_links(entities, rel) for f in fs}
-    links = Counter(x for r in rel + [(a, b) for (a, _), b in by_id.items()] for x in r[:2])
+    by_id = diagrams.id_targets(entities)
+    links = Counter(x for r in rel + diagrams.id_links(entities, rel) for x in r[:2])
     out = {}
     for t in sorted((t for t in entities if t.get('table')), key=lambda t: (-links[t['name']], t['id'])):
         to = lambda f: next((w for w in re.findall(r'[A-Z]\w*', f['type_raw']) if w in names), None)
