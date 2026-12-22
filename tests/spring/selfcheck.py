@@ -822,6 +822,8 @@ checks = {
     'docs: every table the story names has a box, linked or not; a story whose tables do not link leaves the most linked ones':
         '["<b>Payment</b>"]' in (tp := id_page(CHAIN, '`Product`, `Carrier`, `Payment`').split('```')[1]) and '|productId| Carrier' in tp
         and '## The main tables' in (lp := id_page(CHAIN, '`Customer`, `Product`, `Depot`')) and 'How to read the pictures' in lp,
+    'diagrams: a table a few others point to is drawn, however few the groups':
+        '  Order -.->|orderId| Payment\n' in (hp := id_page(HEADS, '`Order`, `Payment`, `Shipment`, `Invoice`')) and 'Not drawn' not in hp,
     'diagrams: with no packages to tell domains apart, an entity pointed to from most groups is a hub':
         hub_case() == ['S'],
     'docs: the risks page opens with its sections, lists unused code by class, and says so under the gaps when there is no history':

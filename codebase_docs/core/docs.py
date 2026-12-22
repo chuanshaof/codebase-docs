@@ -777,7 +777,7 @@ def data_model_md(entities, bare, notes, shape_note, use=None, kinds=None, story
                 + (' A dotted one is a guess from a field name.' if any(' -.->' in x for x in picture) else '')
                 + (' Only the tables to know first; the rest are under their area below.' if split else ''), ''] + picture + ['']
         if hub:
-            out += ['Not drawn, because most entities point to them: ' + ', '.join(f'`{x}`' for x in sorted(hub)) + '.', '']
+            out += ['Not drawn, because so many entities point to them: ' + ', '.join(f'`{x}`' for x in sorted(hub)) + '.', '']
         out += folded('How to read the pictures', [f'- {line}' for mark, line in PICTURE_KEY if mark in drawn])
     out += ['## Look up a table', *facts]
     if len(order) > 1:
