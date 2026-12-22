@@ -9,40 +9,40 @@ Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md)
 5. [Analysis gaps](#analysis-gaps): what this analysis could not see
 
 ## Top risks
-1. **Error handler can fail on the error itself** (`RestErrorHandler.handleServiceException`): The generic handler calls `Objects.requireNonNull(exception.getCause())`, so any exception without a cause crashes the handler and loses the real error.
-2. **Internal error details sent to clients** (`RestErrorHandler.handleServiceException`): The 500 and 400 handlers return the root cause message, which can expose SQL, class names or file paths to callers.
-3. **Refund, capture and authorize may do nothing** (`OrderPaymentApi.refundPayment`): The digest shows no project calls for these three endpoints, so admins may believe money moved when it did not.
-4. **Deleting a category deletes products** (`CategoryApi.delete`): Its data access lists writes to `PRODUCT`, `PRODUCT_PRICE`, `PRODUCT_REVIEW` and more, so one admin click may remove many products.
-5. **Store boundaries checked unevenly** (`CatalogApi.createCatalog`): Some admin flows call `AuthorizationUtils.authorizeUser`, others show no store check; isolation then depends on security config not visible here.
-6. **Read requests write to the database** (`ShoppingCartApi.getByCode`): GET cart, total and shipping calls write cart and quote tables, so retries, crawlers or caches can change data.
-7. **Order status save errors swallowed** (`facade.OrderFacadeImpl.updateOrderStatus`): It calls `ServiceException.printStackTrace`, so a failed history save may still return success to the admin.
-8. **Two routes on one URL** (`ProductApi.changeProductOrder`): It and `ProductApi.update` both map PATCH `/api/v1/private/product/{id}`; one may be unreachable or startup may fail.
-9. **Product reads fail on incomplete data** (`ReadableProductPopulator.populate`): It calls `getProductQuantity().intValue()` and owner billing fields without null checks, so one bad row breaks product pages.
-10. **Payment options parsed under the wrong check** (`ConfigurationModulesLoader.loadIntegrationConfigurations`): It reads `integrationOptions` when `integrationKeys` is present, so module options can be lost or cause class cast errors.
+1. **Capture, refund and authorize look empty** (`OrderPaymentApi.capturePayment`): The digest shows no project calls here or in `OrderPaymentApi.refundPayment`, so staff may believe money moved when nothing happened.
+2. **Payment taken but order not saved** (`facade.OrderFacadeImpl.processOrder`): No transaction around the whole checkout is visible, so a late error could leave a charged customer without an order (inferred).
+3. **Card details stored with orders** (`Order.creditCard`): The order entity contains a credit card object; if full numbers are stored, security and compliance duties follow (contents not visible).
+4. **Deleting a category reaches its products** (`CategoryApi.delete`): This call may write product, price, stock and review tables, so one delete could remove or change many products.
+5. **The error handler can itself fail** (`RestErrorHandler.handleServiceException`): It requires every exception to have a cause, so an error without one raises a `NullPointerException` and hides the real message.
+6. **Delete endpoint outside the private URLs** (`ProductGroupApi.deleteGroup`): `DELETE /api/v1/products/group/{code}` lacks `/private/`, so it may be open to anyone if security rules rely on the URL (inferred).
+7. **Failed status changes may look successful** (`facade.OrderFacadeImpl.updateOrderStatus`): A service error is only printed to the console, so staff may think an order moved on when it did not (inferred).
+8. **Reading a cart can change it** (`ShoppingCartServiceImpl.getByCode`): Cart, total and shipping GET calls may write cart tables, so retries, parallel calls or read-only databases can cause surprises.
+9. **Missing stock breaks product pages** (`ReadableProductPopulator.populate`): It handles an empty quantity in one line, then uses it unchecked in another, so one incomplete product fails the whole response.
+10. **Two product APIs to keep in step** (`ProductApiV2.createV2`): Versions 1 and 2 write the same product tables through different code, so a fix in one can be missed in the other.
 
 ## Questions for the previous team
-- What does "expedition" mean in `ShippingExpeditionApi`, compared with shipping configuration?
-- Are `OrderPaymentApi.capturePayment`, `refundPayment` and `authorizePayment` meant to be unfinished, and how are refunds done today?
-- Which file storage backend, mail sender and payment modules run in production?
-- Which Spring profile and database run in production, and how is the schema created and migrated?
-- How are store boundaries enforced for `/api/v1/private/` endpoints that never call `AuthorizationUtils`?
-- Is the OpenSearch index required, and when should `SearchToolsApi.contact` be used to rebuild it?
-- Do any clients still call the `/services/` endpoints in `SystemRESTController` and `StoreContactRESTController`?
-- Is the v2 variant model replacing v1 options and attributes, and which one do current clients use?
+- How do staff capture and refund payments today, given that `OrderPaymentApi.capturePayment` and `OrderPaymentApi.refundPayment` show no logic?
+- What exactly is stored in `Order.creditCard`: full card numbers, masked numbers or nothing?
+- Which database profile, file storage and mail sender does production use?
+- Which clients still call the version 1 product endpoints, and is there a date to retire them?
+- Is `DELETE /api/v1/products/group/{code}` protected, although it is not under `/private/`?
+- Usernames are unique per store: how does `CustomerServiceImpl.getByNick` pick the right customer when two stores share one?
+- What does "tiles" mean in class and constant names, and is that code still used?
+- Where is the encryption key for `EncryptionImpl` kept, and has it ever been changed?
 
 ## Where the code breaks its own pattern
 Places that do not work like the rest of the code: check them before you change them.
 
 | Where | What's odd |
 |---|---|
-| `ContentApi.addFolder` | Mapped to DELETE `/api/v1/content/folder`, answers 201 Created, and its body is empty. |
-| `OrderPaymentApi` | `authorizePayment`, `capturePayment` and `refundPayment` show no project calls in the digest (inferred stubs). |
-| `CustomerNewsletterApi` | `update` and `delete` show no project calls, so they probably do nothing (inferred). |
-| `ProductApi` | `changeProductOrder` and `update` are both mapped to PATCH `/api/v1/private/product/{id}`. |
-| `facade.OrderFacadeImpl` / `order.OrderFacadeImpl` | Two facades with one name; checkout calls both. |
-| `MerchantStoreApi.validateUserPermission` | Hand-written store check; its own TODO says Spring Security should do it. |
-| `SystemRESTController`, `StoreContactRESTController` | Older `/services/` URL scheme living beside `/api/v1`. |
-| `ShoppingCartApi.getByCode` | A GET that writes cart tables, per the data access analysis. |
+| `ContentApi.addFolder` | Named "add" but mapped to `DELETE /api/v1/content/folder`, returns 201, and its body is empty. |
+| `ShoppingCartApi.getByCode` | A GET request that may write the cart tables. |
+| `ImagesController.printImage` | Comments show `size=small`, but the code only matches uppercase `SMALL`; lowercase returns the large image. |
+| `ConfigurationModulesLoader.loadIntegrationConfigurations` | Reads `integrationOptions` only when `integrationKeys` is present, probably a copy-paste slip (inferred). |
+| `ProductImageApi.deleteImage` | Calls the generic entity service directly, without a facade. |
+| `ReadableProductPopulator` | The caller must set its services by hand, unlike the Spring-managed `ReadableProductMapper`. |
+| `SystemRESTController` and `StoreContactRESTController` | Use `/services/...` URLs instead of the versioned `/api/...` ones. |
+| `SearchToolsApi.contact` | The name says contact, but the endpoint is `POST /api/v1/private/system/search/index`. |
 
 ## Possibly unused code (70 types, 91 methods)
 Nothing in the code calls them. Check reflection, Spring wiring, templates and config before deleting.

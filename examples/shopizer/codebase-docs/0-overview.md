@@ -1,64 +1,61 @@
 # shopizer
 Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md) > [2-data-model](2-data-model.md) > [3-flows](3-flows.md) > [4-risks](4-risks.md) | Look up: [5-api](5-api.md) · [6-integrations](6-integrations.md)
 
-> **In one line:** An open-source e-commerce backend: catalog, carts, checkout, payments and store administration over a REST API.
+> **In one line:** Backend for running one or more online shops, used through a REST API.
 
 ## 1. What it does
-It stores products, prices, stock, customers, carts, orders, payments and web content for one or more shops. A storefront uses its API to browse, fill a cart and check out. An admin tool uses it to manage the catalog, orders, tax, shipping and payment settings. It also serves product images, sends emails and feeds a product search index.
+It stores shops, products, stock, prices, customers, carts, orders and page content. Shoppers browse, fill a cart, get shipping and tax totals, and pay. Staff manage the catalog, orders, taxes, shipping and users. Everything goes through a REST API, plus URLs that serve images and files. No shop screens appear in the analysed code.
 
 ## 2. Who uses it
-- **Shoppers, through a storefront app:** browse products, manage a cart, register, log in, check out, view their orders.
-- **Store administrators:** manage products, categories, content, customers, orders, tax, shipping and payment modules under `/api/v1/private/`.
-- **Superadmins:** work across all stores; `AuthorizationUtils.authorizeUser` skips the store check for `Constants.GROUP_SUPERADMIN`.
-- **New merchants:** sign up a store through `POST /api/v1/store/signup` and verify it by token.
-- **Browsers and email clients:** load product images and static files from `/static/` URLs.
-- **Operations:** read the version from `GET /` and health from the actuator endpoints configured in `application.properties`.
+- **Shoppers:** browse products, fill a cart, check out and leave their details
+- **Registered customers:** log in, see their orders and cart, change address and password
+- **Store staff:** manage products, stock, prices, orders, content, taxes and shipping
+- **Platform administrators:** manage stores, users and groups across all shops
+- **Storefront and admin applications:** call the REST API on behalf of these people (inferred)
+- **System integrators:** register payment and shipping modules through the `/services/private/system` URLs (inferred)
 
 ## 3. How it works
 ```mermaid
 flowchart LR
-  C["Storefront and admin web clients over REST; browsers fetching images and files."] --> S["One Spring Boot web application (`sm-shop`) with a REST API and a relational database."]
-  S --> U0["Database: MySQL in most profiles; H2 for tests and the docker profile."]
-  S --> U1["Payments: Braintree, Stripe, PayPal, Beanstream and money order modules behind `PaymentModule`."]
-  S --> U2["Shipping quotes: UPS, USPS, store pickup, weight and distance rules behind `ShippingQuoteModule`; Canada Post starter dependency."]
-  S --> U3["Mail: Spring `JavaMailSender` or Amazon SES, with Freemarker templates (`DefaultEmailSenderImpl`, `SESEmailSenderImpl`)."]
-  S --> U4["Files: Amazon S3, Google Cloud Storage, Infinispan or local disk for images and content files."]
-  S --> U5["Search: OpenSearch through `SearchModule`, called from `SearchServiceImpl`."]
-  S --> U6["Rules: Drools, loaded by `DroolsBeanFactory`."]
-  S --> U7["Geolocation: MaxMind GeoIP2 in `GeoLocationImpl`."]
+  C["Storefront and admin front ends (inferred), browsers loading images, and system scripts (inferred)"] --> S["One Spring Boot web application with a REST API"]
+  S --> U0["Database: MySQL in most profiles, H2 for tests and docker"]
+  S --> U1["Payments: Stripe, PayPal, Braintree, Beanstream, plus offline money orders"]
+  S --> U2["Shipping rates: UPS, USPS, Canada Post (from the dependency list)"]
+  S --> U3["Files and images: Amazon S3, Google Cloud Storage, local disk or Infinispan"]
+  S --> U4["Mail: Amazon SES or an SMTP server"]
+  S --> U5["Search: OpenSearch, through the Shopizer search starter"]
+  S --> U6["Location: MaxMind GeoIP for addresses, Google Maps services (from the dependency list)"]
+  S --> U7["Rules: Drools, run inside the application"]
 ```
 
 ## 4. Main features
-- Product catalog with options, variants, prices and stock
-- Categories, manufacturers, catalogs and product groups
-- Shopping cart with promo codes
-- Checkout with shipping quotes, tax and order totals
-- Payment start, plus capture and refund endpoints
-- Customer accounts, reviews and newsletter opt-in
-- Web content: pages, boxes, images and files
-- Several stores with admin users, groups and permissions
+- Several stores in one installation, with parent and child stores
+- Product catalog with categories, brands, options and variants
+- Stock and prices per product or variant
+- Cart, promo codes, shipping quotes and taxes
+- Checkout, payments and order history
+- Customer accounts, reviews and newsletter sign-up
+- Page content, images and downloadable files
+- Staff users, groups and permissions
 
 ## 5. Key terms
-- **salesmanager:** the old product name; it is the root Java package `com.salesmanager`, not a business role.
-- **Readable / Persistable:** API model pairs; Readable is what the API returns, Persistable is what a client sends to save (inferred from `ReadableCatalogMapper`, `PersistableCatalogMapper`).
-- **Populator / Mapper:** two generations of entity-to-API converters, both still used, such as `ReadableProductPopulator` and `ReadableProductMapper`.
-- **Availability / inventory:** the API says inventory; the entity `ProductAvailability` holds quantity, order limits and prices per SKU.
-- **Variation / variant:** `ProductVariation` is an option-value pair; `ProductVariant` is a sellable SKU of a product (inferred).
-- **Property set:** the API path `/product/property/set` stores `ProductOptionSet` records grouping options for a product type.
-- **Optin:** a consent type (`Optin`) and a customer's sign-up to it (`CustomerOptin`), used for the newsletter.
-- **Expedition:** used in `ShippingExpeditionApi`; unclear from the code, ask the team.
+- **salesmanager:** the root package name, `com.salesmanager`; it means the whole Shopizer product, not a sales role
+- **persistable and readable:** `Persistable...` classes are API input, `Readable...` classes are API output; neither is a database entity
+- **populator and mapper:** two styles of the same job, copying between entities and API objects; `ReadableProductPopulator` and `ReadableProductMapper` both exist
+- **option and attribute:** an option is a reusable choice such as a size; an attribute attaches one option value to one product
+- **variation and variant:** a variation is one reusable option and value pair; a variant is a sellable version of one product
+- **reference:** shared lookup data such as countries, zones, languages and currencies, not a code reference
+- **cms:** the storage code for files and images (S3, Google, local, Infinispan), not page editing
+- **tiles:** unclear from the code, ask the team
 
 ## 6. How the code is organised
 | Module | Holds |
 |---|---|
-| `sm-core-model` | JPA entities and shared core model classes. |
-| `sm-core` | business services, repositories, file storage backends, payment and shipping integrations. |
-| `sm-core-modules` | shared module contracts and constants for integrations (inferred). |
-| `sm-shop-model` | REST request and response models (Readable and Persistable classes). |
-| `sm-shop` | the Spring Boot app: controllers, facades, mappers, populators, security and email utilities. |
-| `com.salesmanager.shop.store.api.v1` and `v2` | REST controllers by API version. |
-| `com.salesmanager.core.business.modules.integration` | payment and shipping provider implementations. |
-| `com.salesmanager.core.business.modules.cms` | content and image storage on S3, GCP, Infinispan or local disk. |
+| `sm-core-model` | database entities and shared model classes |
+| `sm-core` | services, repositories, and the payment, shipping, mail, file and search integrations |
+| `sm-core-modules` | shared contracts for pluggable modules (inferred from its name and constants) |
+| `sm-shop-model` | the input and output objects of the REST API |
+| `sm-shop` | the web application: controllers, facades, mappers, security and startup |
 
 ## 7. Key facts
 - Analysed: commit 6a4a0a65a340 on HEAD (2025-03-23). Versions: Java 11, Spring Boot 2.5.12.

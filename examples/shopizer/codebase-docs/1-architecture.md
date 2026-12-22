@@ -8,7 +8,7 @@ Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md)
 4. [Where each feature lives](#where-each-feature-lives): which classes hold each feature
 5. [Files to open first](#files-to-open-first): where to start reading the code
 
-**Summary.** Five Maven modules split entities, core business logic, API models and the web app. A request reaches a controller in `sm-shop`, which receives the store and language, calls a facade, which calls `sm-core` services. Services extend a generic base over Spring Data repositories. Mappers or populators turn entities into Readable API objects.
+**Summary.** The code is layered, not split by feature. A controller in `sm-shop` receives the request and calls a facade. The facade converts API objects to entities and calls services in `sm-core`. Services use Spring Data repositories, or a payment, shipping or file module. On the way back, a mapper or populator builds the `Readable...` response.
 
 ## How a request moves through the code
 Each box is one kind of class (how many in brackets), grouped by build module; arrows are calls found in the code.
@@ -33,10 +33,10 @@ flowchart TD
   sm_corerepositories --> DB
 ```
 
-- **`sm-core`:** business services, repositories, file storage backends, payment and shipping integrations.
-- **`sm-shop`:** the Spring Boot app: controllers, facades, mappers, populators, security and email utilities.
+- **`sm-core`:** services, repositories, and the payment, shipping, mail, file and search integrations
+- **`sm-shop`:** the web application: controllers, facades, mappers, security and startup
 
-**One real request: what each layer hands the next** (Checkout as a logged-in customer; types from the code, every step in [flows](3-flows.md)):
+**One real request: what each layer hands the next** (Guest checkout; types from the code, every step in [flows](3-flows.md)):
 
 ```mermaid
 %%{init: {'sequence': {'mirrorActors': false}}}%%
@@ -72,60 +72,60 @@ flowchart TD
   subgraph SIDE["used along the way"]
     direction TB
     S0["Mappers and populators"]
-    S1["Integration modules"]
+    S1["Payment and shipping modules"]
     S2["File storage"]
   end
 ```
 
-1. **Controllers** (`OrderApi`): REST endpoints in `com.salesmanager.shop.store.api.v1` and `v2`. Paths with `/private/` are admin, `/auth/` need a logged-in customer, the rest are public.
-2. **Facades** (`facade.OrderFacadeImpl`): in `sm-shop`, they orchestrate services and convert models. Two generations share names, such as `facade.OrderFacadeImpl` and `order.OrderFacadeImpl`; check the package before editing.
-3. **Services** (`OrderServiceImpl`): business logic in `sm-core` under `com.salesmanager.core.business.services`. Most extend `SalesManagerEntityServiceImpl`, whose `save` calls `saveAndFlush` at once.
-4. **Repositories**: Spring Data JPA in `sm-core`, many with JPQL queries. Most lookups take a `MerchantStore`, which scopes the data a call sees.
-5. **Entities**: JPA classes in `sm-core-model`. Text lives in separate per-language description tables, such as `PRODUCT_DESCRIPTION`.
+1. **Controllers** (`OrderApi`): receive HTTP calls, in `sm-shop` under `store.api.v1` and similar packages. `/private/` in a URL marks staff calls, `/auth/` marks logged-in customers (inferred).
+2. **Facades** (`facade.OrderFacadeImpl`): join several services into one use case, in `sm-shop`. Check the package: two `OrderFacadeImpl`, `CustomerFacadeImpl` and `ShoppingCartFacadeImpl` classes exist.
+3. **Services** (`OrderServiceImpl`): hold business rules, in `sm-core` under `business.services`. Most inherit save and delete from `SalesManagerEntityServiceImpl`, where `create` and `update` both just call `save`.
+4. **Repositories**: Spring Data interfaces in `sm-core`. Paged queries live in separate `Pageable...` interfaces. Pass the store, because it scopes most results.
+5. **Entities**: JPA classes in `sm-core-model`. Do not return them from an endpoint; convert them to a `Readable...` class first.
 
 **Used along the way:**
 
-- **Mappers and populators:** in `sm-shop`, they convert entities to Readable models and back. Populators need setters such as `setimageUtils` called first, or validation fails.
-- **Integration modules:** payment and shipping providers in `sm-core`. Their per-store settings are stored encrypted, as JSON, in `MERCHANT_CONFIGURATION`.
-- **File storage:** one content interface with S3, GCP, Infinispan and local implementations in `modules.cms`. Which backend runs is chosen by configuration (inferred).
+- **Mappers and populators:** convert between entities and API objects, in `sm-shop`. A null `Language` means return all translations, as `ReadableCategoryMapper.convert` shows.
+- **Payment and shipping modules:** implement `PaymentModule` or `ShippingQuoteModule` in `sm-core`. Each store's settings for them are encrypted JSON in `MERCHANT_CONFIGURATION`.
+- **File storage:** classes behind `ContentAssetsManager` in `sm-core`. Several implementations exist, so find which one your environment configures before debugging.
 
 ## Shared concerns
 Handled once for the whole app, not in each feature:
 
 | Concern | How it's done |
 |---|---|
-| Security | JWT tokens issued and refreshed by `JWTTokenUtil`; separate admin and customer authentication providers. |
-| Authorization | Admin calls check group, then store ownership, in `AuthorizationUtils`; some controllers check by hand, like `MerchantStoreApi`. |
+| Security | Login returns a JWT built by `JWTTokenUtil`; staff calls then check group and store through `AuthorizationUtils`. |
+| Transactions | Few are visible; `ShoppingCartServiceImpl` marks its methods, and generic saves flush at once in `SalesManagerEntityServiceImpl`. |
 | Error handling | `RestErrorHandler` turns exceptions into a JSON error with status 400, 401, 404 or 500. |
-| Transactions | Cart service reads are transactional; the generic `SalesManagerEntityServiceImpl.save` flushes immediately on every save. |
-| Caching | `CacheUtils` wraps the Spring cache; country and language lookups are cached; `CacheApi` clears a store's entries. |
-| Events | Product changes publish Spring events from `PublishProductAspect`; `IndexProductEventListener` updates the search index. |
-| Async work | Emails go out asynchronously, as in `EmailTemplatesUtils.sendContactEmail` and the order notification. |
-| Secrets | Payment and shipping module keys are encrypted by `EncryptionImpl` before being saved. |
+| Caching | Country and language lookups use `@Cacheable`; `CacheUtils` handles manual entries, and `CacheApi` clears them per store. |
+| Validation | Payment and shipping settings are checked by each module's `validateModuleConfiguration`; request validation is not visible in the digest. |
+| Events | `PublishProductAspect` publishes product changes, and `IndexProductEventListener` reloads the product for search indexing (inferred). |
+| Async work | Customer and order emails run in the background with `@Async`, so failures do not reach the caller (inferred). |
+| Languages | Translated text sits in separate `...Description` rows, chosen by the request's `Language`. |
 
 ## Where each feature lives
 | Feature | API | Logic | Entity |
 |---|---|---|---|
+| Stores | `MerchantStoreApi` | `StoreFacadeImpl` | `MerchantStore` |
 | Products | `ProductApi`, `ProductApiV2` | `ProductCommonFacadeImpl`, `ProductServiceImpl` | `Product` |
+| Variants | `ProductVariantApi`, `ProductVariationApi`, `ProductVariantGroupApi` |  | `ProductVariant` |
 | Options and attributes | `ProductAttributeOptionApi` | `ProductOptionFacadeImpl` | `ProductOption`, `ProductAttribute` |
-| Variants | `ProductVariantApi`, `ProductVariationApi`, `ProductVariantGroupApi` |  | `ProductVariant`, `ProductVariation` |
-| Stock and prices | `ProductInventoryApi`, `ProductPriceApi` | `ProductInventoryFacadeImpl` | `ProductAvailability`, `ProductPrice` |
+| Stock and prices | `ProductInventoryApi`, `ProductPriceApi` |  | `ProductAvailability`, `ProductPrice` |
 | Categories | `CategoryApi` | `CategoryFacadeImpl`, `CategoryServiceImpl` | `Category` |
-| Catalogs and groups | `CatalogApi`, `ProductGroupApi` | `CatalogFacadeImpl` | `Catalog`, `ProductRelationship` |
 | Cart | `ShoppingCartApi` | `facade.ShoppingCartFacadeImpl`, `ShoppingCartServiceImpl` | `ShoppingCart` |
-| Checkout and orders | `OrderApi` | `facade.OrderFacadeImpl`, `OrderServiceImpl` | `Order` |
+| Orders | `OrderApi` | `facade.OrderFacadeImpl`, `OrderServiceImpl` | `Order` |
 | Payments | `OrderPaymentApi`, `PaymentApi` | `PaymentServiceImpl` | `Transaction` |
 | Shipping | `OrderShippingApi`, `ShippingConfigurationApi` | `ShippingServiceImpl` | `Quote` |
-| Tax | `TaxClassApi`, `TaxRatesApi` |  | `TaxClass`, `TaxRate` |
+| Taxes | `TaxClassApi`, `TaxRatesApi` | `TaxFacadeImpl` | `TaxRate` |
 | Customers | `CustomerApi`, `AuthenticateCustomerApi` | `facade.CustomerFacadeImpl` | `Customer` |
-| Content | `ContentApi`, `ContentAdministrationApi` | `ContentFacadeImpl`, `ContentServiceImpl` | `Content` |
-| Stores | `MerchantStoreApi` | `StoreFacadeImpl`, `MerchantStoreServiceImpl` | `MerchantStore` |
-| Admin users and permissions | `UserApi`, `SecurityApi` | `UserFacadeImpl` | `User`, `Group`, `Permission` |
+| Staff users | `UserApi`, `AuthenticateUserApi` | `UserFacadeImpl` | `User` |
+| Content and files | `ContentApi`, `ContentAdministrationApi` | `ContentFacadeImpl`, `ContentServiceImpl` | `Content` |
+| Search | `SearchApi`, `SearchToolsApi` | `SearchServiceImpl` |  |
 
 ## Files to open first
 Open these to get your bearings in the code:
 
-1. **`ShopApplication.java`** (sm-shop): the application entry point.
-2. **`application.properties`** (sm-shop): main configuration, actuator and upload limits.
-3. **`OrderFacadeImpl.java`** (sm-shop): checkout, order totals and shipping quotes.
-4. **`SalesManagerEntityServiceImpl.java`** (sm-core): generic base that most services and saves go through.
+1. **`ShopApplication.java`** (sm-shop): the main class that starts everything
+2. **`OrderFacadeImpl.java`** (sm-shop): checkout, the most important business flow
+3. **`Product.java`** (sm-core-model): the centre of the catalog data
+4. **`SalesManagerEntityServiceImpl.java`** (sm-core): the save and delete code most services inherit
