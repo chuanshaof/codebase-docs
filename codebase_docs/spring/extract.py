@@ -1347,8 +1347,8 @@ def main():
     resolved = stats['calls_project'] + stats['calls_inherited'] + stats['calls_external'] + stats['calls_ignored']
     rate = resolved / stats['calls_total'] if stats['calls_total'] else 1.0
     seen, uniq = set(), []
-    for e in edges:  # one edge per (src, dst, kind); keep first line
-        k = (e['src'], e['dst'], e['kind'])
+    for e in edges:  # one edge per (src, dst, kind, receiver); keep first line. orders.save(o) and stock.save(s) can share a dst
+        k = (e['src'], e['dst'], e['kind'], e.get('recv'))
         if k not in seen:
             seen.add(k)
             uniq.append(e)

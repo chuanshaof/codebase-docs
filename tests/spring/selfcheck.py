@@ -235,6 +235,38 @@ def hidden_logic_case(files=HIDDEN_LOGIC):
                 set(re.findall(r'^### \S+?#(\w+)\(', (Path(tmp) / 'prompt.md').read_text('utf-8'), re.M)), run.stdout)
 
 
+def shared_base_case():
+    """Tables written by one method that saves through two services inheriting the same save()."""
+    src = """package com.acme.depot;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Service;
+import jakarta.persistence.Entity;
+@Entity class Bill { Long id; }
+@Entity class Stock { Long id; }
+interface BillRepository extends JpaRepository<Bill, Long> {}
+interface StockRepository extends JpaRepository<Stock, Long> {}
+abstract class BaseService<E> {
+  private final JpaRepository<E, Long> repository;
+  BaseService(JpaRepository<E, Long> repository) { this.repository = repository; }
+  public void store(E e) { repository.save(e); }
+}
+@Service class BillService extends BaseService<Bill> { BillService(BillRepository r) { super(r); } }
+@Service class StockService extends BaseService<Stock> { StockService(StockRepository r) { super(r); } }
+@Service class Till {
+  BillService bills; StockService stocks;
+  void sell(Bill b, Stock s) { bills.store(b); stocks.store(s); }
+}
+"""
+    sys.path.insert(0, str(CORE))
+    from report import Graph
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / 'repo').mkdir()
+        (Path(tmp) / 'repo/Till.java').write_text(src, 'utf-8')
+        subprocess.run([sys.executable, STACK / 'extract.py', Path(tmp) / 'repo', '-o', Path(tmp) / 'g.json'], check=True, capture_output=True)
+        G = Graph(json.loads((Path(tmp) / 'g.json').read_text('utf-8')), include_tests=False)
+        return docs_py.reach(G, next(i for i in G.methods if '.Till#sell' in i))[0]
+
+
 def cite_cases(graph):
     """cite.Index on the multi-repo mock graph: names that exist must not be flagged, invented ones must."""
     sys.path.insert(0, str(CORE))
@@ -630,6 +662,7 @@ checks = {
     'a WITH name, a shadowing parameter and a log text are no tables':
         hidden[0] == {'getHeavy': ['heavy_pallets'], 'getOne': ['pallets'], 'setMoved': ['moves'], 'trucks': ['trucks'],
                       'recent': ['arrivals'], 'getDrivers': ['drivers'], 'routes': ['routes']},
+    'extract: one method saving through two services with a shared base class writes both tables': shared_base_case() == ['Bill', 'Stock'],
     'report: a getter that reads the database is a step of the flow':
         'JdbcPalletDao.getHeavy' in hidden[1].split('GET /heavy', 1)[-1][:400] and 'SQL SELECT heavy_pallets' in hidden[1],
     'ask: methods named like accessors are excerpted when they do work, by what they do and not by their line count':
