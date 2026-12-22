@@ -698,7 +698,7 @@ PICTURE_KEY = [
     ('["', 'A box is a table.'),
     ('+\u00a0', 'A line starting with + in a box is a smaller table linked only to that one.'),
     ('\u21ba', '\u21ba in a box is a field that points to another row of the same table, such as a parent.'),
-    (' --> ', '`A --> B`: one A has many B (one customer, many orders). Each B row stores the id of its A.'),
+    (' -->', '`A --> B`: one A has many B (one customer, many orders). Each B row stores the id of its A.'),
     (' <-->', '`A <--> B`: many to many. A name on the arrow is the join table, which stores the pairs of ids.'),
     (' ---', '`A --- B`: the code declares it one to one.'),
     (' -.->', 'Dotted arrow: a guess from a field name. B keeps an id named after A, but the code declares no link.'),

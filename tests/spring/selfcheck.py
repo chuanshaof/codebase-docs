@@ -833,6 +833,9 @@ checks = {
     'diagrams: a parent kept as an id is a row of the same table; the id of the entity itself is not':
         getattr(diagrams_py, 'id_targets', diagrams_py.id_links)(ce := id_ents({'Category': 'categoryId parentCategoryId'})) == {('Category', 'parentCategoryId'): 'Category'}
         and diagrams_py.self_links(ce) == {'Category': ['parentCategoryId']},
+    'docs: the key explains the arrow from A to B when every arrow has a name':
+        '`A --> B`: one A has many B' in '\n'.join(docs_py.data_model_md([{'name': n, 'table': n, 'package': 'p', 'fields': f} for n, f in (
+            ('Shop', {}), ('Bike', {'owner': {'type_raw': 'Shop', 'static': False, 'annotations': []}}))], [], {}, lambda t: '', None, {})),
     'diagrams: with no packages to tell domains apart, an entity pointed to from most groups is a hub':
         hub_case() == ['S'],
     'docs: the risks page opens with its sections, lists unused code by class, and says so under the gaps when there is no history':
