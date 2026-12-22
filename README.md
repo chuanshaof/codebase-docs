@@ -77,7 +77,7 @@ Each is the folder the skill wrote for a public repo, copied unchanged (see [exa
 
 - **[Shopizer](examples/shopizer/codebase-docs/0-overview.md)** (`/codebase-docs:spring`): an open-source Spring
   Boot e-commerce platform, 1,204 Java files, 315 entry points. The model saw a cut digest (about 62k tokens), so
-  the explanations cover the main flows; the tables list every endpoint and entity. All 308 names the model cited
+  the explanations cover the main flows; the tables list every endpoint and entity. All 273 names the model cited
   were found in the code.
 - **[serverless-graalvm-demo](examples/serverless-graalvm-demo/codebase-docs/0-overview.md)**
   (`/codebase-docs:java-lambda`): an AWS sample, four Java Lambda functions behind API Gateway storing items in
@@ -191,7 +191,8 @@ Spring knowledge. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps for a new sta
    interface with one implementation is shown through that implementation. One with 2 or 3 lists
    them all, and a generic base interface with more lists their names only. Each subtree is printed
    once in the whole digest; later uses say `(see above)`.
-4. Data and integrations: entities and tables, raw SQL tables, external systems.
+4. Data and integrations: entities and tables, raw SQL tables, external systems, and the field names of the tables, most linked
+   first, in up to a tenth of `--budget`.
 5. Type catalog: signatures, first line of javadoc, enum values, `@Profile`/`@Conditional*`. Types
    are ranked by connectivity, and the least connected are cut first when `--budget` runs out.
 6. Health: possibly unused types and methods, hotspots, analysis gaps. The gaps tell the LLM where
@@ -205,7 +206,7 @@ the report prints the `--budget` that gives full flows.
 
 - Sends the full digest plus source excerpts in one request. The answer is content only, in labelled
   fields marked `=== name ===` (`core/answer.py`): short texts, lists and `Key: value` lines for the
-  overview, architecture, flows and risks, plus one line per controller and per entity. No headings,
+  overview, architecture, data story, flows and risks, plus one line per controller and per entity. No headings,
   tables or drawings: stage 4 lays out the pages. It must not repeat what the tables already list.
 - `--digest-tokens N` cuts the digest for a smaller or cheaper call.
 - **Excerpts:** 30% of `--source-tokens` goes to entry-point handlers, 70% to the most-called and
@@ -263,7 +264,7 @@ Nothing in `docs/` is edited by hand. Every file comes from the scripts and one 
 2. **`report.py`** condenses the graph into `digest.md`: entry points, call trees, data, type catalog. Local.
 3. **`ask.py`** builds `prompt.md`: the digest, the most important source methods, and the task.
    The task asks for the content fields listed in `core/answer.py`, each marked `=== name ===`: the
-   overview, architecture, flows and risks, one line per controller and one line per entity. Without `--send` no model call is made (with an API key set,
+   overview, architecture, data story, flows and risks, one line per controller and one line per entity. Without `--send` no model call is made (with an API key set,
    the prompt still goes to the free `count_tokens` endpoint).
 4. **The one model call** reads `prompt.md` and writes `answer.md`.
    - With an API key: `ask.py --send` makes the call and saves `answer.md`.
@@ -300,7 +301,7 @@ Source only, never built. The rate counts production code; test code is reported
 | Repo | Files | Calls classified | Entry points | Full-depth flows need |
 |---|---|---|---|---|
 | spring-petclinic | 50 | 97% | 18 | fits in 30k (3.7k tokens) |
-| shopizer (commit 6a4a0a6) | 1,204 | 99% | 315 | `--budget 73720` (full digest about 200k) |
+| shopizer (commit 6a4a0a6) | 1,204 | 99% | 315 | `--budget 79211` (full digest about 200k) |
 | spring-petclinic-kotlin | 38 `.kt` | 90% | 19 | fits in 30k |
 | serverless-graalvm-demo (java-lambda, commit 8146742) | 17 | 99% | 4 functions + CDK app | fits in 30k (8.8k tokens) |
 | aws-lambda-developer-guide `sample-apps/java-events` (java-lambda) | 18 | 100% | 15 | fits in 30k (4.6k tokens) |

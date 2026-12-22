@@ -57,7 +57,7 @@ codebase_docs/core/      graph.json -> digest, prompt, docs, checks. Shared by e
   ask.py                 stage 3: the prompt and the one model call (dry run by default)
   answer.py              the fields the model answers in; read by ask.py and docs.py
   docs.py                stage 4: the docs from graph.json and the model's answer
-  cite.py, diagrams.py   name checks and Mermaid diagrams, used by docs.py
+  cite.py, diagrams.py   name checks and Mermaid diagrams, used by docs.py; report.py takes entity links from diagrams.py
   deskcheck.py           can a fresh reader answer real questions from the docs alone?
   lookup.py              follow-up questions: the part of graph.json and the pages a question names
 codebase_docs/<stack>/   stage 1 for one stack: repo -> graph.json
