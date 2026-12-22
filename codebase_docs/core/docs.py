@@ -18,7 +18,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # works under python -I too
-from report import Graph, switch_facts, databases_line, dead_code, hotspots, kinds, source_line  # noqa: E402
+from report import Graph, stored, switch_facts, databases_line, dead_code, hotspots, kinds, source_line  # noqa: E402
 import answer  # noqa: E402
 import cite  # noqa: E402
 import diagrams  # noqa: E402
@@ -1046,14 +1046,14 @@ def main():
         tbl = f"`{t['table']}`" if t.get('table') else G.rules.NO_TABLE
         dm.append(f"| [{G.tname(t['id'])}](#{t['name'].lower()}) | {tbl} | "
                   f"{', '.join(G.tname(r['id']) for r in repos[t['id']]) or '-'} | {ent_notes.get(t['name'], t.get('doc') or '')} |")
-    for t in entities:
+    for t, in_table in zip(entities, stored(entities, G.rules)):
         fields = {n: f for n, f in t['fields'].items() if not f['static']}
-        rel = [f"{n} -> {w}" for n, f in fields.items() for w in re.findall(r'[A-Z]\w*', f['type_raw']) if w in names and w != t['name']]
+        rel = [f"{n} -> {w}" for n, f in fields.items() if n in in_table['fields'] for w in re.findall(r'[A-Z]\w*', f['type_raw']) if w in names and w != t['name']]
         enums = [(n, G.nodes[f['type']]) for n, f in fields.items() if f.get('type') in G.nodes and G.nodes[f['type']].get('constants')]
         dm += ['', f"## {t['name']}", f"`{t['file']}`" + (f", table `{t['table']}`" if t.get('table') else '') + (f" — {t['doc']}" if t.get('doc') else '')]
         if ent_notes.get(t['name']):
             dm.append(ent_notes[t['name']])
-        dm.append('- fields: ' + ', '.join(f"{n}: {f['type_raw']}" for n, f in fields.items()))
+        dm.append('- fields: ' + ', '.join(f"{n}: {f['type_raw']}" + ('' if n in in_table['fields'] else ' (not stored)') for n, f in fields.items()))
         if t.get('keys'):
             dm.append(f'- {G.rules.KEYS_LABEL}: ' + ', '.join(f"{k} `{v}`" for k, v in t['keys'].items()))
         if rel:
@@ -1089,7 +1089,7 @@ def main():
         return '; '.join(x for x in (('key ' if len(sh['keys']) == 1 else 'keys ') + ', '.join(f'`{k}`' for k in sh['keys']) if sh['keys'] else '',
                                      'attributes this code writes: ' + ', '.join(f'`{a}` {ty}' for a, ty in sh['attributes'].items())
                                      if sh['attributes'] else '') if x)
-    written['data-model.md'] = ['# Data model', nav, ''] + data_model_md(entities, sorted(set(sqlt) - tabled_names), ent_notes,
+    written['data-model.md'] = ['# Data model', nav, ''] + data_model_md(stored(entities, G.rules), sorted(set(sqlt) - tabled_names), ent_notes,
                                                                           shape_note, use, G.rules.RELATION_KIND, ans.get('data.story') or [])
 
     # integrations

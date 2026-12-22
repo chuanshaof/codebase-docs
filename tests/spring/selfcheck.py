@@ -208,9 +208,9 @@ def area_case(page='2-data-model.md'):
     page built from it, with no answer."""
     files = {
         'shop/sales/Invoice.java': 'package com.acme.shop.sales;\nimport jakarta.persistence.*;\nimport java.util.Set;\n'
-            'import com.acme.shop.common.Address;\nimport com.acme.shop.people.Person;\n'
+            'import com.acme.shop.common.Address;\nimport com.acme.shop.people.Person;\nimport com.acme.shop.people.Team;\n'
             '@Entity @Table(name = "INVOICE")\npublic class Invoice {\n  @Id Long id;\n  @Embedded Address billTo;\n'
-            '  @ManyToOne Person buyer;\n  @OneToMany(mappedBy = "invoice") Set<InvoiceLine> lines;\n}\n',
+            '  @ManyToOne Person buyer;\n  @Transient Team shownTeam;\n  @OneToMany(mappedBy = "invoice") Set<InvoiceLine> lines;\n}\n',
         'shop/sales/InvoiceLine.java': 'package com.acme.shop.sales;\nimport jakarta.persistence.*;\n'
             '@Entity @Table(name = "INVOICE_LINE")\npublic class InvoiceLine {\n  @Id Long id;\n  @ManyToOne Invoice invoice;\n}\n',
         'shop/people/Person.java': 'package com.acme.shop.people;\nimport jakarta.persistence.*;\nimport java.util.Set;\n'
@@ -766,6 +766,9 @@ checks = {
         link_case() == ([('Customer', 'Order', '-.->', 'customerId'), ('Customer', 'Tag', '<-->', ''), ('Order', 'OrderLine', '-->', ''),
                          ('Order', 'Receipt', '---', ''), ('Role', 'Customer', '-->', ''), ('Role', 'User', '-->', '')],
                         {'OrderLine': 'Order'}, {'Order': ['parent']}),
+    'docs: a field the class fills in memory is no link, and the reference says it is not stored':
+        not re.search(r'Team .*Invoice|Invoice .*Team', ac.split('```')[1]) and 'shownTeam: Team (not stored)' in (ar := area_case('reference/data-model.md'))
+        and 'shownTeam ->' not in ar and 'buyer -> Person' in ar,
     'docs: the data model opens with the story, then the picture; the rest is folded for looking up':
         docs['data-model.md'].index('## What to understand first\n\n1. STORY-TEXT') < docs['data-model.md'].index('## How the tables connect')
         < docs['data-model.md'].index('<summary>How to read the pictures</summary>') < docs['data-model.md'].index('## Look up a table')

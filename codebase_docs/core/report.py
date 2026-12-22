@@ -239,6 +239,12 @@ def _source_line(src, mods, names):
     return f"Analysed: {pin}. Versions: {', '.join(vers) or 'not declared in build files'}." + (f" Note: {src['warning']}." if src.get('warning') else '')
 
 
+def stored(entities, rules):
+    """The entities with only the fields their tables hold: one filled in memory is neither a column nor a link."""
+    keep = lambda f: not any(a['name'] in rules.NOT_STORED for a in f.get('annotations', []))
+    return [t | {'fields': {n: f for n, f in t['fields'].items() if keep(f)}} for t in entities]
+
+
 def entry_title(G, m):
     e = m['entry']
     where = f"{G.tname(m['type'])}.{m['name']}"
