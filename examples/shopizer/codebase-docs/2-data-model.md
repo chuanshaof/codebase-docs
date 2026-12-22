@@ -1,14 +1,31 @@
 # Data model
 Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md) > [2-data-model](2-data-model.md) > [3-flows](3-flows.md) > [4-risks](4-risks.md) | Look up: [5-api](5-api.md) · [6-integrations](6-integrations.md)
 
-An entity is a class the code works with; each object is one row in its table. 92 entities, 82 with their own table, 7 join tables (linking two entities, with no class of its own). Fields, relations, enum values and repository queries per entity: [reference/data-model](reference/data-model.md).
-
-"Written by" names the entry points (endpoints, handlers) whose calls reach a write to the table, found by following calls in the code: one reached through a framework or reflection may be missing.
-
-Left out of the diagrams because most entities point to them: `MerchantStore`.
-
 ## The main tables
-The tables with the most links to others. The rest are in the area pictures below.
+Follow an arrow from the one to the many: one customer, many orders. A dotted one is a guess from a field name. Only the tables to know first; the rest are under their area below.
+
+```mermaid
+flowchart LR
+  Category["<b>Category</b><br/>+ CategoryDescription<br/>↺ parent"]
+  Customer["<b>Customer</b>"]
+  Group["<b>Group</b>"]
+  Language["<b>Language</b>"]
+  Order["<b>Order</b><br/>+ OrderAttribute<br/>+ OrderStatusHistory<br/>+ OrderTotal"]
+  Product["<b>Product</b><br/>+ DigitalProduct<br/>+ ProductDescription<br/>+ ProductRelationship"]
+  ShoppingCart["<b>ShoppingCart</b>"]
+  Language -->|defaultLanguage| Customer
+  Customer <-->|CUSTOMER_GROUP| Group
+  Product <-->|PRODUCT_CATEGORY| Category
+  Customer -->|owner| Product
+  Customer -.->|customerId| Order
+  Customer -.->|customerId| ShoppingCart
+  Order -.->|orderId| ShoppingCart
+```
+
+Not drawn, because most entities point to them: `MerchantStore`.
+
+<details>
+<summary>How to read the pictures</summary>
 
 - A box is a table.
 - A line starting with + in a box is a smaller table linked only to that one.
@@ -20,38 +37,19 @@ The tables with the most links to others. The rest are in the area pictures belo
 - A name on a plain arrow is the field in B, shown when it says more than the name of A.
 - Dashed box: a table of another area, named under it.
 
-```mermaid
-flowchart LR
-  CatalogCategoryEntry["<b>CatalogCategoryEntry</b>"]
-  Category["<b>Category</b><br/>+ CategoryDescription<br/>↺ parent"]
-  Country["<b>Country</b><br/>+ CountryDescription"]
-  Customer["<b>Customer</b>"]
-  Group["<b>Group</b>"]
-  Language["<b>Language</b>"]
-  Order["<b>Order</b><br/>+ OrderAttribute<br/>+ OrderStatusHistory<br/>+ OrderTotal"]
-  Product["<b>Product</b><br/>+ DigitalProduct<br/>+ ProductDescription<br/>+ ProductRelationship"]
-  Quote["<b>Quote</b>"]
-  ShoppingCart["<b>ShoppingCart</b>"]
-  TaxClass["<b>TaxClass</b>"]
-  TaxRate["<b>TaxRate</b><br/>+ TaxRateDescription<br/>↺ parent"]
-  Category --> CatalogCategoryEntry
-  Language -->|defaultLanguage| Customer
-  Customer <-->|CUSTOMER_GROUP| Group
-  Product <-->|PRODUCT_CATEGORY| Category
-  TaxClass --> Product
-  Customer -->|owner| Product
-  TaxClass --> TaxRate
-  Country --> TaxRate
-  Customer -.->|customerId| Order
-  Order -.->|orderId| Quote
-  Customer -.->|customerId| Quote
-  Customer -.->|customerId| ShoppingCart
-  Order -.->|orderId| ShoppingCart
-```
+</details>
+
+## Look up a table
+An entity is a class the code works with; each object is one row in its table. 92 entities, 82 with their own table, 7 join tables (linking two entities, with no class of its own). Fields, relations, enum values and repository queries per entity: [reference/data-model](reference/data-model.md).
+
+"Written by" names the entry points (endpoints, handlers) whose calls reach a write to the table, found by following calls in the code: one reached through a framework or reflection may be missing.
 
 Jump to: [Catalog: product (28)](#catalog-product-28) · [Catalog: catalog (2)](#catalog-catalog-2) · [Catalog: category (2)](#catalog-category-2) · [Customer (14)](#customer-14) · [Order (12)](#order-12) · [Reference (8)](#reference-8) · [System (7)](#system-7) · [Common (4)](#common-4) · [Shoppingcart (3)](#shoppingcart-3) · [Tax (3)](#tax-3) · [User (3)](#user-3) · [Content (2)](#content-2) · [Shipping (2)](#shipping-2) · [Merchant (1)](#merchant-1) · [Payments (1)](#payments-1)
 
-## Catalog: product (28)
+### Catalog: product (28)
+
+<details>
+<summary>Picture and tables: Product, ProductOption, ProductOptionValue +25</summary>
 
 ```mermaid
 flowchart LR
@@ -143,7 +141,12 @@ flowchart LR
 
 Join tables: `PRODUCT_CATEGORY` links `Product` and `Category`; `PRODUCT_OPT_SET_OPT_VALUE` links `ProductOptionSet` and `ProductOptionValue`; `PRODUCT_OPT_SET_PRD_TYPE` links `ProductOptionSet` and `ProductType`.
 
-## Catalog: catalog (2)
+</details>
+
+### Catalog: catalog (2)
+
+<details>
+<summary>Picture and tables: CatalogCategoryEntry, Catalog</summary>
 
 ```mermaid
 flowchart LR
@@ -161,7 +164,12 @@ flowchart LR
 | [Catalog](reference/data-model.md#catalog) | `CATALOG` | a named set of categories for a store. | `CatalogApi.createCatalog`, `CatalogApi.deleteCatalog` +1 |
 | [CatalogCategoryEntry](reference/data-model.md#catalogcategoryentry) | `CATALOG_ENTRY` | one category placed in a catalog. | `CatalogApi.addCatalogEntry`, `CatalogApi.createCatalog` +3 |
 
-## Catalog: category (2)
+</details>
+
+### Catalog: category (2)
+
+<details>
+<summary>Picture and tables: Category, CategoryDescription</summary>
 
 ```mermaid
 flowchart LR
@@ -181,7 +189,12 @@ flowchart LR
 
 Join tables: `PRODUCT_CATEGORY` links `Product` and `Category`.
 
-## Customer (14)
+</details>
+
+### Customer (14)
+
+<details>
+<summary>Picture and tables: Customer, CustomerAttribute, CustomerOption +11</summary>
 
 ```mermaid
 flowchart LR
@@ -234,7 +247,12 @@ flowchart LR
 
 Join tables: `CUSTOMER_GROUP` links `Customer` and `Group`.
 
-## Order (12)
+</details>
+
+### Order (12)
+
+<details>
+<summary>Picture and tables: Order, OrderProduct, OrderProductAttribute +9</summary>
 
 ```mermaid
 flowchart LR
@@ -281,7 +299,12 @@ flowchart LR
 | [OrderStatusHistory](reference/data-model.md#orderstatushistory) | `ORDER_STATUS_HISTORY` | status change entry with comment on an order. | `OrderApi.checkout`, `OrderApi.updateOrderCustomer` +2 |
 | [OrderTotal](reference/data-model.md#ordertotal) | `ORDER_TOTAL` | subtotal, tax, shipping or total line of an order. | `OrderApi.checkout`, `OrderApi.updateOrderCustomer` +2 |
 
-## Reference (8)
+</details>
+
+### Reference (8)
+
+<details>
+<summary>Picture and tables: Country, Zone, GeoZone +5</summary>
 
 ```mermaid
 flowchart LR
@@ -321,7 +344,12 @@ flowchart LR
 
 Join tables: `MERCHANT_LANGUAGE` links `MerchantStore` and `Language`.
 
-## System (7)
+</details>
+
+### System (7)
+
+<details>
+<summary>Picture and tables: CustomerOptin, Optin, SystemNotification +4</summary>
 
 ```mermaid
 flowchart LR
@@ -345,7 +373,13 @@ flowchart LR
 | [SystemConfiguration](reference/data-model.md#systemconfiguration) | `SYSTEM_CONFIGURATION` | global system setting by key. | no entry point reaches it |
 | [SystemNotification](reference/data-model.md#systemnotification) | `SYSTEM_NOTIFICATION` | system-wide notification message (inferred). | no entry point reaches it |
 
-## Common (4)
+</details>
+
+### Common (4)
+
+<details>
+<summary>Tables: AuditSection, Billing, CredentialsReset +1</summary>
+
 | entity | table | meaning | written by (entry points) |
 |---|---|---|---|
 | [AuditSection](reference/data-model.md#auditsection) | inside 27 tables | embedded created and modified dates and user, shared by many entities. | - |
@@ -353,7 +387,12 @@ flowchart LR
 | [CredentialsReset](reference/data-model.md#credentialsreset) | inside `CUSTOMER`, `USERS` | password reset token and expiry for a customer (inferred). | - |
 | [Delivery](reference/data-model.md#delivery) | inside 3 tables | embedded shipping address of a customer or order. | - |
 
-## Shoppingcart (3)
+</details>
+
+### Shoppingcart (3)
+
+<details>
+<summary>Picture and tables: ShoppingCart, ShoppingCartItem, ShoppingCartAttributeItem</summary>
 
 ```mermaid
 flowchart LR
@@ -380,7 +419,12 @@ flowchart LR
 | [ShoppingCartAttributeItem](reference/data-model.md#shoppingcartattributeitem) | `SHOPPING_CART_ATTR_ITEM` | chosen option on a cart item. | `OrderApi.checkout`, `OrderPaymentApi.init` +8 |
 | [ShoppingCartItem](reference/data-model.md#shoppingcartitem) | `SHOPPING_CART_ITEM` | product line in a cart with quantity and price. | `OrderApi.checkout`, `OrderPaymentApi.init` +8 |
 
-## Tax (3)
+</details>
+
+### Tax (3)
+
+<details>
+<summary>Picture and tables: TaxRate, TaxClass, TaxRateDescription</summary>
 
 ```mermaid
 flowchart LR
@@ -403,7 +447,12 @@ flowchart LR
 | [TaxRate](reference/data-model.md#taxrate) | `TAX_RATE` | tax rate for a country or zone and tax class. | `TaxRatesApi.create`, `TaxRatesApi.delete` +1 |
 | [TaxRateDescription](reference/data-model.md#taxratedescription) | `TAX_RATE_DESCRIPTION` | tax rate label per language. | `TaxRatesApi.create`, `TaxRatesApi.delete` +1 |
 
-## User (3)
+</details>
+
+### User (3)
+
+<details>
+<summary>Picture and tables: Group, User, Permission</summary>
 
 ```mermaid
 flowchart LR
@@ -430,7 +479,12 @@ flowchart LR
 
 Join tables: `CUSTOMER_GROUP` links `Customer` and `Group`; `PERMISSION_GROUP` links `Group` and `Permission`; `USER_GROUP` links `User` and `Group`.
 
-## Content (2)
+</details>
+
+### Content (2)
+
+<details>
+<summary>Picture and tables: Content, ContentDescription</summary>
 
 ```mermaid
 flowchart LR
@@ -444,7 +498,12 @@ flowchart LR
 | [Content](reference/data-model.md#content) | `CONTENT` | CMS page or box of a store. | `ContentApi.createBox`, `ContentApi.createPage` +5 |
 | [ContentDescription](reference/data-model.md#contentdescription) | `CONTENT_DESCRIPTION` | content texts per language. | `ContentApi.createBox`, `ContentApi.createPage` +5 |
 
-## Shipping (2)
+</details>
+
+### Shipping (2)
+
+<details>
+<summary>Picture and tables: Quote, ShippingOrigin</summary>
 
 ```mermaid
 flowchart LR
@@ -467,14 +526,25 @@ flowchart LR
 | [Quote](reference/data-model.md#quote) | `SHIPPING_QUOTE` | stored shipping quote, table `SHIPPING_QUOTE`. | `OrderShippingApi.shipping` |
 | [ShippingOrigin](reference/data-model.md#shippingorigin) | `SHIPING_ORIGIN` | store's ship-from address, table `SHIPING_ORIGIN`. | `ShippingConfigurationApi.saveShippingOrigin` |
 
-## Merchant (1)
+</details>
+
+### Merchant (1)
+
+<details>
+<summary>Tables: MerchantStore</summary>
+
 | entity | table | meaning | written by (entry points) |
 |---|---|---|---|
 | [MerchantStore](reference/data-model.md#merchantstore) | `MERCHANT_STORE` | one shop, with address, currency, languages and optional parent store. | `MerchantStoreApi.addLogo`, `MerchantStoreApi.create` +3 |
 
 Join tables: `MERCHANT_LANGUAGE` links `MerchantStore` and `Language`.
 
-## Payments (1)
+</details>
+
+### Payments (1)
+
+<details>
+<summary>Picture and tables: Transaction</summary>
 
 ```mermaid
 flowchart LR
@@ -488,4 +558,6 @@ flowchart LR
 | entity | table | meaning | written by (entry points) |
 |---|---|---|---|
 | [Transaction](reference/data-model.md#transaction) | `SM_TRANSACTION` | payment transaction on an order, table `SM_TRANSACTION`. | `OrderApi.checkout`, `OrderPaymentApi.init` |
+
+</details>
 

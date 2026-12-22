@@ -706,9 +706,24 @@ PICTURE_KEY = [
     (' outside', 'Dashed box: a table of another area, named under it.')]
 
 
-def data_model_md(entities, bare, notes, shape_note, use=None, kinds=None):
-    """Entities by business area: a picture of the main tables, then per area its picture and its entities with their tables. Join
-    tables are drawn as the links they are; an entity with no table of its own says whose table holds it."""
+STORY_TABLES = 7  # boxes in the opening picture when the page also has one per area: what a reader can take in
+ONE_PICTURE = 12  # up to this many boxes, one picture shows them all
+
+
+def story_entities(story, owner, near):
+    """The linked entities the story names, in its order; a small table counts as the one whose box lists it."""
+    named = [x for x in re.findall(r'`(\w+)`', ' '.join(story)) if x in near]
+    return set(list(dict.fromkeys(owner.get(x, x) for x in named))[:STORY_TABLES])
+
+
+def folded(title, lines):
+    """A part of the page that opens on a click: for looking things up, not for reading through."""
+    return ['<details>', f'<summary>{title}</summary>', ''] + lines + ['', '</details>', '']
+
+
+def data_model_md(entities, bare, notes, shape_note, use=None, kinds=None, story=()):
+    """The story of the data (the model's sentences), a picture of the tables it names, then to look things up, folded: per
+    business area its picture and its entities with their tables. Join tables are drawn as the links they are; an entity with no table of its own says whose table holds it."""
     rel = diagrams.relations(entities)
     area = entity_areas(entities, rel)
     linked = area != entity_areas(entities)  # some areas come from links, not packages
@@ -734,19 +749,19 @@ def data_model_md(entities, bare, notes, shape_note, use=None, kinds=None):
     def used(tb):  # how the code uses the table: what writes it, else what reads it; a fact beside the meaning
         wr, rd = (list(dict.fromkeys(x)) for x in use.get(tb, ([], [])))  # overloads share a name: once each
         return short(wr, 2) if wr else 'nothing; read by ' + short(rd, 2) if rd else 'no entry point reaches it' if tb else '-'
-    out = [f"An entity is a class the code works with; each object is one row in its table. {len(entities)} entities, "
+    out = ['## What to understand first', ''] + [f'{i}. {x}' for i, x in enumerate(story, 1)] + [''] if story else []
+    facts = [f"An entity is a class the code works with; each object is one row in its table. {len(entities)} entities, "
            f"{sum(1 for t in entities if t.get('table'))} with their own table"
            + (f", {len(joins)} join table{'s' if len(joins) > 1 else ''} (linking two entities, with no class of its own)" if joins else '')
            + '. Fields, relations, enum values and repository queries per entity: [reference/data-model](reference/data-model.md).', '']
-    out += ['"Written by" names the entry points (endpoints, handlers) whose calls reach a write to the table, found by following '
+    facts += ['"Written by" names the entry points (endpoints, handlers) whose calls reach a write to the table, found by following '
             'calls in the code: one reached through a framework or reflection may be missing.', '']
-    if hub:
-        out += ['Left out of the diagrams because most entities point to them: ' + ', '.join(f'`{x}`' for x in sorted(hub)) + '.', '']
     link = diagrams.links(entities, rel, hub, kinds or {})
     owner, own = diagrams.parts(link, entities), diagrams.self_links(entities)
     near = diagrams.neighbours(link)
-    main = diagrams.main_entities(link, area, owner)
-    split = len([x for x in near if x not in owner]) > len(main)  # one picture cannot hold them all: one per area too
+    split = len([x for x in near if x not in owner]) > ONE_PICTURE  # one picture cannot hold them all: one per area too
+    told = story_entities(story, owner, near)
+    main = told if split and len(told) > 2 else diagrams.main_entities(link, area, owner, STORY_TABLES if split else ONE_PICTURE)
     picture = diagrams.entity_picture(main, link, owner, own)
     pictures = {}
     for k in order if split else []:
@@ -756,8 +771,13 @@ def data_model_md(entities, bare, notes, shape_note, use=None, kinds=None):
     drawn = '\n'.join(picture + [x for p in pictures.values() for x in p])
     if picture:
         out += ['## The main tables' if split else '## How the tables connect',
-                *(['The tables with the most links to others. The rest are in the area pictures below.', ''] if split else []),
-                *[f'- {line}' for mark, line in PICTURE_KEY if mark in drawn], ''] + picture + ['']
+                'Follow an arrow from the one to the many: one customer, many orders.'
+                + (' A dotted one is a guess from a field name.' if any(' -.->' in x for x in picture) else '')
+                + (' Only the tables to know first; the rest are under their area below.' if split else ''), ''] + picture + ['']
+        if hub:
+            out += ['Not drawn, because most entities point to them: ' + ', '.join(f'`{x}`' for x in sorted(hub)) + '.', '']
+        out += folded('How to read the pictures', [f'- {line}' for mark, line in PICTURE_KEY if mark in drawn])
+    out += ['## Look up a table', *facts]
     if len(order) > 1:
         out += [
             *(['One package holds many of the entities, so they are grouped by how they point to each other, each group named '
@@ -770,8 +790,9 @@ def data_model_md(entities, bare, notes, shape_note, use=None, kinds=None):
                 + (f"`{t['table']}`" if t.get('table') else inside(t['name']) if holder.get(t['name']) else '-')
                 + f" | {notes.get(t['name'], t.get('doc') or '')} | {used(t.get('table'))} |" for t in sorted(members[k], key=lambda t: t['name'])]
         links = [f"`{j}` links `{a}` and `{b}`" for a, b, _, j in rel if j and (a in names or b in names)]
-        out += ([f'## {label[k]}'] if len(order) > 1 else ['## Entities']) + ([''] + er + [''] if er else []) + [
-            '| entity | table | meaning | written by (entry points) |', '|---|---|---|---|'] + rows + ([''] + ['Join tables: ' + '; '.join(links) + '.'] if links else []) + ['']
+        body = (er + [''] if er else []) + [
+            '| entity | table | meaning | written by (entry points) |', '|---|---|---|---|'] + rows + ([''] + ['Join tables: ' + '; '.join(links) + '.'] if links else [])
+        out += [f'### {label[k]}', ''] + folded(('Picture and tables' if er else 'Tables') + ': ' + short(sorted((t['name'] for t in members[k]), key=lambda x: (-len(near.get(x, ())), x)), 3), body) if len(order) > 1 else body + ['']
     if bare:
         out += [f'## Tables with no entity class ({len(bare)})', 'Named by queries or written directly by the code.', '',
                 '| table | what the code writes |', '|---|---|'] + [f"| `{tb}` | {shape_note(tb) or '-'} |" for tb in bare] + ['']
@@ -1069,7 +1090,7 @@ def main():
                                      'attributes this code writes: ' + ', '.join(f'`{a}` {ty}' for a, ty in sh['attributes'].items())
                                      if sh['attributes'] else '') if x)
     written['data-model.md'] = ['# Data model', nav, ''] + data_model_md(entities, sorted(set(sqlt) - tabled_names), ent_notes,
-                                                                          shape_note, use, G.rules.RELATION_KIND)
+                                                                          shape_note, use, G.rules.RELATION_KIND, ans.get('data.story') or [])
 
     # integrations
     ext = defaultdict(lambda: defaultdict(set))

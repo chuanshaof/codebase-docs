@@ -56,6 +56,8 @@ ARCH-TEXT
 - Orders: `OrderController`, `OrderServiceImpl`
 === architecture.exceptions ===
 - `OrderController.rounding` skips the service.
+=== data.story ===
+- STORY-TEXT: an `Order` is made of `OrderItem` lines.
 === flows ===
 Flow: Placing an order
 Trigger: `POST /api/orders` -> `OrderController.create`
@@ -274,7 +276,7 @@ def linked_case():
         subprocess.run([sys.executable, str(CORE / 'docs.py'), str(Path(tmp) / 'graph.json'), '-o', str(Path(tmp) / 'docs')],
                        check=True, capture_output=True)
         page = (Path(tmp) / 'docs' / '2-data-model.md').read_text('utf-8')
-    return [ln for ln in page.splitlines() if ln.startswith('## ') or ln.startswith('Jump to:')], page
+    return [ln for ln in page.splitlines() if re.match('##+ ', ln) or ln.startswith('Jump to:')], page
 
 
 def hub_case():
@@ -299,6 +301,13 @@ def link_case():
         return None
     link = diagrams_py.links(ents, diagrams_py.relations(ents), [], {'OneToOne': 'one', 'ManyToMany': 'many'})
     return sorted(link), diagrams_py.parts(link, ents), diagrams_py.self_links(ents)
+
+
+def story_case():
+    """Fourteen linked entities: the opening picture holds the ones the story names (a small table through its owner, a hub
+    or unknown name skipped), else the seven most linked."""
+    near = {n: {'A'} for n in 'ABCDEFGHI'}
+    return getattr(docs_py, 'story_entities', lambda *a: None)(['`B` then `Part`.', '`Hub`, `Nope`, `C.save` and `A`; `B` again.'], {'Part': 'D'}, near | {'Part': {'D'}})
 
 
 def stack_case():
@@ -582,7 +591,7 @@ checks = {
     'log messages are not SQL': not any(n.get('sql') for n in g['nodes'] if n['id'].endswith('RestockListener#onRestock(String)'))
         and 'raw SQL table `stock`' in md,
     'docs: 7 files, answer parts merged': len(docs) == 7 and 'README-TEXT' in docs['overview.md'] and 'ARCH-TEXT' in docs['architecture.md']
-        and 'FLOW-TEXT' in docs['flows.md'] and 'RISK-TEXT' in docs['risks.md'] and 'answer fields found: 20/20' in run_docs.stdout
+        and 'FLOW-TEXT' in docs['flows.md'] and 'RISK-TEXT' in docs['risks.md'] and 'answer fields found: 21/21' in run_docs.stdout
         and 'WARNING: ' not in run_docs.stdout.replace('WARNING: not found in code', ''),
     'docs: elided paths written in full, unknown ones left as written': '`src/main/java/com/acme/shop/domain/Order.java`' in docs['overview.md']
         and '`src/.../Nope.java` (not found in code)' in docs['overview.md'],
@@ -725,7 +734,7 @@ checks = {
         and "## Where the code breaks its own pattern\nPlaces that do not work like the rest of the code: check them before you change them.\n\n"
             "| Where | What's odd |\n|---|---|\n| `OrderController.rounding` | Skips the service. |" in docs['risks.md'],
     'docs: entities by package area, each area its diagram and its entities with their tables and what writes them; tables with no entity class last':
-        'Jump to: [Domain (2)](#domain-2) · [Loyalty (2)](#loyalty-2)\n\n## Domain (2)\n'
+        'Jump to: [Domain (2)](#domain-2) · [Loyalty (2)](#loyalty-2)\n\n### Domain (2)\n\n<details>\n<summary>Tables: Order, OrderItem</summary>\n\n'
         '| entity | table | meaning | written by (entry points) |\n|---|---|---|---|\n'
         '| [Order](reference/data-model.md#order) | `orders` | ENT-NOTE | `OrderExpiryJob.run`, `OrderController.cancel` +2 |' in docs['data-model.md']
         and '"Written by" names the entry points' in docs['data-model.md']
@@ -750,13 +759,18 @@ checks = {
         and '| [Person](reference/data-model.md#person) | `PERSON` |  | no entry point reaches it |' in ac and 'Address' not in ac.split('```mermaid')[1].split('```')[0]
         and '1 join table (linking two entities' in ac,
     'docs: entities that all sit in one package are grouped by how they link, each group named after its most-linked entity':
-        (lk := linked_case())[0] == ['## The main tables', 'Jump to: [Member (8)](#member-8) · [Order (8)](#order-8) · [Other (2)](#other-2)',
-                                     '## Member (8)', '## Order (8)', '## Other (2)']
+        (lk := linked_case())[0] == ['## The main tables', '## Look up a table', 'Jump to: [Member (8)](#member-8) · [Order (8)](#order-8) · [Other (2)](#other-2)',
+                                     '### Member (8)', '### Order (8)', '### Other (2)']
         and 'so they are grouped by how they point to each other, each group named after its most-linked entity' in lk[1],
     'diagrams: an arrow goes from the one to the many; an id field is a dotted link; only a table of its own is listed in a box':
         link_case() == ([('Customer', 'Order', '-.->', 'customerId'), ('Customer', 'Tag', '<-->', ''), ('Order', 'OrderLine', '-->', ''),
                          ('Order', 'Receipt', '---', ''), ('Role', 'Customer', '-->', ''), ('Role', 'User', '-->', '')],
                         {'OrderLine': 'Order'}, {'Order': ['parent']}),
+    'docs: the data model opens with the story, then the picture; the rest is folded for looking up':
+        docs['data-model.md'].index('## What to understand first\n\n1. STORY-TEXT') < docs['data-model.md'].index('## How the tables connect')
+        < docs['data-model.md'].index('<summary>How to read the pictures</summary>') < docs['data-model.md'].index('## Look up a table')
+        and 'What to understand first' not in lk[1] and story_case() == {'A', 'B', 'D'}
+        and len(re.findall(r'\["<b>', lk[1].split('```')[1])) == 7,
     'diagrams: with no packages to tell domains apart, an entity pointed to from most groups is a hub':
         hub_case() == ['S'],
     'docs: the risks page opens with its sections, lists unused code by class, and says so under the gaps when there is no history':
