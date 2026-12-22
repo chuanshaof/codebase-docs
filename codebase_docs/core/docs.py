@@ -762,8 +762,9 @@ def data_model_md(entities, bare, notes, shape_note, use=None, kinds=None, story
     near = diagrams.neighbours(link)
     split = len([x for x in near if x not in owner]) > ONE_PICTURE  # one picture cannot hold them all: one per area too
     told = story_entities(story, owner, near)
-    main = told if split and len(told) > 2 else diagrams.main_entities(link, area, owner, STORY_TABLES if split else ONE_PICTURE)
-    picture = diagrams.entity_picture(main, link, owner, own)
+    told = told if split and len(told) > 2 and any({a, b} <= told for a, b, *_ in link) else set()  # loose boxes explain nothing
+    main = told or diagrams.main_entities(link, area, owner, STORY_TABLES if split else ONE_PICTURE)
+    picture = diagrams.entity_picture(main, link, owner, own, keep=told)
     pictures = {}
     for k in order if split else []:
         names = {t['name'] for t in members[k]}

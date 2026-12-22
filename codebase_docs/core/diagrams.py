@@ -319,9 +319,9 @@ def self_links(entities):
     return {k: v for k, v in own.items() if v}
 
 
-def entity_picture(names, link, owner, own, outside=None):
+def entity_picture(names, link, owner, own, outside=None, keep=()):
     """Tables as boxes, the tables that belong to them listed inside, and the links between the boxes; a table with neither is
-    left to the page's list. `outside`: entity name -> its area, for the boxes of another area (dashed), drawn only for their
+    left to the page's list, unless it is in `keep`. `outside`: entity name -> its area, for the boxes of another area (dashed), drawn only for their
     links to `names`."""
     outside = outside or {}
     held = defaultdict(list)
@@ -330,7 +330,7 @@ def entity_picture(names, link, owner, own, outside=None):
             held[o].append(x)
     boxes = {x for x in names if x not in owner}
     drawn = [x for x in link if x[0] in boxes and x[1] in boxes and not (x[0] in outside and x[1] in outside)]
-    shown = sorted(set(held) | {x for a, b, *_ in drawn for x in (a, b)})
+    shown = sorted(set(held) | set(keep) | {x for a, b, *_ in drawn for x in (a, b)})
     out = ['flowchart LR']
     for x in shown:
         lines = [f'<b>{x}</b>'] + ([f'({outside[x]})'] if x in outside else [f'+\u00a0{p}' for p in sorted(held[x])]

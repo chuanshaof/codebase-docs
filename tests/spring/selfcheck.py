@@ -279,6 +279,23 @@ def linked_case(by_id=False):
     return [ln for ln in page.splitlines() if re.match('##+ ', ln) or ln.startswith('Jump to:')], page
 
 
+def id_ents(tables):
+    """Hand-made entities of one package: name -> its fields, all plain Longs."""
+    return [{'id': 'p.' + n, 'name': n, 'table': n.upper(), 'package': 'p', 'fields': {
+        f: {'type_raw': 'Long', 'static': False, 'annotations': []} for f in fs.split()}} for n, fs in tables.items()]
+
+
+def id_page(tables, *story):
+    return '\n'.join(docs_py.data_model_md(id_ents(tables), [], {}, lambda t: '', None, {}, story))
+
+
+CHAIN = {'Customer': '', 'Order': 'customerId', 'Payment': 'orderId', 'Product': '', 'Carrier': 'productId', 'Depot': 'carrierId'} | {
+    n: 'depotId' for n in ('Red', 'Blue', 'Green', 'Pink', 'Grey', 'Gold', 'Teal', 'Lime')}
+HEADS = {'Customer': '', 'Order': 'customerId'} | {h: 'orderId' for h in ('Payment', 'Shipment', 'Invoice')} | {
+    k: h + 'Id' for h, ks in {'payment': 'Card Refund Payout Dispute', 'shipment': 'Parcel Label Pallet Route',
+                              'invoice': 'Reminder Credit Dunning Stamp'}.items() for k in ks.split()}
+
+
 def hub_case():
     """Six entities in one package, in four groups: S is pointed to from three of them."""
     try:
@@ -802,6 +819,9 @@ checks = {
                             ('TradeEntity', 'AccountEntity', ['fromAccountId', 'toAccountId']), ('TradeLegEntity', 'TradeEntity', ['trade_id'])], []),
     'docs: entities that link only by id fields are grouped the same way as declared ones':
         linked_case(by_id=True)[0] == lk[0],
+    'docs: every table the story names has a box, linked or not; a story whose tables do not link leaves the most linked ones':
+        '["<b>Payment</b>"]' in (tp := id_page(CHAIN, '`Product`, `Carrier`, `Payment`').split('```')[1]) and '|productId| Carrier' in tp
+        and '## The main tables' in (lp := id_page(CHAIN, '`Customer`, `Product`, `Depot`')) and 'How to read the pictures' in lp,
     'diagrams: with no packages to tell domains apart, an entity pointed to from most groups is a hub':
         hub_case() == ['S'],
     'docs: the risks page opens with its sections, lists unused code by class, and says so under the gaps when there is no history':
