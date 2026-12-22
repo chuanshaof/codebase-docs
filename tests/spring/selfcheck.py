@@ -256,7 +256,7 @@ def where_case():
     return getattr(docs_py, 'where_table', lambda *a: [])(['`A.b`: is odd.', '`C` / `D`: two of one name.'], ('Where', "What's odd"))
 
 
-def linked_case():
+def linked_case(by_id=False):
     """A repo whose entities all sit in one package (code laid out by layer): two groups of entities that point within
     themselves (16 together: over the size kept as one group), one link between the groups, two entities linked to nothing. The expected groups are what networkx's
     Louvain finds on these links, on every seed. The data-model page built from it."""
@@ -269,7 +269,7 @@ def linked_case():
             f = Path(tmp) / 'repo' / 'src' / 'main' / 'java' / 'com' / 'acme' / 'entity' / f'{name}.java'
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(f'package com.acme.entity;\nimport jakarta.persistence.*;\n@Entity @Table(name = "{name.lower()}")\n'
-                         f'public class {name} {{\n  @Id Long id;\n' + ''.join(f'  @ManyToOne {b} {b.lower()};\n' for b in to) + '}\n', 'utf-8')
+                         f'public class {name} {{\n  @Id Long id;\n' + ''.join(f'  Long {b[0].lower() + b[1:]}Id;\n' if by_id else f'  @ManyToOne {b} {b.lower()};\n' for b in to) + '}\n', 'utf-8')
         (Path(tmp) / 'repo' / 'pom.xml').write_text('<project><artifactId>repo</artifactId></project>', 'utf-8')
         subprocess.run([sys.executable, str(STACK / 'extract.py'), str(Path(tmp) / 'repo'), '-o', str(Path(tmp) / 'graph.json')],
                        check=True, capture_output=True)
@@ -318,6 +318,16 @@ def story_case():
     or unknown name skipped), else the seven most linked."""
     near = {n: {'A'} for n in 'ABCDEFGHI'}
     return getattr(docs_py, 'story_entities', lambda *a: None)(['`B` then `Part`.', '`Hub`, `Nope`, `C.save` and `A`; `B` again.'], {'Part': 'D'}, near | {'Part': {'D'}})
+
+
+def id_link_case():
+    """Links kept only as id fields: class suffix, table prefix and short form, snake case, a role before the name; an id of
+    another system, a name two entities share and a word ending in id are no links."""
+    ent = lambda n, tb, *fs: {'name': n, 'table': tb, 'package': 'p', 'fields': {f: {'type_raw': 'Long', 'static': False} for f in fs}}
+    ents = [ent('AccountEntity', 'T_ACCT', 'accountId'), ent('TradeEntity', 'T_TRADE', 'fromAccountId', 'toAccountId', 'paid', 'externalTradeId'),
+            ent('TradeLegEntity', 'T_TRADE_LEG', 'trade_id', 'externalAccountId'), ent('FeeEntity', 'T_FEE', 'acctId', 'tradeLegID')]
+    return sorted(getattr(diagrams_py, 'id_links', lambda *a: [])(ents)), getattr(diagrams_py, 'id_links', lambda *a: [])(
+        [ent('A', 'X_ITEM'), ent('Item', 'Y'), ent('X', 'ITEM'), ent('B', 'B', 'itemId')])
 
 
 def stack_case():
@@ -787,6 +797,11 @@ checks = {
         < docs['data-model.md'].index('<summary>How to read the pictures</summary>') < docs['data-model.md'].index('## Look up a table')
         and 'What to understand first' not in lk[1] and story_case() == {'A', 'B', 'D'}
         and len(re.findall(r'\["<b>', lk[1].split('```')[1])) == 7,
+    'diagrams: an id field is a link by class or table name, whatever the shared prefix, suffix or role':
+        id_link_case() == ([('FeeEntity', 'AccountEntity', ['acctId']), ('FeeEntity', 'TradeLegEntity', ['tradeLegID']),
+                            ('TradeEntity', 'AccountEntity', ['fromAccountId', 'toAccountId']), ('TradeLegEntity', 'TradeEntity', ['trade_id'])], []),
+    'docs: entities that link only by id fields are grouped the same way as declared ones':
+        linked_case(by_id=True)[0] == lk[0],
     'diagrams: with no packages to tell domains apart, an entity pointed to from most groups is a hub':
         hub_case() == ['S'],
     'docs: the risks page opens with its sections, lists unused code by class, and says so under the gaps when there is no history':

@@ -725,9 +725,10 @@ def data_model_md(entities, bare, notes, shape_note, use=None, kinds=None, story
     """The story of the data (the model's sentences), a picture of the tables it names, then to look things up, folded: per
     business area its picture and its entities with their tables. Join tables are drawn as the links they are; an entity with no table of its own says whose table holds it."""
     rel = diagrams.relations(entities)
-    area = entity_areas(entities, rel)
+    by_id = [(a, b, False, None) for a, b, _ in diagrams.id_links(entities, rel)]
+    area = entity_areas(entities, rel + by_id)
     linked = area != entity_areas(entities)  # some areas come from links, not packages
-    hub = set(diagrams.hubs(entities, rel, area if linked else None))
+    hub = set(diagrams.hubs(entities, rel + by_id, area if linked else None))
     table = {t['name']: t.get('table') for t in entities}
     holder = defaultdict(list)
     for a, b, many, _ in rel:  # an entity with no table of its own lives in the tables of the entities that hold it

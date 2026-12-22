@@ -39,7 +39,7 @@ FIELDS = [
     ('architecture.feature_map', 'pairs', 15, '"- <business capability>: its main classes (controller, service, entity)".'),
     ('architecture.exceptions', 'list', 8, 'Where the code breaks its own pattern: the class, then what is odd, in at most 20 words.'),
     ('data.story', 'list', 6, 'What a newcomer must understand about the stored data, as a story in the order the business works: '
-                              'what everything belongs to, the main things, how one leads to the next, and what is copied '
+                              'what most records belong to (only if there is such a thing), the main things, how one leads to the next, and what is copied '
                               'rather than linked. One plain sentence per item, at most 25 words, saying what it means for someone '
                               'changing the code when that is not obvious. Name at most 7 entities in all, in backticks. Skip '
                               'translations, settings and lookup lists.'),

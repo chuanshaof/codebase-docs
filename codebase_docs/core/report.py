@@ -252,11 +252,13 @@ def table_fields(entities, budget):
     """Entity id -> its field names, a link with the entity it points to: what a table stores itself and what it only refers
     to. Most linked entities first, until the token budget is spent: the type catalog shows few entities of a big repo."""
     names = {t['name'] for t in entities}
-    links = Counter(x for r in diagrams.relations(entities) for x in r[:2])
+    rel = diagrams.relations(entities)
+    by_id = {(a, f): b for a, b, fs in diagrams.id_links(entities, rel) for f in fs}
+    links = Counter(x for r in rel + [(a, b) for (a, _), b in by_id.items()] for x in r[:2])
     out = {}
     for t in sorted((t for t in entities if t.get('table')), key=lambda t: (-links[t['name']], t['id'])):
         to = lambda f: next((w for w in re.findall(r'[A-Z]\w*', f['type_raw']) if w in names), None)
-        line = ', '.join(n + (f' -> {to(f)}' if to(f) else '') for n, f in t['fields'].items() if not f['static'])
+        line = ', '.join(n + (f' -> {to(f)}' if to(f) else f' -> {by_id[(t["name"], n)]}?' if (t['name'], n) in by_id else '') for n, f in t['fields'].items() if not f['static'])
         budget -= est_tokens(line) + 8  # and the entity's name
         if budget < 0:
             break
@@ -407,7 +409,7 @@ def main():
     small = lambda: est_tokens('\n\n'.join(sec[k] for k in ('overview', 'entries', 'data', 'health')))
     held = table_fields(stored([t for t in G.types.values() if t['role'] == 'entity'], G.rules), min(a.budget // 10, (int(a.budget * 0.8) - small()) // 2))
     if held:
-        sec['data'] += '\n'.join(['', '## Fields of the tables (most linked first; `->` points to another entity)']
+        sec['data'] += '\n'.join(['', '## Fields of the tables (most linked first; `->` points to another entity, `?` guessed from the name of an id field)']
                                  + [f'- {G.tname(k)}: {v}' for k, v in held.items()])
     fl_budget = int(a.budget * 0.8) - small()
     head = '## Flows (call trees from each entry point; getters and copy-setters hidden; each subtree shown once; EXT = external system, DB = repository)'

@@ -209,7 +209,6 @@ def links(entities, rel, hub, kinds):
     whichever side the code declares it on. A plain id field named after an entity (customerId) is a link too, dotted: the
     code declares no relation. A label is a field name that says more than the entity's own name (owner, for a Customer)."""
     table = {t['name']: t.get('table') for t in entities}
-    by_lower = {n.lower(): n for n, tb in table.items() if tb}
     fields = defaultdict(list)  # pair of entities -> the fields that link them
     for t in entities:
         for name, f in t['fields'].items():
@@ -230,14 +229,49 @@ def links(entities, rel, hub, kinds):
             out.append((a, b, '---', label))
         else:
             out.append((a, b, '-->', label) if many else (b, a, '-->', label))
-    seen = {frozenset(x[:2]) for x in rel}
-    for t in entities:
-        for name, f in t['fields'].items():
-            to = by_lower.get(name[:-2].lower()) if name.endswith('Id') and not f['static'] else None
-            if to and table[t['name']] and to != t['name'] and not {to, t['name']} & set(hub) and frozenset((to, t['name'])) not in seen:
-                seen.add(frozenset((to, t['name'])))
-                out.append((to, t['name'], '-.->', name))
+    out += [(b, a, '-.->', ', '.join(fs)) for a, b, fs in id_links(entities, rel) if not {a, b} & set(hub)]
     return out
+
+
+def name_words(name):
+    """A code or table name as lower-case words: OrderLine, orderLine and ORDER_LINE are all (order, line)."""
+    return tuple(w.lower() for w in re.findall(r'[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+', name))
+
+
+def short_names(names):
+    """Name -> its words without the first or last word most of the names share (CustomerEntity, T_CUSTOMER: customer)."""
+    ws = {n: name_words(n) for n in names}
+    for end, rest in ((0, slice(1, None)), (-1, slice(None, -1))):
+        top = Counter(w[end] for w in ws.values() if len(w) > 1).most_common(1)
+        if top and len(ws) > 2 and top[0][1] > len(ws) / 2:
+            ws = {n: w[rest] if len(w) > 1 and w[end] == top[0][0] else w for n, w in ws.items()}
+    return ws
+
+
+def id_links(entities, rel=()):
+    """(entity, entity it points to, its fields) for links kept only as an id field, with no relation declared: customerId,
+    customer_id, or with a role before it (fromAccountId). The name before Id is matched to a class or table name; one that
+    fits two entities is no link. A pair in `rel` (declared) is left out."""
+    tabled = [t for t in entities if t.get('table')]
+    known = defaultdict(set)
+    for shorts, key in ((short_names([t['name'] for t in tabled]), 'name'), (short_names([t['table'] for t in tabled]), 'table')):
+        for t in tabled:
+            for ws in {name_words(t[key]), shorts[t[key]]} - {()}:
+                known[ws].add(t['name'])
+    declared = {frozenset(x[:2]) for x in rel}
+    out = defaultdict(list)
+    for t in tabled:
+        for field, f in t['fields'].items():
+            m = re.match(r'(.+?)(?:Id|ID|_id|_ID)$', field)
+            if not m or f['static'] or COLLECTION.match(f['type_raw']):
+                continue
+            ws = name_words(m.group(1))
+            if ws[:1] in (('external',), ('ext',)):  # an id in some other system
+                continue
+            to = next((known[ws[i:]] for i in range(len(ws)) if ws[i:] in known), ())  # the longest name that fits
+            if len(to) == 1 and t['name'] not in to and frozenset((t['name'], *to)) not in declared:
+                out[(t['name'], *to)].append(field)
+    return [(a, b, fs) for (a, b), fs in out.items()]
 
 
 def plain(field):
@@ -259,7 +293,10 @@ def parts(link, entities):
     near = neighbours(link)
     keeps = {(t['name'], w) for t in entities for f in t['fields'].values() if COLLECTION.match(f['type_raw'])
              for w in re.findall(r'[A-Z]\w*', f['type_raw'])}
-    return {b: a for a, b, arrow, _ in link if arrow == '-->' and len(near[b]) == 1 and len(near[a]) > 1 and ((a, b) in keeps or a in b)}
+    ws = short_names([t['name'] for t in entities if t.get('table')])
+    bears = lambda b, a: any(ws[b][i:i + len(ws[a])] == ws[a] for i in range(len(ws[b])))
+    return {b: a for a, b, arrow, _ in link if arrow in ('-->', '-.->') and len(near[b]) == 1 and len(near[a]) > 1
+            and ((a, b) in keeps or bears(b, a))}
 
 
 def main_entities(link, area, owner, cap=12):
