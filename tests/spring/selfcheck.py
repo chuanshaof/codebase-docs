@@ -826,6 +826,10 @@ checks = {
         '  Order -.->|orderId| Payment\n' in (hp := id_page(HEADS, '`Order`, `Payment`, `Shipment`, `Invoice`')) and 'Not drawn' not in hp,
     'docs: one area with too many tables for the opening picture is folded like any other':
         lp.count('```mermaid') == 2 and '<details>\n<summary>Picture and tables</summary>\n\n```mermaid' in lp,
+    'diagrams: a first word most tables share still counts: OrderLine is listed in Order, and productLineId is no OrderLine':
+        diagrams_py.parts(diagrams_py.links(oe := id_ents({'Order': 'customerId', 'OrderLine': 'orderId', 'OrderNote': 'orderId', 'OrderTax': 'orderId', 'Customer': ''}), [], [], {}), oe)
+        == {'OrderLine': 'Order', 'OrderNote': 'Order', 'OrderTax': 'Order'}
+        and diagrams_py.id_links(id_ents({'OrderHeader': '', 'OrderLine': '', 'OrderNote': '', 'Shipment': 'productLineId'})) == [],
     'diagrams: with no packages to tell domains apart, an entity pointed to from most groups is a hub':
         hub_case() == ['S'],
     'docs: the risks page opens with its sections, lists unused code by class, and says so under the gaps when there is no history':

@@ -239,10 +239,12 @@ def name_words(name):
     return tuple(w.lower() for w in re.findall(r'[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+', name))
 
 
-def short_names(names):
-    """Name -> its words without the first or last word most of the names share (CustomerEntity, T_CUSTOMER: customer)."""
+def short_names(names, ends=(-1, 0)):
+    """Name -> its words without the last (-1) or first (0) word most of the names share (CustomerEntity, T_CUSTOMER:
+    customer)."""
     ws = {n: name_words(n) for n in names}
-    for end, rest in ((0, slice(1, None)), (-1, slice(None, -1))):
+    for end in ends:
+        rest = slice(1, None) if end == 0 else slice(None, -1)
         top = Counter(w[end] for w in ws.values() if len(w) > 1).most_common(1)
         if top and len(ws) > 2 and top[0][1] > len(ws) / 2:
             ws = {n: w[rest] if len(w) > 1 and w[end] == top[0][0] else w for n, w in ws.items()}
@@ -252,13 +254,16 @@ def short_names(names):
 def id_links(entities, rel=()):
     """(entity, entity it points to, its fields) for links kept only as an id field, with no relation declared: customerId,
     customer_id, or with a role before it (fromAccountId). The name before Id is matched to a class or table name; one that
-    fits two entities is no link. A pair in `rel` (declared) is left out."""
+    fits two entities is no link, nor one that fits after a role only without its first word (productLineId is no OrderLine). A pair in `rel` (declared) is left out."""
     tabled = [t for t in entities if t.get('table')]
-    known = defaultdict(set)
-    for shorts, key in ((short_names([t['name'] for t in tabled]), 'name'), (short_names([t['table'] for t in tabled]), 'table')):
+    known, whole = defaultdict(set), defaultdict(set)  # words -> entities; whole: only when they are all the field says
+    for key in ('name', 'table'):
+        names = [t[key] for t in tabled]
+        last, both = short_names(names, (-1,)), short_names(names)
         for t in tabled:
-            for ws in {name_words(t[key]), shorts[t[key]]} - {()}:
+            for ws in {name_words(t[key]), last[t[key]]}:
                 known[ws].add(t['name'])
+            whole[both[t[key]]].add(t['name'])
     declared = {frozenset(x[:2]) for x in rel}
     out = defaultdict(list)
     for t in tabled:
@@ -269,7 +274,7 @@ def id_links(entities, rel=()):
             ws = name_words(m.group(1))
             if ws[:1] in (('external',), ('ext',)):  # an id in some other system
                 continue
-            to = next((known[ws[i:]] for i in range(len(ws)) if ws[i:] in known), ())  # the longest name that fits
+            to = known.get(ws) or whole.get(ws) or next((known[ws[i:]] for i in range(1, len(ws)) if ws[i:] in known), ())  # the longest name that fits
             if len(to) == 1 and t['name'] not in to and frozenset((t['name'], *to)) not in declared:
                 out[(t['name'], *to)].append(field)
     return [(a, b, fs) for (a, b), fs in out.items()]
@@ -294,7 +299,7 @@ def parts(link, entities):
     near = neighbours(link)
     keeps = {(t['name'], w) for t in entities for f in t['fields'].values() if COLLECTION.match(f['type_raw'])
              for w in re.findall(r'[A-Z]\w*', f['type_raw'])}
-    ws = short_names([t['name'] for t in entities if t.get('table')])
+    ws = short_names([t['name'] for t in entities if t.get('table')], (-1,))
     bears = lambda b, a: any(ws[b][i:i + len(ws[a])] == ws[a] for i in range(len(ws[b])))
     return {b: a for a, b, arrow, _ in link if arrow in ('-->', '-.->') and len(near[b]) == 1 and len(near[a]) > 1
             and ((a, b) in keeps or bears(b, a))}
