@@ -574,6 +574,15 @@ def sql_entry(sql):
     return [{'op': ','.join(ops), 'tables': tables}] if tables else None
 
 
+# what a body does, counted from the syntax so that formatting does not matter: statements, calls, objects made (Java, Kotlin)
+STEP = re.compile(r'_statement$|^(local_variable_declaration|method_invocation|object_creation_expression|call_expression|'
+                  r'property_declaration|assignment|(if|when|return|throw|try)_expression)$')
+
+
+def count_steps(body):
+    return sum(1 for n in preorder(body) if STEP.search(n.type))
+
+
 # library handles a class runs queries through; a class holding one is expected to name tables
 DB_CLIENTS = re.compile(r'\b(\w*JdbcTemplate|\w*JdbcOperations|JdbcClient|EntityManager|SessionFactory|SqlSession\w*|DSLContext|'
                         r'MongoTemplate|MongoOperations|R2dbcEntityTemplate|DatabaseClient)\b')
@@ -808,6 +817,8 @@ class Body:
 
     def run(self, node):
         body = node.child_by_field_name('body') if node is not None else None
+        if body is not None:
+            self.m['steps'] = count_steps(body)
         for n in (preorder(body) if body is not None else ()):  # no body: still read @Query below
             k = n.type
             if k == 'local_variable_declaration' or k == 'resource':

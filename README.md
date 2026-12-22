@@ -184,7 +184,8 @@ Spring knowledge. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps for a new sta
 
 1. Overview: modules, dependencies, config keys.
 2. Entry point table.
-3. **Flows**: a call tree from each entry point. Getters and logging are hidden. Setters show only
+3. **Flows**: a call tree from each entry point. Plain getters and logging are hidden; one that reads data,
+   calls a method that does, or has more than a few steps is shown. Plain setters show only
    when they set a constant, so state changes such as `Order.setStatus(OrderStatus.PAID)` show and
    mapper copies such as `setX(src.getX())` do not. Each line carries its DB table, SQL (including
    `@Query`), external call with its first argument (topic, SQL, URL), and `@Transactional`. An

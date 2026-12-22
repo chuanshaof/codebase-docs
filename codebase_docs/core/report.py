@@ -18,6 +18,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves this folder out
 import diagrams  # noqa: E402
 
+TRIVIAL_STEPS = 4  # statements plus calls: 'if (x == null) x = new X(); return x;' is still a plain getter
+TRIVIAL_LINES = 6  # the same limit for a graph without 'steps'
+
 STACKS = Path(__file__).resolve().parents[1]  # codebase_docs/: one folder per stack, each with its rules.py
 
 
@@ -58,6 +61,7 @@ class Graph:
             self.inc[e['dst']].append(e)
             if e['kind'] == 'overrides':
                 self.impls[e['dst']].append(e['src'])
+        self._works = {}
         names = defaultdict(set)
         for t in self.types.values():
             names[t['name']].add(t['id'])
@@ -72,11 +76,37 @@ class Graph:
             return self.tname(t['outer']) + '.' + t['name']
         return f"{t['package'].rsplit('.', 1)[-1]}.{t['name']}" if t['name'] in self.ambiguous else t['name']
 
+    def works(self, m):
+        """Does a method do more than hand over a field? Judged by its body, not its name: data access, an entry point,
+        more than a few steps, or a call to a method that works. An interface method does what its implementations do;
+        with none in the code (a query interface, a remote client) it works unless it reads like a property."""
+        mid = m['id']
+        if mid not in self._works:
+            self._works[mid] = False  # a cycle of plain accessors does nothing
+            size = m['steps'] > TRIVIAL_STEPS if 'steps' in m else m.get('end_line', 0) - m.get('line', 0) >= TRIVIAL_LINES
+            self._works[mid] = bool(
+                m['kind'] != 'method' or m.get('sql') or m.get('entry') or not m.get('abstract') and size
+                or m.get('abstract') and not self.impls[mid] and (not self.is_property(m) or self.nodes[m['type']].get('repo_entity'))
+                or any(self.works(self.methods[x]) for x in [e['dst'] for e in self.out[mid] if e['kind'] == 'calls'] + self.impls[mid]
+                       if x in self.methods))
+        return self._works[mid]
+
+    def named_accessor(self, m):
+        return bool(m.get('synthetic') or self.rules.ACCESSOR.match(m['name']) or self.rules.SETTER.match(m['name']))
+
+    def is_property(self, m):
+        """The shape of a bean property, whatever it does: frameworks call these by reflection."""
+        return bool(self.named_accessor(m) and (not m.get('params') or self.rules.SETTER.match(m['name'])))
+
+    def trivial(self, m):
+        """A plain getter or setter: left out of flows and source excerpts."""
+        return m['kind'] == 'method' and self.named_accessor(m) and not self.works(m)
+
     def is_accessor(self, m):
-        return m['kind'] == 'method' and not m['params'] and (m.get('synthetic') or self.rules.ACCESSOR.match(m['name']))
+        return not m.get('params') and not self.rules.SETTER.match(m['name']) and self.trivial(m)
 
     def is_setter(self, m):
-        return self.rules.SETTER.match(m['name']) is not None
+        return self.rules.SETTER.match(m['name']) is not None and self.trivial(m)
 
     def calls(self, mid):
         return sorted((e for e in self.out[mid] if e['kind'] == 'calls' and e['dst'] in self.methods), key=lambda e: e.get('line', 0))
@@ -165,7 +195,7 @@ def dead_code(G):
     dead_ids = {t['id'] for t in dead_t}
     dead_m = [m for m in G.methods.values() if m['kind'] == 'method' and m['type'] not in dead_ids
               and m['id'] not in used and not m.get('entry') and not m.get('overrides') and not m.get('annotations')
-              and m['name'] != '<init>' and not G.is_accessor(m) and not G.is_setter(m)]
+              and m['name'] != '<init>' and not G.is_property(m)]
     return dead_t, dead_m, used
 
 

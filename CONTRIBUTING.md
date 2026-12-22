@@ -146,7 +146,8 @@ with `codebase_docs/spring/extract.py tests/spring/mock-project -o out/graph.jso
     `supers_raw` (supertypes as written), `config_keys` (keys it reads), `doc`. For data: `table`, `keys`
     (key role -> attribute, such as a DynamoDB partition key), and on a repository `repo_entity` (what it stores).
   - `method`: `id`, `type` (owner id), `name`, `params` (`[[name, type]]`), `returns`, `line`, `end_line` (the
-    source excerpts are cut by these), `annotations`, `public`, `abstract`, `synthetic` (an implicit
+    source excerpts are cut by these), `steps` (statements plus calls in the body: how the core tells a plain getter
+    from one that does work; without it, line counts are used), `annotations`, `public`, `abstract`, `synthetic` (an implicit
     accessor, such as a record component's), `overrides`, `doc`, `sql` (`[{op, tables}]`), `entry`
     (`{kind, detail}` when it is an entry point, plus `verb` and `path` for `http`; `kind` is `http`,
     `schedule`, a listener kind, `lambda` (detail: event type, and `function <name>` when the deploy config

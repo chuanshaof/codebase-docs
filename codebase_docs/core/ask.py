@@ -61,12 +61,16 @@ def est_tokens(s):
     return len(s) // 4  # shortcut: chars/4, only used when no API key is set for count_tokens
 
 
-def excerpts(g, repo, budget, rules):
+def excerpts(g, repo, budget):
     """Source of entry handlers first, then the most-called methods, until the token budget is spent."""
-    nodes = {n['id']: n for n in g['nodes']}
+    G = Graph(g, include_tests=False)
+    nodes = G.nodes
     fan_in = Counter(e['dst'] for e in g['edges'] if e['kind'] == 'calls')
+    for e in g['edges']:  # callers name the interface; the code that runs is its implementation
+        if e['kind'] == 'overrides':
+            fan_in[e['src']] += fan_in[e['dst']] / len(G.impls[e['dst']])
     methods = [n for n in g['nodes'] if n['kind'] == 'method' and n.get('line') and not nodes[n['type']].get('test')
-               and not n.get('abstract') and not rules.ACCESSOR.match(n['name']) and not rules.SETTER.match(n['name'])]
+               and not n.get('abstract') and not G.trivial(n)]
     entries = sorted((m for m in methods if m.get('entry')), key=lambda m: m['id'])
     # logic lives in services, not in thin controller handlers: those get 70% of the budget
     others = sorted((m for m in methods if not m.get('entry')), key=lambda m: (-fan_in[m['id']] - 3 * bool(m.get('sql')), m['id']))
@@ -145,7 +149,7 @@ def main():
                     '--budget', str(a.digest_tokens or 100000000)], check=True, capture_output=True)
     digest = digest_path.read_text('utf-8')
     system = SYSTEM.format(stack=rules.PROMPT_STACK, data_access_how=rules.DATA_ACCESS_HOW)
-    src, ranked, missing = excerpts(g, repo, a.source_tokens, rules)
+    src, ranked, missing = excerpts(g, repo, a.source_tokens)
     data, ndata = data_access(graph_path, a.data_tokens)
     print(f'[ask] data access: {ndata} entry points with tables (~{est_tokens(data)} tokens)')
     print(f'[ask] digest ~{est_tokens(digest)} tokens; source excerpts: {len(src)} of {ranked} methods (~{a.source_tokens} token cap)')

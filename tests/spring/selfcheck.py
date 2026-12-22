@@ -630,6 +630,12 @@ checks = {
     'a WITH name, a shadowing parameter and a log text are no tables':
         hidden[0] == {'getHeavy': ['heavy_pallets'], 'getOne': ['pallets'], 'setMoved': ['moves'], 'trucks': ['trucks'],
                       'recent': ['arrivals'], 'getDrivers': ['drivers'], 'routes': ['routes']},
+    'report: a getter that reads the database is a step of the flow':
+        'JdbcPalletDao.getHeavy' in hidden[1].split('GET /heavy', 1)[-1][:400] and 'SQL SELECT heavy_pallets' in hidden[1],
+    'ask: methods named like accessors are excerpted when they do work, by what they do and not by their line count':
+        {'getHeavy', 'getOne', 'setMoved', 'getSummary', 'getDrivers'} <= hidden[2] and not {'getLabel', 'getCopy'} & hidden[2],
+    'report: a getter that does work and has no caller is not called unused: frameworks call getters by reflection':
+        'getSummary' not in hidden[1].split('nused', 1)[-1] and 'explain' in hidden[1].split('nused', 1)[-1],
     'extract: data access classes with no table found are a loud warning, and only then':
         'WARNING: no table found for 1 of 1 data access classes' in hidden_logic_case(XML_MAPPER)[3] and 'no table found' not in hidden[3],
     'lookup: a follow-up question finds its classes, with doc pages, line ranges, callers and calls':

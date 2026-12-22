@@ -284,6 +284,8 @@ class KBody:
 
     def run(self, node):
         body = kid(node, 'function_body') if node is not None else None
+        if body is not None:
+            self.m['steps'] = X.count_steps(body)
         for n in (X.preorder(body) if body is not None else ()):
             k = n.type
             if k == 'property_declaration':
