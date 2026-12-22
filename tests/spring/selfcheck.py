@@ -210,7 +210,7 @@ def area_case(page='2-data-model.md'):
         'shop/sales/Invoice.java': 'package com.acme.shop.sales;\nimport jakarta.persistence.*;\nimport java.util.Set;\n'
             'import com.acme.shop.common.Address;\nimport com.acme.shop.people.Person;\nimport com.acme.shop.people.Team;\n'
             '@Entity @Table(name = "INVOICE")\npublic class Invoice {\n  @Id Long id;\n  @Embedded Address billTo;\n'
-            '  @ManyToOne Person buyer;\n  @Transient Team shownTeam;\n  @OneToMany(mappedBy = "invoice") Set<InvoiceLine> lines;\n}\n',
+            '  @ManyToOne Person buyer;\n  @Transient Team shownTeam;\n  private transient Team cachedTeam;\n  Team gotTeam;\n  @Transient public Team getGotTeam() { return gotTeam; }\n  @OneToMany(mappedBy = "invoice") Set<InvoiceLine> lines;\n}\n',
         'shop/sales/InvoiceLine.java': 'package com.acme.shop.sales;\nimport jakarta.persistence.*;\n'
             '@Entity @Table(name = "INVOICE_LINE")\npublic class InvoiceLine {\n  @Id Long id;\n  @ManyToOne Invoice invoice;\n}\n',
         'shop/people/Person.java': 'package com.acme.shop.people;\nimport jakarta.persistence.*;\nimport java.util.Set;\n'
@@ -804,8 +804,8 @@ checks = {
                          ('Order', 'Receipt', '---', ''), ('Role', 'Customer', '-->', ''), ('Role', 'User', '-->', '')],
                         {'OrderLine': 'Order'}, {'Order': ['parent']}),
     'docs: a field the class fills in memory is no link, and the reference says it is not stored':
-        not re.search(r'Team .*Invoice|Invoice .*Team', ac.split('```')[1]) and 'shownTeam: Team (not stored)' in (ar := area_case('reference/data-model.md'))
-        and 'shownTeam ->' not in ar and 'buyer -> Person' in ar,
+        not re.search(r'Team .*Invoice|Invoice .*Team', ac.split('```')[1]) and (ar := area_case('reference/data-model.md')).count(': Team (not stored)') == 3
+        and 'Team -> Team' not in ar and 'buyer -> Person' in ar,
     'digest: each table with its field names, links with their target, the most linked first when the budget cuts':
         table_fields_case() == ({'p.Bill': 'lines -> Line, payer -> Person', 'p.Line': 'sku', 'p.Person': 'name', 'p.Alone': 'note'},
                                 {'p.Bill': 'lines -> Line, payer -> Person', 'p.Line': 'sku', 'p.Person': 'name'}),

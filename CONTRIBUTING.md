@@ -141,7 +141,8 @@ with `codebase_docs/spring/extract.py tests/spring/mock-project -o out/graph.jso
   - `type`: `id`, `name`, `package`, `outer` (enclosing type or null), `file`, `type_kind` (`class`, `interface`,
     `enum`, `record`, `annotation`), `role` (`controller`, `service`, `repository`, `entity`, `client`, `config`,
     `component`, `other`), `test`, `abstract`, `annotations` (`[{name, args}]`),
-    `fields` (`{name: {type, type_raw, static, annotations}}`), `constants` (enum values), `type_params`,
+    `fields` (`{name: {type, type_raw, static, annotations}}`; the annotations include a getter's that says the field
+    is not stored, and Java's `transient`), `constants` (enum values), `type_params`,
     `supers_raw` (supertypes as written), `config_keys` (keys it reads), `doc`. For data: `table`, `keys`
     (key role -> attribute, such as a DynamoDB partition key), and on a repository `repo_entity` (what it stores).
   - `method`: `id`, `type` (owner id), `name`, `params` (`[[name, type]]`), `returns`, `line`, `end_line` (the

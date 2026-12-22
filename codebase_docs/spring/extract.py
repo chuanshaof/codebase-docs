@@ -22,6 +22,7 @@ import tree_sitter_java
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # kotlin.py sits next to this file; works under python -I
 from tree_sitter import Language, Parser
 
+IGNORED = {'Transient', 'DynamoDBIgnore', 'DynamoDbIgnore'}  # a field that is not stored
 STACK = 'spring'  # meta.stack: the rules the core reads; codebase_docs/java_lambda/extract.py sets its own
 PARSER = Parser(Language(tree_sitter_java.language()))
 SKIP_DIRS = {'.git', 'target', 'build', 'out', 'node_modules', '.idea', '.gradle', 'bin', '.mvn'}  # .mvn: Maven wrapper
@@ -276,7 +277,7 @@ def collect(container, ctx, outer, rel, is_test):
                             t.setdefault('_field_inits', []).append(txt(val))
                         t['fields'][txt(d.child_by_field_name('name'))] = {
                             'type_raw': txt(m.child_by_field_name('type')), 'static': has_mod(m, 'static'),
-                            'annotations': annotations(m)} | (
+                            'annotations': annotations(m) + ([{'name': 'transient', 'args': {}}] if has_mod(m, 'transient') else [])} | (
                             {'value': txt(val).strip('"')} if val is not None and val.type == 'string_literal' else
                             {'env': GETENV_RE.match(txt(val)).group(1)} if val is not None and GETENV_RE.match(txt(val)) else {})
             elif m.type in ('method_declaration', 'constructor_declaration', 'compact_constructor_declaration'):
@@ -413,6 +414,11 @@ def link_types():
         if role is None and any(e.endswith('Repository') for e in ext):
             role = 'repository'
         t['role'] = role
+        for m, _ in t['_methods']:  # an annotation on the getter speaks for the field
+            ignored = [a for a in m.get('annotations', []) if a['name'] in IGNORED]
+            f = t['fields'].get(re.sub(r'^(?:get|is)([A-Z])', lambda x: x.group(1).lower(), m['name'])) if ignored else None
+            if f:
+                f['annotations'] = f['annotations'] + ignored
         keys = {DYNAMO_KEYS[a['name']]: n for n, f in t['fields'].items() for a in f['annotations'] if a['name'] in DYNAMO_KEYS}
         keys |= {DYNAMO_KEYS[a['name']]: re.sub(r'^(get|is)([A-Z])', lambda x: x.group(2).lower(), m['name'])
                  for m, _ in t['_methods'] for a in m.get('annotations', []) if a['name'] in DYNAMO_KEYS}
