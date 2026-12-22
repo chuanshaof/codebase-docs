@@ -209,9 +209,10 @@ the report prints the `--budget` that gives full flows.
   fields marked `=== name ===` (`core/answer.py`): short texts, lists and `Key: value` lines for the
   overview, architecture, data story, flows and risks, plus one line per controller and per entity. No headings,
   tables or drawings: stage 4 lays out the pages. It must not repeat what the tables already list.
-- `--digest-tokens N` cuts the digest for a smaller or cheaper call.
-- **Excerpts:** 30% of `--source-tokens` goes to entry-point handlers, 70% to the most-called and
-  data-access methods, where the logic lives.
+- `--max-input N` cuts digest and source only as far as needed to fit N tokens (estimated at 4 characters each); the
+  skills use it. `--digest-tokens N` cuts the digest alone.
+- **Excerpts:** entry-point handlers first, up to 30% of `--source-tokens`; then the methods behind entry points that
+  change data, those that call the most methods that do something first. The risks page names the longer ones left out.
 - **Dry run by default:** writes `out/prompt.md`, which is exactly what would be sent, source code
   included. It counts input tokens and prints the worst-case cost. The count is exact with an API key
   (`count_tokens`, free, which sends the prompt to the API) and an estimate without one.
@@ -272,7 +273,8 @@ Nothing in `docs/` is edited by hand. Every file comes from the scripts and one 
    - Without one (how the samples were made): a fresh Claude Code subagent with no other context
      is told to read only `prompt.md` and write its answer to `answer.md`. It reads the file in pages,
      so it stands in for the API call but is not identical to it.
-     Its context is smaller, so shopizer used `--digest-tokens 40000 --source-tokens 12000`.
+     `--max-input` sizes the prompt for its context, and `ask.py` prints the pieces to read, all in one step: each
+     further step sends everything read so far again.
 5. **`docs.py`** writes `docs/` from `graph.json` plus `answer.md`.
    - Tables (endpoints, entities, fields, config keys, unused code) come from the graph.
    - The model's fields are placed under headings, numbers, tables and diagrams that `docs.py` makes. A missing

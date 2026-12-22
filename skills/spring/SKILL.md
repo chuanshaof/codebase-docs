@@ -40,7 +40,7 @@ leading `/c/` as `C:/`).
 ```sh
 [ -d "<out>" ] || { mkdir -p "<out>" && printf '*\n' > "<out>/.gitignore"; }   # new folder: git ignores all of it
 "$PY" -I "$J/spring/extract.py" <repo> [<repo2> ...] -o "<out>/.work/graph.json"
-ANTHROPIC_API_KEY= ANTHROPIC_AUTH_TOKEN= "$PY" -I "$J/core/ask.py" "<out>/.work/graph.json" --repo <first repo>  # dry run
+ANTHROPIC_API_KEY= ANTHROPIC_AUTH_TOKEN= "$PY" -I "$J/core/ask.py" "<out>/.work/graph.json" --repo <first repo> --max-input 150000  # dry run
 ```
 The dry run writes `<out>/.work/prompt.md` and sends nothing. Keep the two empty variables in front of it, here and
 on a rerun: with an API key set, `ask.py` sends the prompt to the API to count its tokens, and the plugin's Python has
@@ -50,10 +50,11 @@ or the resolution rate is under 80%: the docs will be thin. If it warns that cla
 repo holds copies of one app (variants, old versions): show the folders it names and ask which one to analyse, then
 rerun on that folder only.
 
-If ask prints an `input` over 100,000 tokens, run it again with `--digest-tokens 40000 --source-tokens 12000`. The
-subagent in step 3 reads `prompt.md` into its own context, and a larger prompt does not fit there whole. Tell the user
-the digest was cut: the docs cover the most connected flows and types, and the tables in step 4 still list
-everything.
+`--max-input` keeps the prompt small enough for the subagent in step 3, which reads it into its own context. 150000 fits a
+model with a 1M-token context window: the estimate is about half the real count. If this session's model has a 200k
+window, use 45000. If ask prints `NOTE: cut to fit`, tell the user: the prompt holds the most connected flows and the
+methods that decide most, the tables in step 4 still list everything, and the risks page names the longer methods the
+model did not read.
 
 ## 3. Write the explanations (one subagent)
 
@@ -63,9 +64,13 @@ the model, as any Claude Code session reading that code would.
 Start one subagent (Agent tool, `general-purpose`, no `model` argument: it runs on this session's model), with only
 this prompt:
 
-> Read `<out>/.work/prompt.md` in full. It has a system part and a user part. Follow them exactly and write your whole reply,
+> Read `<out>/.work/prompt.md` in full. Make all these Read calls together, in one step: <the pieces ask printed after
+> `read prompt.md in these pieces`>. The file has a system part and a user part. Follow them exactly and write your whole reply,
 > in the requested format starting with the first `===` marker line, to `<out>/.work/answer.md`. Read no other file. Reply
 > with one line: done, or what went wrong.
+
+Reading all pieces in one step matters: each further step sends everything read so far again. If the subagent says it could
+not read the whole file, run step 2's `ask.py` again with `--max-input 45000` and start a new one.
 
 Do not add your own summary of the code to that prompt: the subagent must work from `prompt.md` alone.
 

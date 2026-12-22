@@ -61,8 +61,24 @@ def est_tokens(s):
     return len(s) // 4  # shortcut: chars/4, only used when no API key is set for count_tokens
 
 
+READ_CHARS = 45000  # one Read of a file holds about 25,000 tokens; code runs near 2 characters a token with line numbers
+
+
+def read_ranges(text):
+    """[(first line, how many)]: pieces of the prompt that one Read call each can hold, so a reader can ask for all at once."""
+    out, start, size = [], 1, 0
+    for i, line in enumerate(text.splitlines(), 1):
+        if size and size + len(line) > READ_CHARS:
+            out.append((start, i - start))
+            start, size = i, 0
+        size += len(line) + 1
+    return out + [(start, len(text.splitlines()) - start + 1)]
+
+
 def excerpts(g, repo, budget):
-    """Source of entry handlers first, then the most-called methods, until the token budget is spent."""
+    """Source of entry handlers (30% of the budget), then the methods that decide most: those behind entry points that
+    change data first, by how many methods that do something they call. Size alone would favour long field-by-field copies."""
+    from docs import write_path
     G = Graph(g, include_tests=False)
     nodes = G.nodes
     fan_in = Counter(e['dst'] for e in g['edges'] if e['kind'] == 'calls')
@@ -72,13 +88,16 @@ def excerpts(g, repo, budget):
     methods = [n for n in g['nodes'] if n['kind'] == 'method' and n.get('line') and not nodes[n['type']].get('test')
                and not n.get('abstract') and not G.trivial(n)]
     entries = sorted((m for m in methods if m.get('entry')), key=lambda m: m['id'])
-    # logic lives in services, not in thin controller handlers: those get 70% of the budget
-    others = sorted((m for m in methods if not m.get('entry')), key=lambda m: (-fan_in[m['id']] - 3 * bool(m.get('sql')), m['id']))
+    path = write_path(G)
+    acts = {m['id']: len({(e['dst'], e.get('recv')) for e in G.calls(m['id']) if G.works(G.methods[e['dst']])}) for m in methods}
+    others = sorted((m for m in methods if not m.get('entry')),
+                    key=lambda m: (m['id'] not in path, -acts[m['id']], -m.get('steps', 0), -fan_in[m['id']], m['id']))
     ranked = entries + others
-    out, cache = [], {}
-    cap = {True: budget * 0.3, False: budget * 0.7}
-    spent = {True: 0, False: 0}
-    for m in ranked:
+    out, cache, spent = {}, {}, 0
+    # logic lives in services, not in thin controller handlers: handlers get 30% first, and more only if room is left
+    for m, cap in [(m, budget * 0.3) for m in entries] + [(m, budget) for m in others + entries]:
+        if m['id'] in out:
+            continue
         f = nodes[m['type']]['file']
         if f not in cache:
             p = repo / f
@@ -87,13 +106,12 @@ def excerpts(g, repo, budget):
         if lines is None:
             continue
         block = f"### {m['id']} ({f}:{m['line']}-{m['end_line']})\n```{Path(f).suffix[1:]}\n" + '\n'.join(lines[m['line'] - 1:m['end_line']]) + '\n```'
-        kind = bool(m.get('entry'))
-        if spent[kind] + est_tokens(block) > cap[kind]:
+        if spent + est_tokens(block) > cap:
             continue  # a smaller one may still fit
-        out.append(block)
-        spent[kind] += est_tokens(block)
+        out[m['id']] = block
+        spent += est_tokens(block)
     missing = sum(1 for f, v in cache.items() if v is None)
-    return out, len(ranked), missing
+    return [out[m['id']] for m in ranked if m['id'] in out], len(ranked), missing
 
 
 def data_access(graph_path, budget):
@@ -128,6 +146,8 @@ def main():
     ap.add_argument('--model', default='claude-sonnet-5-5')
     ap.add_argument('--source-tokens', type=int, default=100000, help='approx tokens of source excerpts to include')
     ap.add_argument('--digest-tokens', type=int, default=0, help='cap the digest (report.py --budget); 0 = uncut')
+    ap.add_argument('--max-input', type=int, default=0, help='approx limit for the whole prompt: digest and source are cut only as '
+                                                             'far as needed to fit; 0 = no limit')
     ap.add_argument('--data-tokens', type=int, default=8000, help='approx tokens for the per-entry-point table list')
     ap.add_argument('--max-output', type=int, default=64000, help='max output tokens (thinking included)')
     ap.add_argument('--effort', default='high', choices=['low', 'medium', 'high', 'xhigh', 'max'])
@@ -144,20 +164,16 @@ def main():
     rules = load_rules(g)  # before report.py runs: its error for an unknown stack would be swallowed in its captured output
 
     # uncut by default: the model has room and the cost check below is the limit; --digest-tokens for small contexts
-    digest_path = outdir / ('digest-full.md' if not a.digest_tokens else f'digest-{a.digest_tokens}.md')
-    subprocess.run([sys.executable, Path(__file__).with_name('report.py'), graph_path, '-o', digest_path,
-                    '--budget', str(a.digest_tokens or 100000000)], check=True, capture_output=True)
-    digest = digest_path.read_text('utf-8')
+    def make_digest(tokens):
+        path = outdir / ('digest-full.md' if not tokens else f'digest-{tokens}.md')
+        subprocess.run([sys.executable, Path(__file__).with_name('report.py'), graph_path, '-o', path,
+                        '--budget', str(tokens or 100000000)], check=True, capture_output=True)
+        return path.read_text('utf-8')
+
+    digest = make_digest(a.digest_tokens)
     system = SYSTEM.format(stack=rules.PROMPT_STACK, data_access_how=rules.DATA_ACCESS_HOW)
     src, ranked, missing = excerpts(g, repo, a.source_tokens)
     data, ndata = data_access(graph_path, a.data_tokens)
-    print(f'[ask] data access: {ndata} entry points with tables (~{est_tokens(data)} tokens)')
-    print(f'[ask] digest ~{est_tokens(digest)} tokens; source excerpts: {len(src)} of {ranked} methods (~{a.source_tokens} token cap)')
-    if missing:
-        print(f'[ask] WARNING: {missing} source files not found under --repo {repo}. Is it the same repo as the graph?')
-    if not src:
-        print('[ask] WARNING: no source excerpts. The answer will rest on the digest alone.')
-
     types = [n for n in g['nodes'] if n['kind'] == 'type' and not n.get('test')]
     ctrl = sorted({n['name'] for n in types if n.get('role') == 'controller'})
     ents = sorted({n['name'] for n in types if n.get('role') == 'entity'})
@@ -165,9 +181,27 @@ def main():
     fields = '\n\n'.join(f"=== {f} ===\n{ask.format(**names)}" + (f" Limit: {n} {'words' if kind == 'text' else 'items'}." if n else '')
                           for f, kind, n, ask in FIELDS)
     task = TASK.format(project=rules.PROMPT_PROJECT, fields=fields)
+    size = lambda: est_tokens('\n\n'.join([system, digest, data, task, *src]))
+    if a.max_input and size() > a.max_input:
+        room = a.max_input - est_tokens(system + data + task) - 500  # 500: tags and joins
+        if room < 5000:
+            sys.exit(f'[ask] ERROR: --max-input {a.max_input} leaves no room for code; the fixed parts take {a.max_input - room} tokens.')
+        want = est_tokens('\n\n'.join(src))
+        if est_tokens(digest) > max(room - want, room * 3 // 10):  # the source gets what it asks for, up to 70%: it holds the logic
+            digest = make_digest(max(room - want, room * 3 // 10))
+        src, ranked, missing = excerpts(g, repo, min(a.source_tokens, room - est_tokens(digest)))
+        print(f'[ask] NOTE: cut to fit --max-input {a.max_input}')
+    print(f'[ask] data access: {ndata} entry points with tables (~{est_tokens(data)} tokens)')
+    print(f'[ask] digest ~{est_tokens(digest)} tokens; source excerpts: {len(src)} of {ranked} methods (~{est_tokens(chr(10).join(src))} tokens)')
+    if missing:
+        print(f'[ask] WARNING: {missing} source files not found under --repo {repo}. Is it the same repo as the graph?')
+    if not src:
+        print('[ask] WARNING: no source excerpts. The answer will rest on the digest alone.')
+
     user = f"<digest>\n{digest}\n</digest>\n\n<data_access>\n{data}\n</data_access>\n\n<source_excerpts>\n" + '\n\n'.join(src) + f"\n</source_excerpts>\n\n{task}"
     prompt_path = outdir / 'prompt.md'
     prompt_path.write_text(f'<!-- system -->\n{system}\n\n<!-- user -->\n{user}\n', 'utf-8')
+    print('[ask] read prompt.md in these pieces: ' + '; '.join(f'offset {o} limit {n}' for o, n in read_ranges(prompt_path.read_text('utf-8'))))
     messages = [{'role': 'user', 'content': user}]
 
     price_in, price_out = PRICES.get(a.model, (None, None))

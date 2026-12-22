@@ -269,6 +269,32 @@ def reach(G, start, depth=float('inf')):
     return sorted(written), sorted(read - written), sorted(ext)
 
 
+MAIN_STEPS = 20  # statements plus calls: a method this long holds logic a reader needs explained
+
+
+def write_path(G):
+    """Ids of the methods that run behind the entry points that change data."""
+    out = set()
+    for m in G.methods.values():
+        if m.get('entry') and m['entry']['kind'] != 'main' and reach(G, m['id'])[0]:
+            out.update(x for x, *_ in walk(G, m['id'], float('inf')))
+    return out
+
+
+def unseen_logic(G, prompt):
+    """The gap line on what the model did not read, from the prompt it was given; '' when it read all of it."""
+    shown = set(re.findall(r'^### (\S+#.*?\)) \(\S+:\d+-\d+\)$', prompt, re.M))
+    path = write_path(G)
+    main = [m for m in G.methods.values() if m['kind'] == 'method' and m['id'] in path and m.get('steps', 0) >= MAIN_STEPS]
+    left = sorted((m for m in main if m['id'] not in shown), key=lambda m: (-m['steps'], m['id']))
+    if not left:
+        return ''
+    names = list(dict.fromkeys(f"`{G.tname(m['type'])}.{m['name']}`" for m in left))
+    return (f"- The explanations were written without reading all the code: {len(main) - len(left)} of the {len(main)} longer methods behind "
+            f"the entry points that change data were read. The others are known by name, calls and tables only, so read the code "
+            f"itself for: {', '.join(names[:15])}{f' and {len(names) - 15} more' if len(names) > 15 else ''}.")
+
+
 WRITE_OP = re.compile(r'INSERT|UPDATE|DELETE|MERGE|REPLACE|WRITE', re.I)
 WRITE_CALL = re.compile(r'(save|insert|update|delete|remove|persist|merge|create|put|add|flush)', re.I)
 
@@ -1155,7 +1181,9 @@ def main():
                '| file | commits | fixes | last change |', '|---|---|---|---|']
         rk += [f"| `{h['file']}` | {h['commits']} | {h['fixes']} | {h['last']} |" for h in hs[:20]]
     warns = [s.get('warning') for s in [r['source'] for r in g.get('repos') or []] or [g.get('source', {})] if s.get('warning')]
-    rk += ['', '## Analysis gaps', f"- The analysis followed {meta['call_resolution_rate']:.0%} of calls. It cannot see {G.rules.NOT_VISIBLE}.",
+    prompt = Path(a.graph).with_name('prompt.md')
+    unseen = unseen_logic(G, prompt.read_text('utf-8')) if a.answer and prompt.is_file() else ''
+    rk += ['', '## Analysis gaps', *([unseen] if unseen else []), f"- The analysis followed {meta['call_resolution_rate']:.0%} of calls. It cannot see {G.rules.NOT_VISIBLE}.",
            f"- Calls it could not follow, most common first: {', '.join(f'`{k}` x{v}' for k, v in meta['unresolved_top'][:5])}."] + (
         [] if hs else [f"- No change hotspots: {'; '.join(warns) or 'no commits in the last 12 months'}."])
     rk = '\n'.join(rk).split('\n')  # the model's part comes as one block: lines, to find its headings

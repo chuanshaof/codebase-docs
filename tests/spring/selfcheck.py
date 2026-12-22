@@ -270,6 +270,53 @@ abstract class BaseService<E> {
         return [docs_py.reach(G, next(i for i in G.methods if f'.Till#{m}(' in i))[0] for m in ('sell', 'a')]
 
 
+def max_input_case():
+    """A repo whose code does not fit: (the prompt stays under the limit and near it, the deciding method is excerpted before
+    a longer field-by-field copy, the pieces cover the prompt without a gap, the risks page names what was not read, a
+    limit with room for everything cuts nothing and says nothing)."""
+    copy = '\n'.join(f't.setA{i}(s.getA{i}());' for i in range(1200))
+    act = ' '.join(f'repo{i}.save(t);' for i in range(12))
+    repos = ''.join(f'interface R{i} extends org.springframework.data.jpa.repository.JpaRepository<Bill, Long> {{}}\n' for i in range(12))
+    fields = ''.join(f'R{i} repo{i}; ' for i in range(12))
+    src = f"""package com.acme.depot;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.stereotype.Service;
+@jakarta.persistence.Entity class Bill {{ Long id; }}
+{repos}
+@RestController class BillController {{ BillService service; @PostMapping("/bills") void add(Bill s) {{ service.copyAll(s, s); service.settle(s); }} }}
+@Service class BillService {{ {fields}
+void copyAll(Bill s, Bill t) {{ {copy} }}
+void settle(Bill t) {{ /* {'why ' * 5000} */
+{act} for (int i = 0; i < 9; i++) {{ if (i > 3) {{ repo1.delete(t); }} }} }} }}
+"""
+    env = {k: v for k, v in __import__('os').environ.items() if k not in ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN')}
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        (t / 'repo').mkdir()
+        (t / 'repo/Bill.java').write_text(src, 'utf-8')
+        subprocess.run([sys.executable, STACK / 'extract.py', t / 'repo', '-o', t / 'graph.json'], check=True, capture_output=True)
+
+        def ask(limit):
+            r = subprocess.run([sys.executable, CORE / 'ask.py', t / 'graph.json', '--repo', t / 'repo', '--max-input', str(limit)],
+                               env=env, capture_output=True, text=True)
+            return r.stdout + r.stderr, (t / 'prompt.md').read_text('utf-8')
+
+        def risks():
+            subprocess.run([sys.executable, CORE / 'docs.py', t / 'graph.json', '--answer', t / 'answer.md', '-o', t / 'docs'], check=True, capture_output=True)
+            return (t / 'docs/4-risks.md').read_text('utf-8')
+        (t / 'answer.md').write_text(ANSWER, 'utf-8')
+        out, full = ask(100000)
+        whole = risks()
+        limit = len(full) // 4 - 3000  # either long method fits, not both
+        cut, prompt = ask(limit)
+        pieces = [(int(a), int(b)) for a, b in re.findall(r'offset (\d+) limit (\d+)', out)]
+        ends = [a + b for a, b in pieces]
+        return (limit - 12000 < len(prompt) // 4 <= limit and 'cut to fit' in cut, '#settle(' in prompt and '### com.acme.depot.BillService#copyAll(' not in prompt,
+                len(pieces) > 1 and pieces[0][0] == 1 and ends[:-1] == [a for a, _ in pieces[1:]] and ends[-1] == len(full.splitlines()) + 1,
+                'without reading all the code: 1 of the 2 longer methods' in (r := risks()) and '`BillService.copyAll`' in r,
+                'cut to fit' not in out and '#copyAll(' in full and 'without reading' not in whole)
+
+
 def cite_cases(graph):
     """cite.Index on the multi-repo mock graph: names that exist must not be flagged, invented ones must."""
     sys.path.insert(0, str(CORE))
@@ -667,6 +714,8 @@ checks = {
                       'recent': ['arrivals'], 'getDrivers': ['drivers'], 'routes': ['routes']},
     'extract: one method saving through two services with a shared base class writes both tables': shared_base_case()[0] == ['Bill', 'Stock'],
     'docs: a table written at the end of a long call chain is still listed': shared_base_case()[1] == ['Bill'],
+    'ask: --max-input cuts only what does not fit, keeps the method that decides over a longer copy, and the risks page says what was not read':
+        max_input_case() == (True,) * 5,
     'report: a getter that reads the database is a step of the flow':
         'JdbcPalletDao.getHeavy' in hidden[1].split('GET /heavy', 1)[-1][:400] and 'SQL SELECT heavy_pallets' in hidden[1],
     'ask: methods named like accessors are excerpted when they do work, by what they do and not by their line count':
