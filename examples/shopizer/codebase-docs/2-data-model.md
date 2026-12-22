@@ -7,40 +7,46 @@ An entity is a class the code works with; each object is one row in its table. 9
 
 Left out of the diagrams because most entities point to them: `MerchantStore`.
 
-## Areas
-Each box is an area: the package its entities sit in (how many entities). An arrow means entities in one area point to entities in another (how many links).
+## The main tables
+The tables with the most links to others. The rest are in the area pictures below.
+
+- A box is a table.
+- A line starting with + in a box is a smaller table linked only to that one.
+- ↺ in a box is a field that points to another row of the same table, such as a parent.
+- `A --> B`: one A has many B (one customer, many orders). Each B row stores the id of its A.
+- `A <--> B`: many to many. A name on the arrow is the join table, which stores the pairs of ids.
+- `A --- B`: the code declares it one to one.
+- Dotted arrow: a guess from a field name. B keeps an id named after A, but the code declares no link.
+- A name on a plain arrow is the field in B, shown when it says more than the name of A.
+- Dashed box: a table of another area, named under it.
 
 ```mermaid
 flowchart LR
-  A_catalog_product["Catalog: product (28)"]
-  A_catalog_catalog["Catalog: catalog (2)"]
-  A_catalog_category["Catalog: category (2)"]
-  A_customer["Customer (14)"]
-  A_order["Order (12)"]
-  A_reference["Reference (8)"]
-  A_system["System (7)"]
-  A_common["Common (4)"]
-  A_shoppingcart["Shoppingcart (3)"]
-  A_tax["Tax (3)"]
-  A_user["User (3)"]
-  A_content["Content (2)"]
-  A_shipping["Shipping (2)"]
-  A_merchant["Merchant (1)"]
-  A_payments["Payments (1)"]
-  A_shipping -->|2| A_reference
-  A_shoppingcart -->|2| A_catalog_product
-  A_tax -->|2| A_reference
-  A_catalog_catalog -->|1| A_catalog_category
-  A_customer -->|1| A_reference
-  A_customer -->|1| A_catalog_product
-  A_customer -->|1| A_user
-  A_order -->|1| A_reference
-  A_catalog_product -->|1| A_catalog_category
-  A_catalog_product -->|1| A_tax
-  A_catalog_product -->|1| A_customer
-  A_system -->|1| A_user
-  A_payments -->|1| A_order
-  A_user -->|1| A_reference
+  CatalogCategoryEntry["<b>CatalogCategoryEntry</b>"]
+  Category["<b>Category</b><br/>+ CategoryDescription<br/>↺ parent"]
+  Country["<b>Country</b><br/>+ CountryDescription"]
+  Customer["<b>Customer</b>"]
+  Group["<b>Group</b>"]
+  Language["<b>Language</b>"]
+  Order["<b>Order</b><br/>+ OrderAttribute<br/>+ OrderStatusHistory<br/>+ OrderTotal"]
+  Product["<b>Product</b><br/>+ DigitalProduct<br/>+ ProductDescription<br/>+ ProductRelationship"]
+  Quote["<b>Quote</b>"]
+  ShoppingCart["<b>ShoppingCart</b>"]
+  TaxClass["<b>TaxClass</b>"]
+  TaxRate["<b>TaxRate</b><br/>+ TaxRateDescription<br/>↺ parent"]
+  Category --> CatalogCategoryEntry
+  Language -->|defaultLanguage| Customer
+  Customer <-->|CUSTOMER_GROUP| Group
+  Product <-->|PRODUCT_CATEGORY| Category
+  TaxClass --> Product
+  Customer -->|owner| Product
+  TaxClass --> TaxRate
+  Country --> TaxRate
+  Customer -.->|customerId| Order
+  Order -.->|orderId| Quote
+  Customer -.->|customerId| Quote
+  Customer -.->|customerId| ShoppingCart
+  Order -.->|orderId| ShoppingCart
 ```
 
 Jump to: [Catalog: product (28)](#catalog-product-28) · [Catalog: catalog (2)](#catalog-catalog-2) · [Catalog: category (2)](#catalog-category-2) · [Customer (14)](#customer-14) · [Order (12)](#order-12) · [Reference (8)](#reference-8) · [System (7)](#system-7) · [Common (4)](#common-4) · [Shoppingcart (3)](#shoppingcart-3) · [Tax (3)](#tax-3) · [User (3)](#user-3) · [Content (2)](#content-2) · [Shipping (2)](#shipping-2) · [Merchant (1)](#merchant-1) · [Payments (1)](#payments-1)
@@ -48,44 +54,60 @@ Jump to: [Catalog: product (28)](#catalog-product-28) · [Catalog: catalog (2)](
 ## Catalog: product (28)
 
 ```mermaid
-erDiagram
-  Customer ||--o{ ProductReview : "has"
-  DigitalProduct }o--|| Product : "has"
-  Manufacturer ||--o{ ManufacturerDescription : "has"
-  Product ||--o{ ProductDescription : "has"
-  Product ||--o{ ProductAvailability : "has"
-  Product ||--o{ ProductAttribute : "has"
-  Product ||--o{ ProductImage : "has"
-  Product ||--o{ ProductRelationship : "has"
-  Product }o--o{ Category : "PRODUCT_CATEGORY"
-  Product ||--o{ ProductVariant : "has"
-  Product }o--|| Manufacturer : "has"
-  Product }o--|| ProductType : "has"
-  Product }o--|| TaxClass : "has"
-  Product }o--|| Customer : "has"
-  ProductAttribute }o--|| ProductOption : "has"
-  ProductAttribute }o--|| ProductOptionValue : "has"
-  ProductAvailability }o--|| ProductVariant : "has"
-  ProductAvailability ||--o{ ProductPrice : "has"
-  ProductImage ||--o{ ProductImageDescription : "has"
-  ProductOption ||--o{ ProductOptionDescription : "has"
-  ProductOptionSet }o--|| ProductOption : "has"
-  ProductOptionSet }o--o{ ProductOptionValue : "PRODUCT_OPT_SET_OPT_VALUE"
-  ProductOptionSet }o--o{ ProductType : "PRODUCT_OPT_SET_PRD_TYPE"
-  ProductOptionValue ||--o{ ProductOptionValueDescription : "has"
-  ProductPrice ||--o{ ProductPriceDescription : "has"
-  ProductReview }o--|| Product : "has"
-  ProductReview ||--o{ ProductReviewDescription : "has"
-  ProductType ||--o{ ProductTypeDescription : "has"
-  ProductVariant }o--|| ProductVariation : "has"
-  ProductVariant }o--|| ProductVariantGroup : "has"
-  ProductVariantGroup ||--o{ ProductVariantImage : "has"
-  ProductVariantImage ||--o{ ProductVariantImageDescription : "has"
-  ProductVariantImageDescription }o--|| Product : "has"
-  ProductVariation }o--|| ProductOption : "has"
-  ProductVariation }o--|| ProductOptionValue : "has"
-  ShoppingCartAttributeItem }o--|| ProductAttribute : "has"
-  ShoppingCartItem }o--|| Product : "has"
+flowchart LR
+  Category["<b>Category</b><br/>(Catalog: category)"]
+  Customer["<b>Customer</b><br/>(Customer)"]
+  Manufacturer["<b>Manufacturer</b><br/>+ ManufacturerDescription"]
+  OrderProductAttribute["<b>OrderProductAttribute</b><br/>(Order)"]
+  Product["<b>Product</b><br/>+ DigitalProduct<br/>+ ProductDescription<br/>+ ProductRelationship"]
+  ProductAttribute["<b>ProductAttribute</b>"]
+  ProductAvailability["<b>ProductAvailability</b>"]
+  ProductImage["<b>ProductImage</b><br/>+ ProductImageDescription"]
+  ProductOption["<b>ProductOption</b><br/>+ ProductOptionDescription"]
+  ProductOptionSet["<b>ProductOptionSet</b>"]
+  ProductOptionValue["<b>ProductOptionValue</b><br/>+ ProductOptionValueDescription"]
+  ProductPrice["<b>ProductPrice</b><br/>+ ProductPriceDescription"]
+  ProductReview["<b>ProductReview</b><br/>+ ProductReviewDescription"]
+  ProductType["<b>ProductType</b><br/>+ ProductTypeDescription"]
+  ProductVariant["<b>ProductVariant</b>"]
+  ProductVariantGroup["<b>ProductVariantGroup</b>"]
+  ProductVariantImage["<b>ProductVariantImage</b>"]
+  ProductVariantImageDescription["<b>ProductVariantImageDescription</b>"]
+  ProductVariation["<b>ProductVariation</b>"]
+  ShoppingCartAttributeItem["<b>ShoppingCartAttributeItem</b><br/>(Shoppingcart)"]
+  ShoppingCartItem["<b>ShoppingCartItem</b><br/>(Shoppingcart)"]
+  TaxClass["<b>TaxClass</b><br/>(Tax)"]
+  Customer --> ProductReview
+  Product --> ProductAvailability
+  Product --> ProductAttribute
+  Product --> ProductImage
+  Product <-->|PRODUCT_CATEGORY| Category
+  Product --> ProductVariant
+  Manufacturer --> Product
+  ProductType --> Product
+  TaxClass --> Product
+  Customer -->|owner| Product
+  ProductOption --> ProductAttribute
+  ProductOptionValue --> ProductAttribute
+  ProductVariant --> ProductAvailability
+  ProductAvailability --> ProductPrice
+  ProductOption --> ProductOptionSet
+  ProductOptionSet <-->|PRODUCT_OPT_SET_OPT_VALUE| ProductOptionValue
+  ProductOptionSet <-->|PRODUCT_OPT_SET_PRD_TYPE| ProductType
+  ProductReview --- Product
+  ProductVariation -->|variationValue| ProductVariant
+  ProductVariantGroup --> ProductVariant
+  ProductVariantGroup --> ProductVariantImage
+  ProductVariantImage --> ProductVariantImageDescription
+  Product --> ProductVariantImageDescription
+  ProductOption --> ProductVariation
+  ProductOptionValue --> ProductVariation
+  ProductAttribute --> ShoppingCartAttributeItem
+  Product --> ShoppingCartItem
+  ProductOption -.->|productOptionId| OrderProductAttribute
+  ProductOptionValue -.->|productOptionValueId| OrderProductAttribute
+  classDef outside stroke-dasharray: 4 4
+  class Category,Customer,OrderProductAttribute,ShoppingCartAttributeItem,ShoppingCartItem,TaxClass outside
 ```
 
 | entity | table | meaning | written by (entry points) |
@@ -124,9 +146,14 @@ Join tables: `PRODUCT_CATEGORY` links `Product` and `Category`; `PRODUCT_OPT_SET
 ## Catalog: catalog (2)
 
 ```mermaid
-erDiagram
-  Catalog ||--o{ CatalogCategoryEntry : "has"
-  CatalogCategoryEntry }o--|| Category : "has"
+flowchart LR
+  Catalog["<b>Catalog</b>"]
+  CatalogCategoryEntry["<b>CatalogCategoryEntry</b>"]
+  Category["<b>Category</b><br/>(Catalog: category)"]
+  Catalog --> CatalogCategoryEntry
+  Category --> CatalogCategoryEntry
+  classDef outside stroke-dasharray: 4 4
+  class Category outside
 ```
 
 | entity | table | meaning | written by (entry points) |
@@ -137,10 +164,14 @@ erDiagram
 ## Catalog: category (2)
 
 ```mermaid
-erDiagram
-  CatalogCategoryEntry }o--|| Category : "has"
-  Category ||--o{ CategoryDescription : "has"
-  Product }o--o{ Category : "PRODUCT_CATEGORY"
+flowchart LR
+  CatalogCategoryEntry["<b>CatalogCategoryEntry</b><br/>(Catalog: catalog)"]
+  Category["<b>Category</b><br/>+ CategoryDescription<br/>↺ parent"]
+  Product["<b>Product</b><br/>(Catalog: product)"]
+  Category --> CatalogCategoryEntry
+  Product <-->|PRODUCT_CATEGORY| Category
+  classDef outside stroke-dasharray: 4 4
+  class CatalogCategoryEntry,Product outside
 ```
 
 | entity | table | meaning | written by (entry points) |
@@ -153,22 +184,35 @@ Join tables: `PRODUCT_CATEGORY` links `Product` and `Category`.
 ## Customer (14)
 
 ```mermaid
-erDiagram
-  Customer ||--o{ CustomerAttribute : "has"
-  Customer }o--|| Language : "has"
-  Customer ||--o{ ProductReview : "has"
-  Customer }o--o{ Group : "CUSTOMER_GROUP"
-  CustomerAttribute }o--|| CustomerOption : "has"
-  CustomerAttribute }o--|| CustomerOptionValue : "has"
-  CustomerOption ||--o{ CustomerOptionDescription : "has"
-  CustomerOptionSet }o--|| CustomerOption : "has"
-  CustomerOptionSet }o--|| CustomerOptionValue : "has"
-  CustomerOptionValue ||--o{ CustomerOptionValueDescription : "has"
-  CustomerReview }o--|| Customer : "has"
-  CustomerReview ||--o{ CustomerReviewDescription : "has"
-  Product }o--|| Customer : "has"
-  AbstractUserConnectionWithCompositeKey { string table "USERCONNECTION" }
-  UserConnection { string table "UserConnection" }
+flowchart LR
+  Customer["<b>Customer</b>"]
+  CustomerAttribute["<b>CustomerAttribute</b>"]
+  CustomerOption["<b>CustomerOption</b><br/>+ CustomerOptionDescription"]
+  CustomerOptionSet["<b>CustomerOptionSet</b>"]
+  CustomerOptionValue["<b>CustomerOptionValue</b><br/>+ CustomerOptionValueDescription"]
+  CustomerReview["<b>CustomerReview</b><br/>+ CustomerReviewDescription"]
+  Group["<b>Group</b><br/>(User)"]
+  Language["<b>Language</b><br/>(Reference)"]
+  Order["<b>Order</b><br/>(Order)"]
+  Product["<b>Product</b><br/>(Catalog: product)"]
+  ProductReview["<b>ProductReview</b><br/>(Catalog: product)"]
+  Quote["<b>Quote</b><br/>(Shipping)"]
+  ShoppingCart["<b>ShoppingCart</b><br/>(Shoppingcart)"]
+  Customer --> CustomerAttribute
+  Language -->|defaultLanguage| Customer
+  Customer --> ProductReview
+  Customer <-->|CUSTOMER_GROUP| Group
+  CustomerOption --> CustomerAttribute
+  CustomerOptionValue --> CustomerAttribute
+  CustomerOption --> CustomerOptionSet
+  CustomerOptionValue --> CustomerOptionSet
+  CustomerReview ---|reviewedCustomer| Customer
+  Customer -->|owner| Product
+  Customer -.->|customerId| Order
+  Customer -.->|customerId| Quote
+  Customer -.->|customerId| ShoppingCart
+  classDef outside stroke-dasharray: 4 4
+  class Group,Language,Order,Product,ProductReview,Quote,ShoppingCart outside
 ```
 
 | entity | table | meaning | written by (entry points) |
@@ -193,20 +237,33 @@ Join tables: `CUSTOMER_GROUP` links `Customer` and `Group`.
 ## Order (12)
 
 ```mermaid
-erDiagram
-  Order }o--|| Currency : "has"
-  Order ||--o{ OrderProduct : "has"
-  Order ||--o{ OrderTotal : "has"
-  Order ||--o{ OrderStatusHistory : "has"
-  Order ||--o{ OrderAttribute : "has"
-  OrderAccount }o--|| Order : "has"
-  OrderAccount ||--o{ OrderAccountProduct : "has"
-  OrderAccountProduct }o--|| OrderProduct : "has"
-  OrderProduct ||--o{ OrderProductAttribute : "has"
-  OrderProduct ||--o{ OrderProductPrice : "has"
-  OrderProduct ||--o{ OrderProductDownload : "has"
-  Transaction }o--|| Order : "has"
-  FileHistory { string table "FILE_HISTORY" }
+flowchart LR
+  Currency["<b>Currency</b><br/>(Reference)"]
+  Customer["<b>Customer</b><br/>(Customer)"]
+  Order["<b>Order</b><br/>+ OrderAttribute<br/>+ OrderStatusHistory<br/>+ OrderTotal"]
+  OrderAccount["<b>OrderAccount</b>"]
+  OrderAccountProduct["<b>OrderAccountProduct</b>"]
+  OrderProduct["<b>OrderProduct</b><br/>+ OrderProductDownload<br/>+ OrderProductPrice"]
+  OrderProductAttribute["<b>OrderProductAttribute</b>"]
+  ProductOption["<b>ProductOption</b><br/>(Catalog: product)"]
+  ProductOptionValue["<b>ProductOptionValue</b><br/>(Catalog: product)"]
+  Quote["<b>Quote</b><br/>(Shipping)"]
+  ShoppingCart["<b>ShoppingCart</b><br/>(Shoppingcart)"]
+  Transaction["<b>Transaction</b><br/>(Payments)"]
+  Currency --> Order
+  Order --> OrderProduct
+  Order --> OrderAccount
+  OrderAccount --> OrderAccountProduct
+  OrderProduct --> OrderAccountProduct
+  OrderProduct --> OrderProductAttribute
+  Order --> Transaction
+  Customer -.->|customerId| Order
+  ProductOption -.->|productOptionId| OrderProductAttribute
+  ProductOptionValue -.->|productOptionValueId| OrderProductAttribute
+  Order -.->|orderId| Quote
+  Order -.->|orderId| ShoppingCart
+  classDef outside stroke-dasharray: 4 4
+  class Currency,Customer,ProductOption,ProductOptionValue,Quote,ShoppingCart,Transaction outside
 ```
 
 | entity | table | meaning | written by (entry points) |
@@ -227,19 +284,28 @@ erDiagram
 ## Reference (8)
 
 ```mermaid
-erDiagram
-  Country ||--o{ CountryDescription : "has"
-  Country ||--o{ Zone : "has"
-  Country }o--|| GeoZone : "has"
-  Customer }o--|| Language : "has"
-  GeoZone ||--o{ GeoZoneDescription : "has"
-  Order }o--|| Currency : "has"
-  ShippingOrigin }o--|| Country : "has"
-  ShippingOrigin }o--|| Zone : "has"
-  TaxRate }o--|| Country : "has"
-  TaxRate }o--|| Zone : "has"
-  User }o--|| Language : "has"
-  Zone ||--o{ ZoneDescription : "has"
+flowchart LR
+  Country["<b>Country</b><br/>+ CountryDescription"]
+  Currency["<b>Currency</b>"]
+  Customer["<b>Customer</b><br/>(Customer)"]
+  GeoZone["<b>GeoZone</b><br/>+ GeoZoneDescription"]
+  Language["<b>Language</b>"]
+  Order["<b>Order</b><br/>(Order)"]
+  ShippingOrigin["<b>ShippingOrigin</b><br/>(Shipping)"]
+  TaxRate["<b>TaxRate</b><br/>(Tax)"]
+  User["<b>User</b><br/>(User)"]
+  Zone["<b>Zone</b><br/>+ ZoneDescription"]
+  Country --> Zone
+  GeoZone --> Country
+  Language -->|defaultLanguage| Customer
+  Currency --> Order
+  Country --> ShippingOrigin
+  Zone --> ShippingOrigin
+  Country --> TaxRate
+  TaxRate --- Zone
+  Language -->|defaultLanguage| User
+  classDef outside stroke-dasharray: 4 4
+  class Customer,Order,ShippingOrigin,TaxRate,User outside
 ```
 
 | entity | table | meaning | written by (entry points) |
@@ -258,13 +324,15 @@ Join tables: `MERCHANT_LANGUAGE` links `MerchantStore` and `Language`.
 ## System (7)
 
 ```mermaid
-erDiagram
-  CustomerOptin }o--|| Optin : "has"
-  SystemNotification }o--|| User : "has"
-  IntegrationModule { string table "MODULE_CONFIGURATION" }
-  MerchantConfiguration { string table "MERCHANT_CONFIGURATION" }
-  MerchantLog { string table "MERCHANT_LOG" }
-  SystemConfiguration { string table "SYSTEM_CONFIGURATION" }
+flowchart LR
+  CustomerOptin["<b>CustomerOptin</b>"]
+  Optin["<b>Optin</b>"]
+  SystemNotification["<b>SystemNotification</b>"]
+  User["<b>User</b><br/>(User)"]
+  Optin --> CustomerOptin
+  User --> SystemNotification
+  classDef outside stroke-dasharray: 4 4
+  class User outside
 ```
 
 | entity | table | meaning | written by (entry points) |
@@ -288,11 +356,22 @@ erDiagram
 ## Shoppingcart (3)
 
 ```mermaid
-erDiagram
-  ShoppingCart ||--o{ ShoppingCartItem : "has"
-  ShoppingCartAttributeItem }o--|| ProductAttribute : "has"
-  ShoppingCartAttributeItem }o--|| ShoppingCartItem : "has"
-  ShoppingCartItem }o--|| Product : "has"
+flowchart LR
+  Customer["<b>Customer</b><br/>(Customer)"]
+  Order["<b>Order</b><br/>(Order)"]
+  Product["<b>Product</b><br/>(Catalog: product)"]
+  ProductAttribute["<b>ProductAttribute</b><br/>(Catalog: product)"]
+  ShoppingCart["<b>ShoppingCart</b>"]
+  ShoppingCartAttributeItem["<b>ShoppingCartAttributeItem</b>"]
+  ShoppingCartItem["<b>ShoppingCartItem</b>"]
+  ShoppingCart --> ShoppingCartItem
+  ProductAttribute --> ShoppingCartAttributeItem
+  ShoppingCartItem --> ShoppingCartAttributeItem
+  Product --> ShoppingCartItem
+  Customer -.->|customerId| ShoppingCart
+  Order -.->|orderId| ShoppingCart
+  classDef outside stroke-dasharray: 4 4
+  class Customer,Order,Product,ProductAttribute outside
 ```
 
 | entity | table | meaning | written by (entry points) |
@@ -304,12 +383,18 @@ erDiagram
 ## Tax (3)
 
 ```mermaid
-erDiagram
-  Product }o--|| TaxClass : "has"
-  TaxClass ||--o{ TaxRate : "has"
-  TaxRate ||--o{ TaxRateDescription : "has"
-  TaxRate }o--|| Country : "has"
-  TaxRate }o--|| Zone : "has"
+flowchart LR
+  Country["<b>Country</b><br/>(Reference)"]
+  Product["<b>Product</b><br/>(Catalog: product)"]
+  TaxClass["<b>TaxClass</b>"]
+  TaxRate["<b>TaxRate</b><br/>+ TaxRateDescription<br/>↺ parent"]
+  Zone["<b>Zone</b><br/>(Reference)"]
+  TaxClass --> Product
+  TaxClass --> TaxRate
+  Country --> TaxRate
+  TaxRate --- Zone
+  classDef outside stroke-dasharray: 4 4
+  class Country,Product,Zone outside
 ```
 
 | entity | table | meaning | written by (entry points) |
@@ -321,12 +406,20 @@ erDiagram
 ## User (3)
 
 ```mermaid
-erDiagram
-  Customer }o--o{ Group : "CUSTOMER_GROUP"
-  Group }o--o{ Permission : "PERMISSION_GROUP"
-  SystemNotification }o--|| User : "has"
-  User }o--o{ Group : "USER_GROUP"
-  User }o--|| Language : "has"
+flowchart LR
+  Customer["<b>Customer</b><br/>(Customer)"]
+  Group["<b>Group</b>"]
+  Language["<b>Language</b><br/>(Reference)"]
+  Permission["<b>Permission</b>"]
+  SystemNotification["<b>SystemNotification</b><br/>(System)"]
+  User["<b>User</b>"]
+  Customer <-->|CUSTOMER_GROUP| Group
+  Group <-->|PERMISSION_GROUP| Permission
+  User --> SystemNotification
+  User <-->|USER_GROUP| Group
+  Language -->|defaultLanguage| User
+  classDef outside stroke-dasharray: 4 4
+  class Customer,Language,SystemNotification outside
 ```
 
 | entity | table | meaning | written by (entry points) |
@@ -340,8 +433,10 @@ Join tables: `CUSTOMER_GROUP` links `Customer` and `Group`; `PERMISSION_GROUP` l
 ## Content (2)
 
 ```mermaid
-erDiagram
-  Content ||--o{ ContentDescription : "has"
+flowchart LR
+  Content["<b>Content</b>"]
+  ContentDescription["<b>ContentDescription</b>"]
+  Content --> ContentDescription
 ```
 
 | entity | table | meaning | written by (entry points) |
@@ -352,10 +447,19 @@ erDiagram
 ## Shipping (2)
 
 ```mermaid
-erDiagram
-  ShippingOrigin }o--|| Country : "has"
-  ShippingOrigin }o--|| Zone : "has"
-  Quote { string table "SHIPPING_QUOTE" }
+flowchart LR
+  Country["<b>Country</b><br/>(Reference)"]
+  Customer["<b>Customer</b><br/>(Customer)"]
+  Order["<b>Order</b><br/>(Order)"]
+  Quote["<b>Quote</b>"]
+  ShippingOrigin["<b>ShippingOrigin</b>"]
+  Zone["<b>Zone</b><br/>(Reference)"]
+  Country --> ShippingOrigin
+  Zone --> ShippingOrigin
+  Order -.->|orderId| Quote
+  Customer -.->|customerId| Quote
+  classDef outside stroke-dasharray: 4 4
+  class Country,Customer,Order,Zone outside
 ```
 
 | entity | table | meaning | written by (entry points) |
@@ -373,8 +477,12 @@ Join tables: `MERCHANT_LANGUAGE` links `MerchantStore` and `Language`.
 ## Payments (1)
 
 ```mermaid
-erDiagram
-  Transaction }o--|| Order : "has"
+flowchart LR
+  Order["<b>Order</b><br/>(Order)"]
+  Transaction["<b>Transaction</b>"]
+  Order --> Transaction
+  classDef outside stroke-dasharray: 4 4
+  class Order outside
 ```
 
 | entity | table | meaning | written by (entry points) |

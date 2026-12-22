@@ -693,8 +693,21 @@ def modularity_groups(nodes, adj):
         w, inner = {c: nw[c] for c in set(comm.values())}, ni
 
 
-def data_model_md(entities, bare, notes, shape_note, use=None):
-    """Entities by business area: a map of the areas, then per area its diagram and its entities with their tables. Join
+# how to read the pictures, for a reader who does not know databases: (what the page's Mermaid text must hold, the line)
+PICTURE_KEY = [
+    ('["', 'A box is a table.'),
+    ('+\u00a0', 'A line starting with + in a box is a smaller table linked only to that one.'),
+    ('\u21ba', '\u21ba in a box is a field that points to another row of the same table, such as a parent.'),
+    (' --> ', '`A --> B`: one A has many B (one customer, many orders). Each B row stores the id of its A.'),
+    (' <-->', '`A <--> B`: many to many. A name on the arrow is the join table, which stores the pairs of ids.'),
+    (' ---', '`A --- B`: the code declares it one to one.'),
+    (' -.->', 'Dotted arrow: a guess from a field name. B keeps an id named after A, but the code declares no link.'),
+    (' -->|', 'A name on a plain arrow is the field in B, shown when it says more than the name of A.'),
+    (' outside', 'Dashed box: a table of another area, named under it.')]
+
+
+def data_model_md(entities, bare, notes, shape_note, use=None, kinds=None):
+    """Entities by business area: a picture of the main tables, then per area its picture and its entities with their tables. Join
     tables are drawn as the links they are; an entity with no table of its own says whose table holds it."""
     rel = diagrams.relations(entities)
     area = entity_areas(entities, rel)
@@ -729,17 +742,30 @@ def data_model_md(entities, bare, notes, shape_note, use=None):
             'calls in the code: one reached through a framework or reflection may be missing.', '']
     if hub:
         out += ['Left out of the diagrams because most entities point to them: ' + ', '.join(f'`{x}`' for x in sorted(hub)) + '.', '']
-    drawn = [r for r in rel if table.get(r[0]) and table.get(r[1])]  # a piece stored inside another table is not a link
-    amap = diagrams.area_map(area, drawn, hub, {k: label[k] for k in order})
+    link = diagrams.links(entities, rel, hub, kinds or {})
+    owner, own = diagrams.parts(link, entities), diagrams.self_links(entities)
+    near = diagrams.neighbours(link)
+    main = diagrams.main_entities(link, area, owner)
+    split = len([x for x in near if x not in owner]) > len(main)  # one picture cannot hold them all: one per area too
+    picture = diagrams.entity_picture(main, link, owner, own)
+    pictures = {}
+    for k in order if split else []:
+        names = {t['name'] for t in members[k]}
+        around = names | {y for x in names if x not in owner for y in near[x]}
+        pictures[k] = diagrams.entity_picture(around, link, owner, own, {x: label[area[x]].rsplit(' (', 1)[0] for x in around - names})
+    drawn = '\n'.join(picture + [x for p in pictures.values() for x in p])
+    if picture:
+        out += ['## The main tables' if split else '## How the tables connect',
+                *(['The tables with the most links to others. The rest are in the area pictures below.', ''] if split else []),
+                *[f'- {line}' for mark, line in PICTURE_KEY if mark in drawn], ''] + picture + ['']
     if len(order) > 1:
-        out += (['## Areas', 'Each box is an area: the package its entities sit in (how many entities). An arrow means entities '
-                 'in one area point to entities in another (how many links).', ''] + amap + [''] if amap else []) + [
+        out += [
             *(['One package holds many of the entities, so they are grouped by how they point to each other, each group named '
                'after its most-linked entity. "Other" holds entities linked to none.', ''] if linked else []),
             'Jump to: ' + ' · '.join(f'[{label[k]}](#{anchor(label[k])})' for k in order), '']
     for k in order:
         names = {t['name'] for t in members[k]}
-        er = diagrams.area_er(names, drawn, hub, table)
+        er = pictures.get(k)
         rows = [f"| [{t['name']}](reference/data-model.md#{t['name'].lower()}) | "
                 + (f"`{t['table']}`" if t.get('table') else inside(t['name']) if holder.get(t['name']) else '-')
                 + f" | {notes.get(t['name'], t.get('doc') or '')} | {used(t.get('table'))} |" for t in sorted(members[k], key=lambda t: t['name'])]
@@ -1043,7 +1069,7 @@ def main():
                                      'attributes this code writes: ' + ', '.join(f'`{a}` {ty}' for a, ty in sh['attributes'].items())
                                      if sh['attributes'] else '') if x)
     written['data-model.md'] = ['# Data model', nav, ''] + data_model_md(entities, sorted(set(sqlt) - tabled_names), ent_notes,
-                                                                          shape_note, use)
+                                                                          shape_note, use, G.rules.RELATION_KIND)
 
     # integrations
     ext = defaultdict(lambda: defaultdict(set))

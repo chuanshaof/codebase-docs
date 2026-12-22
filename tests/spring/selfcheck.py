@@ -287,6 +287,20 @@ def hub_case():
         return str(e)
 
 
+def link_case():
+    """The arrows of a picture for each kind of link, and which entities are listed inside another's box."""
+    def ent(name, **fields):
+        return {'name': name, 'table': name, 'package': 'p', 'fields': {
+            n: {'type_raw': t, 'static': False, 'annotations': [{'name': a, 'args': {}}] if a else []} for n, (t, a) in fields.items()}}
+    ents = [ent('Order', customerId=('Long', None), lines=('Set<OrderLine>', 'OneToMany'), receipt=('Receipt', 'OneToOne'), parent=('Order', 'ManyToOne')),
+            ent('OrderLine', order=('Order', 'ManyToOne')), ent('Receipt'), ent('Customer', role=('Role', 'ManyToOne'), tags=('Set<Tag>', 'ManyToMany')),
+            ent('Role'), ent('Tag'), ent('User', role=('Role', 'ManyToOne'))]
+    if not hasattr(diagrams_py, 'links'):
+        return None
+    link = diagrams_py.links(ents, diagrams_py.relations(ents), [], {'OneToOne': 'one', 'ManyToMany': 'many'})
+    return sorted(link), diagrams_py.parts(link, ents), diagrams_py.self_links(ents)
+
+
 def stack_case():
     from report import Graph
     G = Graph(g, include_tests=False)
@@ -689,9 +703,9 @@ checks = {
         '| `POST /api/orders` | order_items, orders, stock | [`OrderController.create`](../mock/src/main/java/com/acme/shop/web/OrderController.java#L15) |' in mpages.get('api.md', '')
         and '## Order' in mpages.get('api.md', '') and '](reference/api.md)' in mpages.get('api.md', '')
         and 'goes through (nearest first)' not in mpages.get('api.md', ''),
-    'diagrams: layers in architecture, ER of core entities in data model':
+    'diagrams: layers in architecture, how the tables connect in data model':
         '```mermaid\nflowchart TD' in mpages.get('architecture.md', '') and 'controllers (' in mdocs.get('architecture.md', '')
-        and 'erDiagram' in mpages.get('data-model.md', '') and 'Order ||--o{ OrderItem : "has"' in mpages.get('data-model.md', ''),
+        and '## How the tables connect' in mpages.get('data-model.md', '') and '  Order --> OrderItem\n' in mpages.get('data-model.md', ''),
     'diagrams: the layer picture draws a call on an interface to the classes behind it, with no box for the interface':
         'services (6): business logic' in docs['architecture.md'] and 'controllers --> services' in docs['architecture.md']
         and 'DB[("database: PostgreSQL")]' in docs['architecture.md'],
@@ -711,11 +725,11 @@ checks = {
         and "## Where the code breaks its own pattern\nPlaces that do not work like the rest of the code: check them before you change them.\n\n"
             "| Where | What's odd |\n|---|---|\n| `OrderController.rounding` | Skips the service. |" in docs['risks.md'],
     'docs: entities by package area, each area its diagram and its entities with their tables and what writes them; tables with no entity class last':
-        'Jump to: [Domain (2)](#domain-2) · [Loyalty (2)](#loyalty-2)\n\n## Domain (2)\n\n```mermaid\nerDiagram\n  Order ||--o{ OrderItem : "has"\n```\n\n'
+        'Jump to: [Domain (2)](#domain-2) · [Loyalty (2)](#loyalty-2)\n\n## Domain (2)\n'
         '| entity | table | meaning | written by (entry points) |\n|---|---|---|---|\n'
         '| [Order](reference/data-model.md#order) | `orders` | ENT-NOTE | `OrderExpiryJob.run`, `OrderController.cancel` +2 |' in docs['data-model.md']
         and '"Written by" names the entry points' in docs['data-model.md']
-        and '## Areas' not in docs['data-model.md'].split('# Data model reference')[0]  # no links between the areas: no map
+        and docs['data-model.md'].split('# Data model reference')[0].count('```mermaid') == 1  # one picture holds all: none per area
         and '## Tables with no entity class (3)\n' in docs['data-model.md'] and '| `stock` | - |' in docs['data-model.md'],
     'docs: outside calls leave out framework and JDK classes, and name them once below':
         '| `RestTemplate` | org.springframework.web.client | postForObject | Mailer |' in (ic := area_case('6-integrations.md'))
@@ -729,16 +743,20 @@ checks = {
         and '## Classes that read config\n| class | keys |\n|---|---|\n| `OrderServiceImpl` | `orders.expiry-minutes` |' in docs['integrations.md']
         and '## Classes that run only under a profile or setting\n| class | condition |\n|---|---|\n| `SmsNotificationService` | `@Profile("sms")` |'
             in docs['integrations.md'],
-    'docs: the area map links areas; a link table is drawn as the many-to-many link it is; an embedded class says which tables hold it':
-        '## Areas\n' in (ac := area_case()) and 'A_sales -->|1| A_people' in ac
-        and 'Person }o--o{ Team : "PERSON_TEAM"' in ac and 'Join tables: `PERSON_TEAM` links `Person` and `Team`.' in ac
+    'docs: one picture links the areas; a link table is drawn as the many-to-many link it is; an embedded class says which tables hold it':
+        '## How the tables connect\n' in (ac := area_case()) and '  Person -->|buyer| Invoice\n' in ac and '+\u00a0InvoiceLine"]' in ac
+        and '  Person <-->|PERSON_TEAM| Team\n' in ac and 'Join tables: `PERSON_TEAM` links `Person` and `Team`.' in ac
         and '| [Address](reference/data-model.md#address) | inside `INVOICE`, `PERSON` |  | - |' in ac
         and '| [Person](reference/data-model.md#person) | `PERSON` |  | no entry point reaches it |' in ac and 'Address' not in ac.split('```mermaid')[1].split('```')[0]
         and '1 join table (linking two entities' in ac,
     'docs: entities that all sit in one package are grouped by how they link, each group named after its most-linked entity':
-        (lk := linked_case())[0] == ['## Areas', 'Jump to: [Member (8)](#member-8) · [Order (8)](#order-8) · [Other (2)](#other-2)',
+        (lk := linked_case())[0] == ['## The main tables', 'Jump to: [Member (8)](#member-8) · [Order (8)](#order-8) · [Other (2)](#other-2)',
                                      '## Member (8)', '## Order (8)', '## Other (2)']
         and 'so they are grouped by how they point to each other, each group named after its most-linked entity' in lk[1],
+    'diagrams: an arrow goes from the one to the many; an id field is a dotted link; only a table of its own is listed in a box':
+        link_case() == ([('Customer', 'Order', '-.->', 'customerId'), ('Customer', 'Tag', '<-->', ''), ('Order', 'OrderLine', '-->', ''),
+                         ('Order', 'Receipt', '---', ''), ('Role', 'Customer', '-->', ''), ('Role', 'User', '-->', '')],
+                        {'OrderLine': 'Order'}, {'Order': ['parent']}),
     'diagrams: with no packages to tell domains apart, an entity pointed to from most groups is a hub':
         hub_case() == ['S'],
     'docs: the risks page opens with its sections, lists unused code by class, and says so under the gaps when there is no history':

@@ -42,6 +42,7 @@ PRE_HANDLERS = {'ModelAttribute'}  # methods run before every HTTP handler of th
 
 # --- persistence
 RELATIONS = {'OneToMany', 'OneToOne', 'ManyToOne', 'ManyToMany'}
+RELATION_KIND = {'OneToOne': 'one', 'ManyToMany': 'many'}  # what a field's type alone does not tell
 CASCADE_SAVE = re.compile(r'CascadeType\.(ALL|PERSIST|MERGE)')
 CASCADE_DELETE = re.compile(r'CascadeType\.(ALL|REMOVE)|orphanRemoval\s*=\s*true')
 REPO_BASES = {'JpaRepository', 'CrudRepository', 'PagingAndSortingRepository', 'ListCrudRepository', 'ListPagingAndSortingRepository',

@@ -167,6 +167,9 @@ def flow(G, start, walk_fn, reach_fn, path_fn, cap=8):
     return fence(out)
 
 
+COLLECTION = re.compile(r'(Set|List|Collection|Map|Iterable)\b')
+
+
 def relations(entities):
     """(entity, entity it points to, to-many?, link table or None) from entity fields, one per pair of entities."""
     names = {t['name'] for t in entities}
@@ -175,7 +178,7 @@ def relations(entities):
         for f in t['fields'].values():
             if f['static']:
                 continue
-            many = bool(re.match(r'(Set|List|Collection|Map|Iterable)\b', f['type_raw']))
+            many = bool(COLLECTION.match(f['type_raw']))
             for w in re.findall(r'[A-Z]\w*', f['type_raw']):
                 if w in names and w != t['name']:
                     key = frozenset((t['name'], w))
@@ -201,28 +204,106 @@ def hubs(entities, rel, domain=None):
     return sorted(x for x, ps in from_pkgs.items() if x in tabled and len(ps) >= max(3, n // 3))
 
 
-def area_map(area, rel, hub, labels):
-    """Areas as boxes, an arrow where an entity in one area points to an entity in another."""
-    links = Counter((area[a], area[b]) for a, b, _, _ in rel if a not in hub and b not in hub and area[a] != area[b])
-    if not links:
-        return []
-    out = ['flowchart LR'] + [f'  {nid("A_" + k)}["{esc(v)}"]' for k, v in labels.items()]
-    out += [f'  {nid("A_" + a)} -->|{c}| {nid("A_" + b)}' for (a, b), c in sorted(links.items(), key=lambda x: -x[1])[:20]]
-    return fence(out)
+def links(entities, rel, hub, kinds):
+    """The links a picture draws: (from, to, arrow, label), from the one to the many ("one Order has many OrderLines"),
+    whichever side the code declares it on. A plain id field named after an entity (customerId) is a link too, dotted: the
+    code declares no relation. A label is a field name that says more than the entity's own name (owner, for a Customer)."""
+    table = {t['name']: t.get('table') for t in entities}
+    by_lower = {n.lower(): n for n, tb in table.items() if tb}
+    fields = defaultdict(list)  # pair of entities -> the fields that link them
+    for t in entities:
+        for name, f in t['fields'].items():
+            for w in set(re.findall(r'[A-Z]\w*', f['type_raw'])) & set(table) - {t['name']}:
+                if not f['static']:
+                    fields[frozenset((t['name'], w))].append((name, f, w))
+    out = []
+    for a, b, many, join in rel:
+        if not (table[a] and table[b]) or {a, b} & set(hub):
+            continue
+        fs = fields[frozenset((a, b))]
+        kind = {kinds.get(x['name']) for _, f, _ in fs for x in f.get('annotations', [])}
+        one = [(n, w) for n, f, w in fs if not COLLECTION.match(f['type_raw'])]  # the row that points: its field names the role
+        label = ', '.join(n for n, w in one if plain(n) not in w.lower())
+        if join or 'many' in kind:
+            out.append((a, b, '<-->', join or ''))
+        elif 'one' in kind and len(one) == len(fs):
+            out.append((a, b, '---', label))
+        else:
+            out.append((a, b, '-->', label) if many else (b, a, '-->', label))
+    seen = {frozenset(x[:2]) for x in rel}
+    for t in entities:
+        for name, f in t['fields'].items():
+            to = by_lower.get(name[:-2].lower()) if name.endswith('Id') and not f['static'] else None
+            if to and table[t['name']] and to != t['name'] and not {to, t['name']} & set(hub) and frozenset((to, t['name'])) not in seen:
+                seen.add(frozenset((to, t['name'])))
+                out.append((to, t['name'], '-.->', name))
+    return out
 
 
-def area_er(members, rel, hub, table):
-    """One area's entities, their links to each other and to entities of other areas (drawn as plain boxes)."""
-    mine = [(a, b, m, j) for a, b, m, j in rel if (a in members or b in members) and a not in hub and b not in hub]
-    if not mine:
-        return []
-    out = ['erDiagram']
-    for a, b, many, jt in mine:
-        shape = '}o--o{' if jt else '||--o{' if many else '}o--||'
-        out.append(f'  {nid(a)} {shape} {nid(b)} : "{jt or "has"}"')
-    drawn = {x for a, b, _, _ in mine for x in (a, b)}
-    out += [f'  {nid(n)} {{ string table "{table[n]}" }}' for n in sorted(members) if n not in drawn and table.get(n)]
-    return fence(out)
+def plain(field):
+    """A field name as it would sit inside an entity's name: categories -> category, prices -> price."""
+    return re.sub(r's$', '', re.sub(r'ies$', 'y', field)).lower()
+
+
+def neighbours(link):
+    near = defaultdict(set)
+    for a, b, *_ in link:
+        near[a].add(b)
+        near[b].add(a)
+    return near
+
+
+def parts(link, entities):
+    """Entity -> the entity whose box lists it: a small table linked to nothing else, that the other one keeps a collection of
+    or that bears its name (OrderLine of Order). A User whose only link is its Role is no part of the role."""
+    near = neighbours(link)
+    keeps = {(t['name'], w) for t in entities for f in t['fields'].values() if COLLECTION.match(f['type_raw'])
+             for w in re.findall(r'[A-Z]\w*', f['type_raw'])}
+    return {b: a for a, b, arrow, _ in link if arrow == '-->' and len(near[b]) == 1 and len(near[a]) > 1 and ((a, b) in keeps or a in b)}
+
+
+def main_entities(link, area, owner, cap=12):
+    """The entities the rest hang on, grown from the most linked one along the links so the picture hangs together. A link to
+    another area counts double, and each entity already picked from an area makes its next one count less."""
+    near = neighbours(link)
+    score = {x: sum(1 + (area[x] != area[y]) for y in ys) for x, ys in near.items() if x not in owner}
+    picked, per_area = [], Counter()
+    while len(picked) < min(cap, len(score)):
+        left = [x for x in score if x not in picked]
+        x = min([x for x in left if near[x] & set(picked)] or left, key=lambda x: (-score[x] / (1 + per_area[area[x]]), x))
+        picked.append(x)
+        per_area[area[x]] += 1
+    return set(picked)
+
+
+def self_links(entities):
+    """Entity -> its fields that point to another row of the same table, such as the parent of a category."""
+    own = {t['name']: [n for n, f in t['fields'].items() if not f['static'] and f['type_raw'] == t['name']] for t in entities}
+    return {k: v for k, v in own.items() if v}
+
+
+def entity_picture(names, link, owner, own, outside=None):
+    """Tables as boxes, the tables that belong to them listed inside, and the links between the boxes; a table with neither is
+    left to the page's list. `outside`: entity name -> its area, for the boxes of another area (dashed), drawn only for their
+    links to `names`."""
+    outside = outside or {}
+    held = defaultdict(list)
+    for x, o in owner.items():
+        if o in names and o not in outside:
+            held[o].append(x)
+    boxes = {x for x in names if x not in owner}
+    drawn = [x for x in link if x[0] in boxes and x[1] in boxes and not (x[0] in outside and x[1] in outside)]
+    shown = sorted(set(held) | {x for a, b, *_ in drawn for x in (a, b)})
+    out = ['flowchart LR']
+    for x in shown:
+        lines = [f'<b>{x}</b>'] + ([f'({outside[x]})'] if x in outside else [f'+\u00a0{p}' for p in sorted(held[x])]
+                                   + [f'\u21ba\u00a0{f}' for f in own.get(x, [])])
+        out.append(f'  {nid(x)}["{esc("<br/>".join(lines))}"]')
+    out += [f'  {nid(a)} {arrow}{f"|{esc(label)}|" if label else ""} {nid(b)}' for a, b, arrow, label in drawn]
+    dashed = [nid(x) for x in shown if x in outside]
+    if dashed:
+        out += ['  classDef outside stroke-dasharray: 4 4', f'  class {",".join(dashed)} outside']
+    return fence(out) if shown else []
 
 
 def endpoint_index(G, http, reach_fn, notes, handler=lambda m: f"`{G.nodes[m['type']]['name']}.{m['name']}`"):
