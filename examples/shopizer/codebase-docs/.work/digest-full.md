@@ -2,7 +2,7 @@
 1204 source files (Java), 114489 lines, 1193 types. Call resolution 99% (static analysis; reflection/DI wiring not visible).
 Modules: shopizer 3.2.5 (parent spring-boot-starter-parent); sm-core (parent shopizer); sm-core-model (parent shopizer); sm-core-modules (parent shopizer); sm-shop (parent shopizer); sm-shop-model (parent shopizer)
 Dependencies: aws-java-sdk-s3, aws-java-sdk-ses, braintree-java, jackson-annotations, jackson-core, jackson-databind, google-cloud-storage, guava, google-maps-services, json-simple, h2, geoip2, merchantsdk, shipping-canadapost-spring-boot-starter, shopizer-commons, shopizer-search-opensearch-spring-boot-starter, sm-core, sm-core-model, sm-core-modules, sm-shop-model, stripe-java, commons-collections, commons-fileupload, commons-io, commons-validator, jjwt, springfox-swagger-ui, springfox-swagger2, javax.annotation-api, javax.inject, javax.mail-api, mail, validation-api, mysql-connector-java, ehcache, commons-collections4, commons-lang3, commons-rng-simple, httpclient, tomcat-embed-jasper, drools-compiler, drools-core, drools-decisiontables, freemarker, hibernate-ehcache, infinispan-core, infinispan-tree, json, junit-vintage-engine, kie-ci, kie-spring, mapstruct, antisamy, passay, spring-boot-starter-actuator, spring-boot-starter-aop, spring-boot-starter-data-jpa, spring-boot-starter-security, spring-boot-starter-test, spring-boot-starter-tomcat, spring-security-test, spring-context-support, spring-core, spring-webmvc
-Analysed: commit 6a4a0a65a340 on HEAD (2025-03-23). Versions: Java 11, Spring Boot 2.5.12.
+Analysed: commit 6a4a0a65a340 on 3.2.7 (2025-03-23). Versions: Java 11, Spring Boot 2.5.12.
 Databases in config (type only, from connection strings): H2 (tests, docker profile); MySQL (cloud profile, dependency profile, gcp profile, local profile, mysql profile)
 Words used across names (candidates for key terms; number of names holding each): salesmanager 1193, shop 657, business 340, product 313, catalog 288, store 211, readable 161, customer 113, order 110, attribute 109, modules 96, repositories 92, persistable 88, option 84, facade 76, content 70, shipping 59, populator 59, system 53, user 48, security 48, mapper 43, cms 40, image 38, integration 38, description 37, variant 36, file 36, merchant 33, category 31, cart 31, tax 31, shopping 30, reference 26, payment 24, price 24, review 23, group 23, optin 22, total 21, shoppingcart 21, module 20, manufacturer 20, custom 19, entry 17, pageable 17, references 16, quote 15, variation 15, transaction 14, payments 14, inventory 14, zone 13, rate 13, authentication 13, products 12, cache 12, email 12, tiles 12, full 12
 Config keys (values omitted): sm-shop/src/test/resources/application-test.properties: server.port, spring.jpa.properties.hibernate.default_schema, logging.level.org.hibernate.SQL, logging.level.com.zaxxer.hikari.HikariConfig, logging.level.org.hibernate.type.descriptor.sql.BasicBinder, logging.level.org.springframework, logging.level.com.shopizer, logging.level.org.hibernate, logging.level.org.apache.http, server.error.whitelabel.enabled, spring.servlet.multipart.max-file-size, spring.servlet.multipart.max-request-size, spring.main.allow-bean-definition-overriding, management.endpoints.enabled-by-default, management.endpoint.info.enabled, management.endpoint.health.enabled, management.endpoint.health.sensitive, management.endpoint.health.show-details, management.health.probes.enabled, management.endpoint.health.group.global.include, management.security.enabled; sm-shop/src/main/resources/application.properties: server.port, spring.jpa.properties.hibernate.default_schema, logging.level.org.hibernate.SQL, logging.level.com.zaxxer.hikari.HikariConfig, logging.level.org.hibernate.type.descriptor.sql.BasicBinder, logging.level.org.springframework, logging.level.com.shopizer, logging.level.org.hibernate, logging.level.org.apache.http, server.error.whitelabel.enabled, spring.servlet.multipart.max-file-size, spring.servlet.multipart.max-request-size, spring.jpa.hibernate.use-new-id-generator-mappings, spring.main.allow-bean-definition-overriding, application-description, application-version, build.timestamp, management.endpoints.web.exposure.include, management.endpoint.health.show-details, management.endpoint.health.show-components, management.health.elasticsearch.enabled, management.health.mail.enabled, management.health.ping.enabled; sm-core/src/test/resources/application.properties: spring.jpa.hibernate.use-new-id-generator-mappings, spring.main.allow-bean-definition-overriding, logging.level.org.springframework.web, logging.level.org.springframework.security, logging.level.com.shopizer, logging.level.org.hibernate, logging.level.org.apache.http.headers, logging.level.org.apache.http.client, logging.level.org.apache.http.impl, logging.level.org.apache.http.wire, logging.level.com.salesmanager, spring.jpa.properties.hibernate.default_schema, shopizer.test
@@ -409,6 +409,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
       - ZoneServiceImpl.getByCode  @Cacheable  (via ZoneService)
         - ZoneRepository.findByCode [DB ZONE]
       - SalesManagerEntityService.getById  (interface, 9 implementations: ContentServiceImpl, CustomerServiceImpl, ManufacturerServiceImpl, PermissionService, PermissionServiceImpl, ProductAttributeServiceImpl, ...)
+      - SalesManagerEntityService.getById  (interface, 9 implementations: ContentServiceImpl, CustomerServiceImpl, ManufacturerServiceImpl, PermissionService, PermissionServiceImpl, ProductAttributeServiceImpl, ...)
       - LanguageServiceImpl.getByCode  @Cacheable  (via LanguageService)
         - LanguageRepository.findByCode [DB LANGUAGE]
     - order.Order.setChannel(OrderChannel.API)
@@ -427,6 +428,8 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
     - OrderProductDownload.setMaxdays(ApplicationConstants.MAX_DOWNLOAD_DAYS)
     - OrderProductPopulator.orderProductPrice
     - SalesManagerEntityService.getById  (interface, 9 implementations: ContentServiceImpl, CustomerServiceImpl, ManufacturerServiceImpl, PermissionService, PermissionServiceImpl, ProductAttributeServiceImpl, ...)
+    - ProductOption.getDescriptionsSettoList
+    - attribute.ProductOptionValue.getDescriptionsSettoList
   - ShippingQuoteServiceImpl.getShippingSummary  (via ShippingQuoteService)
     - ShippingQuoteRepository.getOne [DB SHIPPING_QUOTE]
     - ShippingServiceImpl.hasTaxOnShipping  (via ShippingService)
@@ -461,6 +464,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
             - order.OrderTotal.setOrderTotalType(OrderTotalType.SUBTOTAL)
             - order.OrderTotal.setTitle(Constants.OT_SUBTOTAL_MODULE_CODE)
             - PricingServiceImpl.calculateProductPrice  (via PricingService)  (see above)
+        - product.Product.getProductDescription
       - ShippingServiceImpl.getShippingConfiguration  (via ShippingService)  (see above)
       - TaxServiceImpl.calculateTax  (via TaxService)
         - TaxServiceImpl.getTaxConfiguration
@@ -484,6 +488,8 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
   - customer.Customer.setNick(null)
   - OrderServiceImpl.processOrder  (via OrderService)
     - OrderServiceImpl.process
+      - UserContext.getCurrentInstance
+        - EXT ThreadLocal.get()
       - PaymentServiceImpl.processPayment  (via PaymentService)
         - PaymentServiceImpl.getPaymentModulesConfigured
           - MerchantConfigurationServiceImpl.getMerchantConfiguration  (via MerchantConfigurationService)  (see above)
@@ -511,10 +517,13 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
       - SalesManagerEntityService.create  (interface, 6 implementations: CategoryServiceImpl, CustomerReviewServiceImpl, ProductReviewServiceImpl, ProductServiceImpl, SalesManagerEntityServiceImpl, TransactionServiceImpl)
       - SalesManagerEntityServiceImpl.create
         - SalesManagerEntityServiceImpl.save  (see above)
+      - SalesManagerEntityService.create  (interface, 6 implementations: CategoryServiceImpl, CustomerReviewServiceImpl, ProductReviewServiceImpl, ProductServiceImpl, SalesManagerEntityServiceImpl, TransactionServiceImpl)
       - SalesManagerEntityService.update  (interface, 4 implementations: CustomerReviewServiceImpl, ProductReviewServiceImpl, ProductServiceImpl, SalesManagerEntityServiceImpl)
       - SalesManagerEntityService.getById  (interface, 9 implementations: ContentServiceImpl, CustomerServiceImpl, ManufacturerServiceImpl, PermissionService, PermissionServiceImpl, ProductAttributeServiceImpl, ...)
+      - SalesManagerEntityService.update  (interface, 4 implementations: CustomerReviewServiceImpl, ProductReviewServiceImpl, ProductServiceImpl, SalesManagerEntityServiceImpl)
   - facade.ShoppingCartFacadeImpl.saveOrUpdateShoppingCart  (via facade.ShoppingCartFacade)
     - ShoppingCartServiceImpl.saveOrUpdate  (via ShoppingCartService)
+      - UserContext.getCurrentInstance  (see above)
       - SalesManagerEntityServiceImpl.create  (see above)
       - SalesManagerEntityServiceImpl.update  (see above)
   - CoreConfiguration.getProperty
@@ -527,6 +536,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
       - PricingServiceImpl.getDisplayAmount  (via PricingService)
         - ProductPriceUtils.getStoreFormatedAmountWithCurrency
       - EmailUtils.createEmailObjectsMap
+        - DateUtil.getPresentYear
         - LabelUtils.getMessage
           - EXT ApplicationContext.getMessage(key, args, locale)
         - LabelUtils.getMessage  (see above)
@@ -547,13 +557,16 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
       - EmailServiceImpl.sendHtmlEmail  (via EmailService)
         - EmailServiceImpl.getEmailConfiguration
           - MerchantConfigurationServiceImpl.getMerchantConfiguration  (via MerchantConfigurationService)  (see above)
+        - EmailComponent.setEmailConfig  (via HtmlEmailSender)
         - EmailComponent.send  (via HtmlEmailSender)
           - EmailModule.send  (interface, 2 implementations)
             - DefaultEmailSenderImpl.send
+              - EXT Configuration.setClassForTemplateLoading(DefaultEmailSenderImpl.class, "/")
               - EXT Configuration.getTemplate( new StringBuilder(TEMPLATE_PATH).append("/").append(tmpl).toString())
               - EXT JavaMailSender.send(preparator)
             - SESEmailSenderImpl.send
               - SESEmailSenderImpl.prepareHtml
+                - EXT Configuration.setClassForTemplateLoading(DefaultEmailSenderImpl.class, "/")
                 - EXT Configuration.getTemplate(new StringBuilder(TEMPLATE_PATH) .append("/").append(email.getTemplate)
               - EXT AmazonSimpleEmailService.sendEmail(request)
     - CoreConfiguration.getProperty
@@ -571,6 +584,8 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
 - order.OrderFacadeImpl.orderConfirmation  (via v1.OrderFacade)
   - ReadableCustomerMapper.convert
     - ReadableCustomerMapper.merge
+      - attribute.CustomerOption.getDescriptionsSettoList
+      - attribute.CustomerOptionValue.getDescriptionsSettoList
   - order.OrderFacadeImpl.convertOrderTotal
     - ReadableOrderTotalMapper.convert
       - ReadableOrderTotalMapper.merge
@@ -597,7 +612,9 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
               - AbstractimageFilePath.buildProductImageUtils  (via ImageFilePath)
                 - AbstractimageFilePath.getBasePath  (interface, 3 implementations)
             - ReadableProductMapper.createProperty
+              - ProductOption.getDescriptionsSettoList  (see above)
             - ReadableProductMapper.createOption
+              - ProductOption.getDescriptionsSettoList  (see above)
             - PricingServiceImpl.getDisplayAmount  (via PricingService)  (see above)
             - AbstractimageFilePath.buildProductPropertyImageUtils  (via ImageFilePath)
               - AbstractimageFilePath.getBasePath  (interface, 3 implementations)
@@ -605,6 +622,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
                 - ImageFilePathUtils.getBasePath
                 - LocalImageFilePathUtils.getBasePath  (see above)
             - attribute.ProductOptionValue.setSortOrder(0)
+            - attribute.ProductOptionValue.getDescriptionsSettoList  (see above)
             - ReadableProductVariantMapper.convert
               - ReadableProductVariantMapper.merge
                 - DateUtil.formatDate
@@ -618,6 +636,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
               - ReadableProductMapper.optionValue
                 - AbstractimageFilePath.buildProductPropertyImageUtils  (via ImageFilePath)  (see above)
                 - attribute.ProductOptionValue.setSortOrder(0)
+                - attribute.ProductOptionValue.getDescriptionsSettoList  (see above)
               - ReadableProductMapper.addOptionValue
             - ReadableProduct.setCanBePurchased(true)
             - PricingServiceImpl.calculateProductPrice  (via PricingService)  (see above)
@@ -681,7 +700,9 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
         - ProductPriceUtils.getStoreFormatedAmountWithCurrency  (see above)
     - ShippingQuoteModule.getShippingQuotes  (interface, 6 implementations: CustomShippingQuoteRules, CustomWeightBasedShippingQuote, PriceByDistanceShippingQuoteRules, StorePickupShippingQuote, UPSShippingQuote, USPSShippingQuote)
     - PricingServiceImpl.getDisplayAmount  (via PricingService)  (see above)
+    - ShippingOption.getOptionPrice
     - CountryServiceImpl.getCountriesMap  @Cacheable  (via CountryService)  (see above)
+    - UserContext.getCurrentInstance  (see above)
     - Quote.setFreeShipping(true)
     - Quote.setModule("FREE")
     - Quote.setOptionCode("FREE")
@@ -689,6 +710,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
     - SalesManagerEntityServiceImpl.save  (via SalesManagerEntityService)  (see above)
 - facade.OrderFacadeImpl.getShippingSummary  (via facade.OrderFacade)
   - ShippingSummary.setShippingQuote(true)
+  - ShippingOption.getOptionPrice  (see above)
 - ReadableShippingSummaryPopulator.populate
   - PricingServiceImpl.getDisplayAmount  (via PricingService)  (see above)
 - LabelUtils.getMessage  (see above)
@@ -719,6 +741,8 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
       - CustomerServiceImpl.getByNick  (via CustomerService)  (see above)
     - facade.CustomerFacadeImpl.convertCustomerToReadableCustomer
       - ReadableCustomerPopulator.populate
+        - attribute.CustomerOption.getDescriptionsSettoList  (see above)
+        - attribute.CustomerOptionValue.getDescriptionsSettoList  (see above)
   - facade.CustomerFacadeImpl.updateAuthCustomer
     - SalesManagerEntityService.getById  (interface, 9 implementations: ContentServiceImpl, CustomerServiceImpl, ManufacturerServiceImpl, PermissionService, PermissionServiceImpl, ProductAttributeServiceImpl, ...)
     - CustomerPopulator.populate  (see above)
@@ -785,6 +809,8 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
         - PricingServiceImpl.getDisplayAmount  (via PricingService)  (see above)
         - PricingServiceImpl.calculatePriceQuantity  (via PricingService)
         - SalesManagerEntityService.getById  (interface, 9 implementations: ContentServiceImpl, CustomerServiceImpl, ManufacturerServiceImpl, PermissionService, PermissionServiceImpl, ProductAttributeServiceImpl, ...)
+        - ProductOption.getDescriptionsSettoList  (see above)
+        - attribute.ProductOptionValue.getDescriptionsSettoList  (see above)
         - ShoppingCartCalculationServiceImpl.calculate  (via ShoppingCartCalculationService)
           - OrderServiceImpl.calculateShoppingCartTotal  (via OrderService)
             - OrderServiceImpl.caculateShoppingCart
@@ -835,7 +861,9 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
     - LocaleUtils.getLocale  (see above)
     - ReadableList.setRecordsTotal(0)
     - ReadableOrderPopulator.populate
+      - Currency.getCode
       - ReadableMerchantStorePopulator.populate
+        - Currency.getCode
         - CountryServiceImpl.getCountriesMap  @Cacheable  (via CountryService)  (see above)
         - ReadableMerchantStorePopulator.populate  (see above)
         - MerchantStoreEntity.setRetailer(true)
@@ -844,11 +872,44 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
           - AbstractimageFilePath.buildStoreLogoFilePath  (see above)
           - LocalImageFilePathUtils.buildStoreLogoFilePath  (see above)
         - DateUtil.formatDate
+        - LanguageServiceImpl.getLanguagesMap  (via LanguageService)
+          - LanguageServiceImpl.getLanguages
+            - CacheUtils.getFromCache  (see above)
+            - SalesManagerEntityServiceImpl.list
+              - EXT JpaRepository.findAll()
+            - CacheUtils.putInCache  (see above)
       - ReadableOrderPopulator.createTotal
     - facade.OrderFacadeImpl.populateOrderList
       - ReadableList.setRecordsTotal(0)
       - LocaleUtils.getLocale  (see above)
       - ReadableOrderPopulator.populate  (see above)
+      - facade.OrderFacadeImpl.setOrderProductList
+        - ReadableOrderProductPopulator.setimageUtils
+        - ReadableOrderProductPopulator.populate
+          - PricingServiceImpl.getDisplayAmount  (via PricingService)  (see above)
+          - ProductServiceImpl.getBySku  (via ProductService)  (see above)
+          - ReadableProductPopulator.setimageUtils
+          - ReadableProductPopulator.populate
+            - product.Product.getProductDescription  (see above)
+            - ReadableProductPopulator.populateDescription
+            - ReadableProductPopulator.type
+              - ReadableProductPopulator.typeDescription
+            - address.Address.setBillingAddress(true)
+            - DateUtil.formatDate
+            - AbstractimageFilePath.buildProductImageUtils  (via ImageFilePath)  (see above)
+            - ReadableCategoryPopulator.populate
+              - category.Category.getDescription
+            - ReadableProductPopulator.createProperty
+              - ProductOption.getDescriptionsSettoList  (see above)
+            - ReadableProductPopulator.createOption
+              - ProductOption.getDescriptionsSettoList  (see above)
+            - PricingServiceImpl.getDisplayAmount  (via PricingService)  (see above)
+            - AbstractimageFilePath.buildProductPropertyImageUtils  (via ImageFilePath)  (see above)
+            - attribute.ProductOptionValue.setSortOrder(0)
+            - attribute.ProductOptionValue.getDescriptionsSettoList  (see above)
+            - ReadableProduct.setCanBePurchased(true)
+            - PricingServiceImpl.calculateProductPrice  (via PricingService)  (see above)
+            - ReadableProduct.setDiscounted(true)
 ### GET /api/v1/auth/orders/{id} -> OrderApi.getOrder
 - CustomerServiceImpl.getByNick  (via CustomerService)  (see above)
 - facade.OrderFacadeImpl.getReadableOrder  (via facade.OrderFacade)
@@ -859,26 +920,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
     - facade.CustomerFacadeImpl.convertCustomerToReadableCustomer  (see above)
   - ReadableOrderPopulator.populate  (see above)
   - ReadableOrderProductPopulator.setimageUtils
-  - ReadableOrderProductPopulator.populate
-    - PricingServiceImpl.getDisplayAmount  (via PricingService)  (see above)
-    - ProductServiceImpl.getBySku  (via ProductService)  (see above)
-    - ReadableProductPopulator.setimageUtils
-    - ReadableProductPopulator.populate
-      - ReadableProductPopulator.populateDescription
-      - ReadableProductPopulator.type
-        - ReadableProductPopulator.typeDescription
-      - address.Address.setBillingAddress(true)
-      - DateUtil.formatDate
-      - AbstractimageFilePath.buildProductImageUtils  (via ImageFilePath)  (see above)
-      - ReadableCategoryPopulator.populate
-      - ReadableProductPopulator.createProperty
-      - ReadableProductPopulator.createOption
-      - PricingServiceImpl.getDisplayAmount  (via PricingService)  (see above)
-      - AbstractimageFilePath.buildProductPropertyImageUtils  (via ImageFilePath)  (see above)
-      - attribute.ProductOptionValue.setSortOrder(0)
-      - ReadableProduct.setCanBePurchased(true)
-      - PricingServiceImpl.calculateProductPrice  (via PricingService)  (see above)
-      - ReadableProduct.setDiscounted(true)
+  - ReadableOrderProductPopulator.populate  (see above)
 ### GET /api/v1/auth/refresh -> AuthenticateUserApi.refreshAndGetAuthenticationToken
 - JWTTokenUtil.getUsernameFromToken  (see above)
 - EXT UserDetailsService.loadUserByUsername(username)
@@ -1051,12 +1093,15 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
   - ContentServiceImpl.listByType  (via ContentService)
     - PageContentRepository.findByContentType [DB MERCHANT_STORE]  [SQL SELECT Content]
   - ContentFacadeImpl.convertContentToReadableContentBox
-    - ContentFacadeImpl.contentDescription
+    - ContentFacadeImpl.setDescription
+      - ContentFacadeImpl.findAppropriateContentDescription
+      - ContentFacadeImpl.contentDescription
+    - ContentFacadeImpl.contentDescription  (see above)
 ### GET /api/v1/content/boxes/{code} -> ContentApi.getBoxByCode
 - ContentFacadeImpl.getContentBox  (via ContentFacade)
   - ContentServiceImpl.getByCode  (via ContentService)
     - ContentRepository.findByCode [DB CONTENT]  [SQL SELECT Content]
-  - ContentFacadeImpl.findAppropriateContentDescription
+  - ContentFacadeImpl.findAppropriateContentDescription  (see above)
   - ContentFacadeImpl.contentDescription  (see above)
   - ContentFacadeImpl.fixContentDescription
   - ContentServiceImpl.getByCode  (via ContentService)
@@ -1084,6 +1129,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
 - ContentFacadeImpl.getContentPageByName  (via ContentFacade)
   - ContentServiceImpl.getBySeUrl  (via ContentService)
     - ContentRepositoryImpl.getBySeUrl  [SQL SELECT Content]  (via ContentRepositoryCustom)
+      - content.Content.getDescription
   - ContentFacadeImpl.contentDescriptionToReadableContent
     - FilePathUtils.buildStaticFilePath
 ### GET /api/v1/content/pages/{code} -> ContentApi.page
@@ -1105,7 +1151,8 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
   - CountryFacadeImpl.convertToReadableCountry
     - ReadableCountryPopulator.populate
 ### GET /api/v1/currency -> ReferencesApi.getCurrency
-- (no project calls)
+- CurrencyFacadeImpl.getList  (via CurrencyFacade)
+  - SalesManagerEntityServiceImpl.list  (via SalesManagerEntityService)  (see above)
 ### POST /api/v1/customer/login -> AuthenticateCustomerApi.authenticate
 - EXT AuthenticationManager.authenticate( new UsernamePasswordAuthenticationToken( authenticationRequest.getUse)
 - EXT UserDetailsService.loadUserByUsername(authenticationRequest.getUsername())
@@ -1136,6 +1183,11 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
   - facade.CustomerFacadeImpl.getCustomerModel
     - CustomerPopulator.populate  (see above)
     - EXT PasswordEncoder.encode(customer.getPassword())
+    - facade.CustomerFacadeImpl.setCustomerModelDefaultProperties
+      - EXT PasswordEncoder.encode(password)
+      - facade.CustomerFacadeImpl.getListOfGroups
+        - GroupServiceImpl.listGroup  (via GroupService)
+          - GroupRepository.findByType [DB SM_GROUP]  [SQL SELECT Group]
   - CustomerServiceImpl.saveOrUpdate  (via CustomerService)  (see above)
 - EXT AuthenticationManager.authenticate( new UsernamePasswordAuthenticationToken( customer.getUserName(), cust)
 - EXT UserDetailsService.loadUserByUsername(customer.getUserName())
@@ -1163,7 +1215,8 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
     - ReadableCustomerReviewPopulator.populate
       - DateUtil.formatDate
 ### GET /api/v1/languages -> ReferencesApi.getLanguages
-- (no project calls)
+- LanguageFacadeImpl.getLanguages  (via LanguageFacade)
+  - LanguageServiceImpl.getLanguages  (via LanguageService)  (see above)
 ### GET /api/v1/manufacturer/{id} -> ProductManufacturerApi.get
 - ManufacturerFacadeImpl.getManufacturer  (via ManufacturerFacade)
   - SalesManagerEntityService.getById  (interface, 9 implementations: ContentServiceImpl, CustomerServiceImpl, ManufacturerServiceImpl, PermissionService, PermissionServiceImpl, ProductAttributeServiceImpl, ...)
@@ -1283,6 +1336,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
         - UserFacadeImpl.convertPermissionToReadablePermission
   - LanguageServiceImpl.defaultLanguage  (via LanguageService)
     - LanguageServiceImpl.toLanguage
+      - LanguageServiceImpl.getLanguagesMap  (see above)
 - CategoryFacadeImpl.saveCategory  (via CategoryFacade)
   - CategoryFacadeImpl.populateCategory
     - PersistableCategoryPopulator.populate
@@ -1330,10 +1384,13 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
     - SalesManagerEntityServiceImpl.update  (see above)
     - CategoryServiceImpl.getListByLineage  (see above)
     - CategoryServiceImpl.addChild  (see above)
-  - AuditSection.setModifiedBy("Api")
+  - AuditSection.setModifiedBy
 ### PATCH /api/v1/private/category/{id}/visible -> CategoryApi.updateVisible
 - UserFacadeImpl.authenticatedUser  (via UserFacade)
 - UserFacadeImpl.authorizedGroup  (via UserFacade)  (see above)
+- CategoryFacadeImpl.setVisible  (via CategoryFacade)
+  - CategoryFacadeImpl.getById  (see above)
+  - CategoryServiceImpl.saveOrUpdate  (via CategoryService)  (see above)
 ### POST /api/v1/private/configurations/payment -> ConfigurationsApi.create
 - (no project calls)
 ### GET /api/v1/private/configurations/payment -> ConfigurationsApi.listPaymentConfigurations
@@ -1444,14 +1501,14 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
     - ContentRepository.findByTypes [DB CONTENT]  [SQL SELECT Content]
   - ContentFacadeImpl.convertContentToReadableContentEntity
     - ContentFacadeImpl.create  (see above)
+    - content.Content.getDescription  (see above)
 ### POST /api/v1/private/customer -> CustomerApi.create
 - facade.CustomerFacadeImpl.create  (via facade.CustomerFacade)
   - facade.CustomerFacadeImpl.userExist  (see above)
   - facade.CustomerFacadeImpl.convertPersistableCustomerToCustomer
     - CustomerPopulator.populate  (see above)
-    - facade.CustomerFacadeImpl.getListOfGroups
-      - GroupServiceImpl.listGroup  (via GroupService)
-        - GroupRepository.findByType [DB SM_GROUP]  [SQL SELECT Group]
+    - facade.CustomerFacadeImpl.getListOfGroups  (see above)
+  - facade.CustomerFacadeImpl.setCustomerModelDefaultProperties  (see above)
   - facade.CustomerFacadeImpl.saveCustomer  (see above)
   - facade.CustomerFacadeImpl.notifyNewCustomer  @Async
     - LocaleUtils.getLocale  (see above)
@@ -1495,7 +1552,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
 ### POST /api/v1/private/customers/{id}/reviews -> CustomerReviewApi.create
 - facade.CustomerFacadeImpl.createCustomerReview  (via facade.CustomerFacade)
   - CustomerReviewServiceImpl.getByReviewerAndReviewed  (via CustomerReviewService)
-    - CustomerReviewRepository.findByRevieweAndReviewed [DB CUSTOMER_REVIEW]
+    - CustomerReviewRepository.findByRevieweAndReviewed [DB CUSTOMER_REVIEW]  [SQL SELECT CustomerReview]
   - facade.CustomerFacadeImpl.saveOrUpdateCustomerReview
     - facade.CustomerFacadeImpl.convertPersistableCustomerReviewToCustomerReview
       - PersistableCustomerReviewPopulator.populate
@@ -1591,6 +1648,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
   - MerchantConfiguration.setKey(Constants.PAYMENT_MODULES)
   - ConfigurationModulesLoader.toJSONString
     - IntegrationConfiguration.toJSONString
+      - IntegrationConfiguration.getJsonInfo
   - EncryptionImpl.encrypt  (via Encryption)
     - EncryptionImpl.bytesToHex
   - MerchantConfigurationServiceImpl.saveOrUpdate  (via MerchantConfigurationService)
@@ -1775,7 +1833,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
 ### GET /api/v1/private/product/groups -> ProductGroupApi.list
 - ProductItemsFacadeImpl.listProductGroups  (via ProductItemsFacade)
   - ProductRelationshipServiceImpl.getGroups  (via ProductRelationshipService)
-    - ProductRelationshipRepositoryImpl.getGroups  (via ProductRelationshipRepositoryCustom)
+    - ProductRelationshipRepositoryImpl.getGroups  [SQL SELECT ProductRelationship]  (via ProductRelationshipRepositoryCustom)
 ### DELETE /api/v1/private/product/image/{id} -> ProductImageApi.deleteImage
 - SalesManagerEntityService.getById  (interface, 9 implementations: ContentServiceImpl, CustomerServiceImpl, ManufacturerServiceImpl, PermissionService, PermissionServiceImpl, ProductAttributeServiceImpl, ...)
 - SalesManagerEntityService.delete  (interface, 25 implementations: CatalogService, CatalogServiceImpl, CategoryServiceImpl, ContentServiceImpl, CustomerAttributeServiceImpl, CustomerOptionServiceImpl, ...)
@@ -1955,7 +2013,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
 ### GET /api/v1/private/product/unique -> ProductApi.exists
 - ProductCommonFacadeImpl.exists  (via ProductCommonFacade)
   - ProductServiceImpl.exists  (via ProductService)
-    - ProductRepository.existsBySku [DB PRODUCT]  [SQL SELECT MerchantStore,ProductVariant]
+    - ProductRepository.existsBySku [DB PRODUCT]  [SQL SELECT MerchantStore,Product,ProductVariant]
 ### PATCH /api/v1/private/product/{id} -> ProductApi.changeProductOrder
 - SalesManagerEntityService.getById  (interface, 9 implementations: ContentServiceImpl, CustomerServiceImpl, ManufacturerServiceImpl, PermissionService, PermissionServiceImpl, ProductAttributeServiceImpl, ...)
 ### DELETE /api/v1/private/product/{id} -> ProductApi.delete
@@ -2151,7 +2209,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
 ### PATCH /api/v1/private/products/group/{code} -> ProductGroupApi.updateGroup
 - ProductItemsFacadeImpl.updateProductGroup  (via ProductItemsFacade)
   - ProductRelationshipServiceImpl.getGroupDefinition  (via ProductRelationshipService)
-    - ProductRelationshipRepositoryImpl.getByGroup  (via ProductRelationshipRepositoryCustom)
+    - ProductRelationshipRepositoryImpl.getByGroup  [SQL SELECT ProductRelationship]  (via ProductRelationshipRepositoryCustom)
   - ProductRelationshipServiceImpl.activateGroup  (via ProductRelationshipService)
     - ProductRelationshipServiceImpl.getGroupDefinition  (see above)
     - ProductRelationship.setActive(true)
@@ -2170,6 +2228,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
     - SalesManagerEntityService.getById  (interface, 9 implementations: ContentServiceImpl, CustomerServiceImpl, ManufacturerServiceImpl, PermissionService, PermissionServiceImpl, ProductAttributeServiceImpl, ...)
     - DateUtil.formatDate
     - DateUtil.getDate
+    - SalesManagerEntityService.getById  (interface, 9 implementations: ContentServiceImpl, CustomerServiceImpl, ManufacturerServiceImpl, PermissionService, PermissionServiceImpl, ProductAttributeServiceImpl, ...)
     - LanguageServiceImpl.getByCode  @Cacheable  (via LanguageService)  (see above)
     - Description.setName("-")
   - SalesManagerEntityService.create  (interface, 6 implementations: CategoryServiceImpl, CustomerReviewServiceImpl, ProductReviewServiceImpl, ProductServiceImpl, SalesManagerEntityServiceImpl, TransactionServiceImpl)
@@ -2185,12 +2244,12 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
 - SalesManagerEntityService.getById  (interface, 9 implementations: ContentServiceImpl, CustomerServiceImpl, ManufacturerServiceImpl, PermissionService, PermissionServiceImpl, ProductAttributeServiceImpl, ...)
 - ProductItemsFacadeImpl.addItemToGroup  (via ProductItemsFacade)
   - ProductRelationshipServiceImpl.getByGroup  (via ProductRelationshipService)
-    - ProductRelationshipRepositoryImpl.getByType  (via ProductRelationshipRepositoryCustom)
+    - ProductRelationshipRepositoryImpl.getByType  [SQL SELECT ProductRelationship]  (via ProductRelationshipRepositoryCustom)
   - ProductRelationship.setActive(true)
   - ProductRelationshipServiceImpl.saveOrUpdate  (via ProductRelationshipService)  (see above)
   - ProductItemsFacadeImpl.listItemsByGroup
     - ProductRelationshipServiceImpl.getByGroup  (via ProductRelationshipService)
-      - ProductRelationshipRepositoryImpl.getByType  (via ProductRelationshipRepositoryCustom)
+      - ProductRelationshipRepositoryImpl.getByType  [SQL SELECT ProductRelationship]  (via ProductRelationshipRepositoryCustom)
     - ProductItemsFacadeImpl.listItemsByIds
       - ProductServiceImpl.listByStore  (via ProductService)
         - ProductRepositoryImpl.listByStore  [SQL SELECT Product]  (via ProductRepositoryCustom)
@@ -2202,7 +2261,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
 - SalesManagerEntityService.getById  (interface, 9 implementations: ContentServiceImpl, CustomerServiceImpl, ManufacturerServiceImpl, PermissionService, PermissionServiceImpl, ProductAttributeServiceImpl, ...)
 - ProductItemsFacadeImpl.removeItemFromGroup  (via ProductItemsFacade)
   - ProductRelationshipServiceImpl.getByType  (via ProductRelationshipService)
-    - ProductRelationshipRepositoryImpl.getByTypeAndRelatedProduct  (via ProductRelationshipRepositoryCustom)
+    - ProductRelationshipRepositoryImpl.getByTypeAndRelatedProduct  [SQL SELECT ProductRelationship]  (via ProductRelationshipRepositoryCustom)
   - SalesManagerEntityService.delete  (interface, 25 implementations: CatalogService, CatalogServiceImpl, CategoryServiceImpl, ContentServiceImpl, CustomerAttributeServiceImpl, CustomerOptionServiceImpl, ...)
   - ProductItemsFacadeImpl.listItemsByGroup  (see above)
 ### GET /api/v1/private/shipping/expedition -> ShippingExpeditionApi.expedition
@@ -2225,6 +2284,9 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
       - shipping.ShippingConfiguration.toJSONString
         - shipping.ShippingConfiguration.transformPackage
       - MerchantConfigurationServiceImpl.saveOrUpdate  (via MerchantConfigurationService)  (see above)
+  - ShippingServiceImpl.setSupportedCountries  (via ShippingService)
+    - MerchantConfigurationServiceImpl.getMerchantConfiguration  (via MerchantConfigurationService)  (see above)
+    - MerchantConfigurationServiceImpl.saveOrUpdate  (via MerchantConfigurationService)  (see above)
 ### POST /api/v1/private/shipping/origin -> ShippingConfigurationApi.saveShippingOrigin
 - AuthorizationUtils.authenticatedUser  (see above)
 - AuthorizationUtils.authorizeUser  (see above)
@@ -2366,6 +2428,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
 - UserFacadeImpl.authorizedGroup  (via UserFacade)  (see above)
 - MerchantStoreApi.createMerchantStoreCriteria
   - ServiceRequestCriteriaBuilderUtils.buildRequestCriterias
+    - ServiceRequestCriteriaBuilderUtils.setValue
 - UserFacadeImpl.userInRoles  (via UserFacade)
 - Criteria.setStoreCode(null)
 - StoreFacadeImpl.findAll  (via StoreFacade)
@@ -2601,7 +2664,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
   - ProductFacadeImpl.relatedItems
     - ReadableProductPopulator.setimageUtils
     - ProductRelationshipServiceImpl.getByType  (via ProductRelationshipService)
-      - ProductRelationshipRepositoryImpl.getByType  (via ProductRelationshipRepositoryCustom)
+      - ProductRelationshipRepositoryImpl.getByType  [SQL SELECT ProductRelationship]  (via ProductRelationshipRepositoryCustom)
     - ReadableProductPopulator.populate  (see above)
   - ProductFacadeV2Impl.relatedItems
     - ReadableProductPopulator.setimageUtils
@@ -2640,7 +2703,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
 ### DELETE /api/v1/products/group/{code} -> ProductGroupApi.deleteGroup
 - ProductItemsFacadeImpl.deleteGroup  (via ProductItemsFacade)
   - ProductRelationshipServiceImpl.deleteGroup  (via ProductRelationshipService)
-    - ProductRelationshipRepositoryImpl.getByGroup  (via ProductRelationshipRepositoryCustom)  (see above)
+    - ProductRelationshipRepositoryImpl.getByGroup  [SQL SELECT ProductRelationship]  (via ProductRelationshipRepositoryCustom)  (see above)
     - SalesManagerEntityServiceImpl.delete  (see above)
 ### GET /api/v1/products/group/{code} -> ProductGroupApi.getProductItemsByGroup
 - ProductItemsFacadeImpl.listItemsByGroup  (via ProductItemsFacade)  (see above)
@@ -2656,8 +2719,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
     - CoreConfiguration.getProperty
     - EXT SearchModule.searchKeywords(search)
 ### GET /api/v1/sec/private/groups -> SecurityApi.groups
-- SalesManagerEntityServiceImpl.list  (via SalesManagerEntityService)
-  - EXT JpaRepository.findAll()
+- SalesManagerEntityServiceImpl.list  (via SalesManagerEntityService)  (see above)
 ### GET /api/v1/sec/private/permissions -> SecurityApi.permissions
 - SalesManagerEntityServiceImpl.list  (via SalesManagerEntityService)  (see above)
 ### GET /api/v1/sec/private/{group}/permissions -> SecurityApi.listPermissions
@@ -2743,6 +2805,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
     - ProductAvailability.setRegion(Constants.ALL_REGIONS)
     - price.ProductPrice.setDefaultPrice(true)
     - price.ProductPrice.setCode(ProductPriceEntity.DEFAULT_PRICE_CODE)
+    - Description.setName(ProductPriceDescription.DEFAULT_PRICE_DESCRIPTION)
     - PersistableProductAttributeMapper.convert  (see above)
     - CategoryServiceImpl.getByCode  (via CategoryService)  (see above)
     - CategoryServiceImpl.getById  (via CategoryService)  (see above)
@@ -2918,6 +2981,8 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
 ### PATCH /api/v2/private/product/{sku} -> ProductApiV2.update
 - ProductCommonFacadeImpl.update  (via ProductCommonFacade)
   - ProductServiceImpl.getBySku  (via ProductService)  (see above)
+  - ProductCommonFacadeImpl.setAvailability
+    - PricingServiceImpl.getAmount  (via PricingService)  (see above)
   - ProductServiceImpl.saveProduct  (via ProductService)  (see above)
 ### GET /api/v2/product/name/{friendlyUrl} -> ProductApiV2.getByfriendlyUrl
 - ProductFacade.getProductBySeUrl  (interface, 2 implementations)
@@ -2965,8 +3030,10 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
 - AjaxResponse.setStatus(200)
 ### GET /services/public/{store} -> StoreContactRESTController.store
 - MerchantStoreServiceImpl.getByCode  (via MerchantStoreService)  (see above)
+- LanguageServiceImpl.getLanguagesMap  (via LanguageService)  (see above)
 ### POST /services/public/{store}/contact -> StoreContactRESTController.contact
 - MerchantStoreServiceImpl.getByCode  (via MerchantStoreService)  (see above)
+- LanguageServiceImpl.getLanguagesMap  (via LanguageService)  (see above)
 - LocaleUtils.getLocale  (see above)
 - EmailTemplatesUtils.sendContactEmail  @Async  (see above)
 - AjaxResponse.setStatus(AjaxResponse.RESPONSE_STATUS_SUCCESS)
@@ -3081,7 +3148,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
 - raw SQL table `CustomerOption`: SELECT by CustomerOptionRepository.findByCode; SELECT by CustomerOptionRepository.findByStore; SELECT by CustomerOptionRepository.findOne
 - raw SQL table `CustomerOptionSet`: SELECT by CustomerOptionSetRepository.findByOptionId; SELECT by CustomerOptionSetRepository.findByOptionValueId; SELECT by CustomerOptionSetRepository.findByStore; SELECT by CustomerOptionSetRepository.findOne
 - raw SQL table `CustomerOptionValue`: SELECT by CustomerOptionValueRepository.findByCode; SELECT by CustomerOptionValueRepository.findByStore; SELECT by CustomerOptionValueRepository.findOne
-- raw SQL table `CustomerReview`: SELECT by CustomerReviewRepository.findByReviewed; SELECT by CustomerReviewRepository.findByReviewer; SELECT by CustomerReviewRepository.findOne
+- raw SQL table `CustomerReview`: SELECT by CustomerReviewRepository.findByRevieweAndReviewed; SELECT by CustomerReviewRepository.findByReviewed; SELECT by CustomerReviewRepository.findByReviewer; SELECT by CustomerReviewRepository.findOne
 - raw SQL table `DigitalProduct`: SELECT by DigitalProductRepository.findByProduct; SELECT by DigitalProductRepository.findOne
 - raw SQL table `Group`: SELECT by GroupRepository.findAll; SELECT by GroupRepository.findByGroupName; SELECT by GroupRepository.findByIds; SELECT by GroupRepository.findByNames; SELECT by GroupRepository.findByPermissions; SELECT by GroupRepository.findByType
 - raw SQL table `MERCHANT_STORE`: SELECT by PageableMerchantRepository.listByGroup
@@ -3093,7 +3160,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
 - raw SQL table `OrderProductDownload`: SELECT by OrderProductDownloadRepository.findByOrderId; SELECT by OrderProductDownloadRepository.findOne
 - raw SQL table `OrderStatusHistory`: SELECT by OrderStatusHistoryRepository.findByOrderId
 - raw SQL table `Permission`: SELECT by PermissionRepository.findAll; SELECT by PermissionRepository.findByGroups; SELECT by PermissionRepository.findOne; SELECT by PermissionRepositoryImpl.listByCriteria
-- raw SQL table `Product`: SELECT by CategoryRepositoryImpl.countProductsByCategories; SELECT by CategoryRepositoryImpl.listByProduct; SELECT by ManufacturerRepository.countByProduct; SELECT by ManufacturerRepository.findByCategoriesAndLanguage; SELECT by ManufacturerRepository.findByProductInCategoryId; SELECT by ProductQueryBuilder.buildProductQuery; SELECT by ProductRepositoryImpl.getByCode; SELECT by ProductRepositoryImpl.getByFriendlyUrl; SELECT by ProductRepositoryImpl.getById; SELECT by ProductRepositoryImpl.getProductForLocale; SELECT by ProductRepositoryImpl.getProductWithOnlyMerchantStoreById; SELECT by ProductRepositoryImpl.getProductsListByCategories; SELECT by ProductRepositoryImpl.getProductsListForLocale; SELECT by ProductRepositoryImpl.listByStore; SELECT by ProductRepositoryImpl.listByTaxClass; SELECT by ProductRepositoryImpl.productQueryV1; SELECT by ProductRepositoryImpl.productQueryV2
+- raw SQL table `Product`: SELECT by CategoryRepositoryImpl.countProductsByCategories; SELECT by CategoryRepositoryImpl.listByProduct; SELECT by ManufacturerRepository.countByProduct; SELECT by ManufacturerRepository.findByCategoriesAndLanguage; SELECT by ManufacturerRepository.findByProductInCategoryId; SELECT by ProductQueryBuilder.buildProductQuery; SELECT by ProductRepository.existsBySku; SELECT by ProductRepositoryImpl.getByCode; SELECT by ProductRepositoryImpl.getByFriendlyUrl; SELECT by ProductRepositoryImpl.getById; SELECT by ProductRepositoryImpl.getProductForLocale; SELECT by ProductRepositoryImpl.getProductWithOnlyMerchantStoreById; SELECT by ProductRepositoryImpl.getProductsListByCategories; SELECT by ProductRepositoryImpl.getProductsListForLocale; SELECT by ProductRepositoryImpl.listByStore; SELECT by ProductRepositoryImpl.listByTaxClass; SELECT by ProductRepositoryImpl.productQueryV1; SELECT by ProductRepositoryImpl.productQueryV2
 - raw SQL table `ProductAttribute`: SELECT by PageableProductAttributeRepository.findByProductId; SELECT by ProductAttributeRepository.findByAttributeIds; SELECT by ProductAttributeRepository.findByOptionId; SELECT by ProductAttributeRepository.findByOptionValueId; SELECT by ProductAttributeRepository.findByProductId; SELECT by ProductAttributeRepository.findOne; SELECT by ProductAttributeRepository.findOptionsByCategoryLineage
 - raw SQL table `ProductAvailability`: SELECT by PageableProductAvailabilityRepository.getByProductId; SELECT by PageableProductAvailabilityRepository.getBySku; SELECT by PageableProductAvailabilityRepository.listByStore; SELECT by ProductAvailabilityRepository.getById; SELECT by ProductAvailabilityRepository.getBySku
 - raw SQL table `ProductImage`: SELECT by ProductImageRepository.finById; SELECT by ProductImageRepository.findOne
@@ -3101,6 +3168,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
 - raw SQL table `ProductOptionSet`: SELECT by ProductOptionSetRepository.findByCode; SELECT by ProductOptionSetRepository.findByProductType; SELECT by ProductOptionSetRepository.findByStore; SELECT by ProductOptionSetRepository.findOne
 - raw SQL table `ProductOptionValue`: SELECT by PageableProductOptionValueRepository.listOptionValues; SELECT by ProductOptionValueRepository.findByCode; SELECT by ProductOptionValueRepository.findByName; SELECT by ProductOptionValueRepository.findByReadOnly; SELECT by ProductOptionValueRepository.findByStoreId; SELECT by ProductOptionValueRepository.findOne
 - raw SQL table `ProductPrice`: SELECT by ProductPriceRepository.findByProduct; SELECT by ProductPriceRepository.findByProductInventoty; SELECT by ProductPriceRepository.findOne
+- raw SQL table `ProductRelationship`: SELECT by ProductRelationshipRepositoryImpl.getByGroup; SELECT by ProductRelationshipRepositoryImpl.getByType; SELECT by ProductRelationshipRepositoryImpl.getByTypeAndRelatedProduct; SELECT by ProductRelationshipRepositoryImpl.getGroupByType; SELECT by ProductRelationshipRepositoryImpl.getGroups; SELECT by ProductRelationshipRepositoryImpl.listByProducts
 - raw SQL table `ProductReview`: SELECT by ProductReviewRepository.findByCustomer; SELECT by ProductReviewRepository.findByProduct; SELECT by ProductReviewRepository.findByProductAndCustomer; SELECT by ProductReviewRepository.findByProductNoCustomers; SELECT by ProductReviewRepository.findOne
 - raw SQL table `ProductType`: SELECT by PageableProductTypeRepository.listByStore; SELECT by ProductTypeRepository.findByCode; SELECT by ProductTypeRepository.findById; SELECT by ProductTypeRepository.findByIds
 - raw SQL table `ProductVariant`: SELECT by PageableProductVariantRepositoty.findByProductId; SELECT by ProductRepository.existsBySku; SELECT by ProductVariantRepository.existsBySkuAndProduct; SELECT by ProductVariantRepository.findById; SELECT by ProductVariantRepository.findByIds; SELECT by ProductVariantRepository.findByProductId; SELECT by ProductVariantRepository.findBySku; SELECT by ProductVariantRepository.findOne
@@ -3136,6 +3204,89 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
 - uses org.springframework.security.crypto.password.PasswordEncoder: encode from CustomerPopulator, PersistableUserPopulator, SecurityFacadeImpl, UserFacadeImpl, UserServicesImpl, customer.CustomerFacadeImpl, facade.CustomerFacadeImpl; matches from JWTAdminAuthenticationProvider, JWTCustomerAuthenticationProvider, SecurityFacadeImpl, facade.CustomerFacadeImpl
 - uses org.springframework.security.web.RedirectStrategy: sendRedirect from UserAuthenticationSuccessHandler "/admin/home.html"
 - uses org.springframework.security.web.savedrequest.RequestCache: getRequest from ServicesAuthenticationSuccessHandler; removeRequest from ServicesAuthenticationSuccessHandler
+## Fields of the tables (most linked first; `->` points to another entity, `?` guessed from the name of an id field)
+- MerchantStore: id, auditSection -> AuditSection, parent -> MerchantStore, stores -> MerchantStore, retailer, storename, code, lineage, storephone, storeaddress, storecity, storepostalcode, country -> Country, zone -> Zone, storestateprovince, weightunitcode, seizeunitcode, inBusinessSince, defaultLanguage -> Language, languages -> Language, useCache, storeTemplate, invoiceTemplate, domainName, continueshoppingurl, storeEmailAddress, storeLogo, currency -> Currency, currencyFormatNational
+- product.Product: id, auditSection -> AuditSection, descriptions -> ProductDescription, availabilities -> ProductAvailability, attributes -> ProductAttribute, images -> ProductImage, relationships -> ProductRelationship, merchantStore -> MerchantStore, categories -> Category, variants -> ProductVariant, dateAvailable, available, preOrder, manufacturer -> Manufacturer, type -> ProductType, taxClass -> TaxClass, productVirtual, productShipeable, productIsFree, productLength, productWidth, productHeight, productWeight, productReviewAvg, productReviewCount, productOrdered, sortOrder, sku, refSku, condition, rentalStatus, rentalDuration, rentalPeriod, owner -> Customer
+- customer.Customer: id, auditSection -> AuditSection, attributes -> CustomerAttribute, gender, dateOfBirth, emailAddress, nick, company, password, anonymous, customerReviewAvg, customerReviewCount, provider, defaultLanguage -> Language, reviews -> ProductReview, merchantStore -> MerchantStore, delivery -> Delivery, billing -> Billing, groups -> Group, credentialsResetRequest -> CredentialsReset
+- order.Order: id, status, lastModified, customerId -> Customer?, datePurchased, orderDateFinished, currencyValue, total, ipAddress, shoppingCartCode, channel, orderType, paymentType, paymentModuleCode, shippingModuleCode, customerAgreement, confirmedAddress, delivery -> Delivery, billing -> Billing, creditCard -> CreditCard, currency -> Currency, locale, merchant -> MerchantStore, orderProducts -> OrderProduct, orderTotal -> OrderTotal, orderHistory -> OrderStatusHistory, orderAttributes -> OrderAttribute, customerEmailAddress
+- Country: id, descriptions -> CountryDescription, zones -> Zone, geoZone -> GeoZone, supported, isoCode
+- Zone: id, descriptions -> ZoneDescription, country -> Country, code
+- ProductOption: id, productOptionSortOrder, productOptionType, descriptions -> ProductOptionDescription, merchantStore -> MerchantStore, readOnly, code
+- attribute.ProductOptionValue: id, productOptionValueSortOrder, productOptionValueImage, productOptionDisplayOnly, code, descriptions -> ProductOptionValueDescription, merchantStore -> MerchantStore
+- ProductAvailability: auditSection -> AuditSection, id, product -> Product, merchantStore -> MerchantStore, productVariant -> ProductVariant, sku, dimensions -> ProductDimensions, productQuantity, productDateAvailable, region, regionVariant, owner, productStatus, productIsAlwaysFreeShipping, available, productQuantityOrderMin, productQuantityOrderMax, prices -> ProductPrice
+- TaxRate: id, auditSection -> AuditSection, taxPriority, taxRate, code, piggyback, taxClass -> TaxClass, merchantStore -> MerchantStore, descriptions -> TaxRateDescription, country -> Country, zone -> Zone, stateProvince, parent -> TaxRate, taxRates -> TaxRate
+- user.User: id, adminName, groups -> Group, adminEmail, adminPassword, merchantStore -> MerchantStore, firstName, active, lastName, defaultLanguage -> Language, question1, question2, question3, answer1, answer2, answer3, auditSection -> AuditSection, lastAccess, loginTime, credentialsResetRequest -> CredentialsReset
+- category.Category: id, auditSection -> AuditSection, descriptions -> CategoryDescription, merchantStore -> MerchantStore, parent -> Category, categories -> Category, categoryImage, sortOrder, categoryStatus, visible, depth, lineage, featured, code
+- ProductType: id, auditSection -> AuditSection, descriptions -> ProductTypeDescription, code, allowAddToCart, visible, merchantStore -> MerchantStore
+- variant.ProductVariant: id, auditSection -> AuditSection, dateAvailable, available, defaultSelection, variation -> ProductVariation, product -> Product, code, sortOrder, variationValue -> ProductVariation, sku, productVariantGroup -> ProductVariantGroup, availabilities -> ProductAvailability
+- ProductVariation: auditSection -> AuditSection, id, merchantStore -> MerchantStore, productOption -> ProductOption, productOptionValue -> ProductOptionValue, code, sortOrder, variantDefault
+- orderproduct.OrderProduct: id, sku, productName, productQuantity, oneTimeCharge, order -> Order, orderAttributes -> OrderProductAttribute, prices -> OrderProductPrice, downloads -> OrderProductDownload
+- shoppingcart.ShoppingCart: auditSection -> AuditSection, id, shoppingCartCode, lineItems -> ShoppingCartItem, merchantStore -> MerchantStore, customerId -> Customer?, orderId -> Order?, ipAddress, promoCode, promoAdded
+- attribute.ProductAttribute: id, productAttributePrice, productOptionSortOrder, productAttributeIsFree, productAttributeWeight, attributeDefault, attributeRequired, attributeDisplayOnly, attributeDiscounted, productOption -> ProductOption, productOptionValue -> ProductOptionValue, product -> Product
+- ProductOptionSet: id, code, option -> ProductOption, values -> ProductOptionValue, productTypes -> ProductType, store -> MerchantStore, optionDisplayOnly
+- manufacturer.Manufacturer: id, auditSection -> AuditSection, descriptions -> ManufacturerDescription, image, order, merchantStore -> MerchantStore, code
+- ProductReview: id, audit -> AuditSection, reviewRating, reviewRead, reviewDate, status, customer -> Customer, product -> Product, descriptions -> ProductReviewDescription
+- attribute.CustomerOption: id, sortOrder, customerOptionType, code, active, publicOption, descriptions -> CustomerOptionDescription, merchantStore -> MerchantStore
+- attribute.CustomerOptionValue: id, sortOrder, customerOptionValueImage, code, descriptions -> CustomerOptionValueDescription, merchantStore -> MerchantStore
+- Language: id, auditSection -> AuditSection, code, sortOrder, storesDefaultLanguage -> MerchantStore, stores -> MerchantStore
+- shoppingcart.ShoppingCartItem: id, shoppingCart -> ShoppingCart, quantity, auditSection -> AuditSection, productId -> Product?, sku, attributes -> ShoppingCartAttributeItem, variant
+- Group: id, groupType, groupName, permissions -> Permission, auditSection -> AuditSection
+- catalog.Catalog: id, auditSection -> AuditSection, entry -> CatalogCategoryEntry, merchantStore -> MerchantStore, visible, defaultCatalog, code, sortOrder
+- CatalogCategoryEntry: auditSection -> AuditSection, id, category -> Category, catalog -> Catalog, visible
+- variant.ProductVariantGroup: id, images -> ProductVariantImage, productVariants -> ProductVariant, merchantStore -> MerchantStore
+- content.Content: id, auditSection -> AuditSection, descriptions -> ContentDescription, merchantStore -> MerchantStore, code, visible, linkToMenu, contentPosition, contentType, sortOrder, productGroup
+- attribute.CustomerAttribute: id, customerOption -> CustomerOption, customerOptionValue -> CustomerOptionValue, textValue, customer -> Customer
+- CustomerReview: id, audit -> AuditSection, reviewRating, reviewRead, reviewDate, status, customer -> Customer, reviewedCustomer -> Customer, descriptions -> CustomerReviewDescription
+- OrderProductAttribute: id, productAttributePrice, productAttributeIsFree, productAttributeWeight, orderProduct -> OrderProduct, productOptionId -> ProductOption?, productOptionValueId -> ProductOptionValue?, productAttributeName, productAttributeValueName
+- Quote: id, orderId -> Order?, customerId -> Customer?, cartId, module, optionName, optionCode, optionDeliveryDate, optionShippingDate, quoteDate, estimatedNumberOfDays, price, handling, freeShipping, ipAddress, delivery -> Delivery
+- ShippingOrigin: id, active, merchantStore -> MerchantStore, address, city, postalCode, state, country -> Country, zone -> Zone
+- ShoppingCartAttributeItem: id, auditSection -> AuditSection, productAttributeId -> ProductAttribute?, shoppingCartItem -> ShoppingCartItem
+- SystemNotification: id, key, value, merchantStore -> MerchantStore, user -> User, startDate, endDate, auditSection -> AuditSection
+- TaxClass: id, code, title, products -> Product, merchantStore -> MerchantStore, taxRates -> TaxRate
+- ProductImage: id, descriptions -> ProductImageDescription, productImage, defaultImage, imageType, productImageUrl, imageCrop, product -> Product, sortOrder
+- price.ProductPrice: id, descriptions -> ProductPriceDescription, code, productPriceAmount, productPriceType, defaultPrice, productPriceSpecialStartDate, productPriceSpecialEndDate, productPriceSpecialAmount, productAvailability -> ProductAvailability, productIdentifierId
+- ProductRelationship: id, store -> MerchantStore, product -> Product, relatedProduct -> Product, code, active
+- ProductVariantImage: id, productImage, defaultImage, productVariantGroup -> ProductVariantGroup, descriptions -> ProductVariantImageDescription
+- ProductVariantImageDescription: productVariantImage -> ProductVariantImage, product -> Product, altTag
+- CustomerOptionSet: id, customerOption -> CustomerOption, customerOptionValue -> CustomerOptionValue, sortOrder
+- OrderAccount: id, order -> Order, orderAccountStartDate, orderAccountEndDate, orderAccountBillDay, orderAccountProducts -> OrderAccountProduct
+- OrderAccountProduct: orderAccountProductId, orderAccount -> OrderAccount, orderProduct -> OrderProduct, orderAccountProductStartDate, orderAccountProductEndDate, orderAccountProductEot, orderAccountProductAccountedDate, orderAccountProductLastStatusDate, orderAccountProductLastTransactionStatus, orderAccountProductPaymentFrequencyType, orderAccountProductStatus
+- Transaction: id, auditSection -> AuditSection, order -> Order, amount, transactionDate, transactionType, paymentType, details
+- Currency: id, currency -> Currency, supported, code, name
+- GeoZone: id, descriptions -> GeoZoneDescription, countries -> Country, name, code
+- MerchantConfiguration: id, merchantStore -> MerchantStore, auditSection -> AuditSection, key, active, value, merchantConfigurationType
+- optin.CustomerOptin: id, optinDate, optin -> Optin, merchantStore -> MerchantStore, firstName, lastName, email, value
+- optin.Optin: id, startDate, endDate, optinType, merchant -> MerchantStore, code, description
+- Permission: id, permissionName, groups -> Group, auditSection -> AuditSection
+- category.CategoryDescription: category -> Category, seUrl, categoryHighlight, metatagTitle, metatagKeywords, metatagDescription
+- attribute.ProductOptionDescription: productOption -> ProductOption, productOptionComment
+- attribute.ProductOptionValueDescription: productOptionValue -> ProductOptionValue
+- description.ProductDescription: product -> Product, productHighlight, productExternalDl, seUrl, metatagTitle, metatagKeywords, metatagDescription
+- DigitalProduct: id, product -> Product, productFileName
+- ProductImageDescription: productImage -> ProductImage, altTag
+- manufacturer.ManufacturerDescription: manufacturer -> Manufacturer, url, urlClicked, dateLastClick
+- price.ProductPriceDescription: productPrice -> ProductPrice, priceAppender
+- ProductReviewDescription: productReview -> ProductReview
+- type.ProductTypeDescription: productType -> ProductType
+- content.ContentDescription: content -> Content, seUrl, metatagKeywords, metatagTitle, metatagDescription
+- attribute.CustomerOptionDescription: customerOption -> CustomerOption, customerOptionComment
+- attribute.CustomerOptionValueDescription: customerOptionValue -> CustomerOptionValue
+- AbstractUserConnectionWithCompositeKey: primaryKey -> UserConnectionPK
+- CustomerReviewDescription: customerReview -> CustomerReview
+- order.OrderTotal: id, orderTotalCode, title, text, value, module, orderValueType, orderTotalType, sortOrder, order -> Order
+- attributes.OrderAttribute: id, key, value, order -> Order
+- FileHistory: id, store -> MerchantStore, fileId, filesize, dateAdded, dateDeleted, accountedDate, downloadCount
+- OrderProductDownload: id, orderProduct -> OrderProduct, orderProductFilename, maxdays, downloadCount
+- OrderProductPrice: id, orderProduct -> OrderProduct, productPriceCode, productPrice, productPriceSpecial, productPriceSpecialStartDate, productPriceSpecialEndDate, defaultPrice, productPriceName
+- orderstatus.OrderStatusHistory: id, order -> Order, status, dateAdded, customerNotified, comments
+- CountryDescription: country -> Country
+- GeoZoneDescription: geoZone -> GeoZone
+- ZoneDescription: zone -> Zone
+- IntegrationModule: id, module, code, regions, configuration, configDetails, type, image, customModule, auditSection -> AuditSection
+- MerchantLog: id, store -> MerchantStore, module, log
+- SystemConfiguration: id, key, value, auditSection -> AuditSection
+- taxrate.TaxRateDescription: taxRate -> TaxRate
+- UserConnection: 
 
 ## Type catalog (signatures only)
 - **ApplicationSearchConfiguration** (config class, sm-core/src/main/java/com/salesmanager/core/business/configuration/ApplicationSearchConfiguration.java) — Reads search related properties required for search starter
@@ -3812,6 +3963,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
   fields: auditSection:AuditSection, id:Long, category:Category, catalog:Catalog, visible:boolean
 - **category.Category** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/catalog/category/Category.java) : SalesManagerEntity, Auditable
   fields: id:Long, auditSection:AuditSection, descriptions:Set<CategoryDescription>, merchantStore:MerchantStore, parent:Category, categories:List<Category>, categoryImage:String, sortOrder:Integer, categoryStatus:boolean, visible:boolean, depth:Integer, lineage:String, featured:boolean, code:String
+  methods: getDescription(): CategoryDescription
 - **category.CategoryDescription** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/catalog/category/CategoryDescription.java) : Description
   fields: category:Category, seUrl:String, categoryHighlight:String, metatagTitle:String, metatagKeywords:String, metatagDescription:String
 - **marketplace.Catalog** (other class, sm-core-model/src/main/java/com/salesmanager/core/model/catalog/marketplace/Catalog.java) : SalesManagerEntity, Auditable — A catalog is used to classify products of a given merchant to be displayed in a specific marketplace
@@ -3822,6 +3974,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
   methods: getAuditSection(): AuditSection; setAuditSection(AuditSection); getId(): Long; setId(Long); getStore(): MerchantStore; setStore(MerchantStore); getCode(): String; setCode(String)
 - **product.Product** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/Product.java) : SalesManagerEntity, Auditable
   fields: id:Long, auditSection:AuditSection, descriptions:Set<ProductDescription>, availabilities:Set<ProductAvailability>, attributes:Set<ProductAttribute>, images:Set<ProductImage>, relationships:Set<ProductRelationship>, merchantStore:MerchantStore, categories:Set<Category>, variants:Set<ProductVariant>, dateAvailable:Date, available:boolean, preOrder:boolean, manufacturer:Manufacturer, type:ProductType, taxClass:TaxClass, productVirtual:boolean, productShipeable:boolean, productIsFree:boolean, productLength:BigDecimal, productWidth:BigDecimal, productHeight:BigDecimal, productWeight:BigDecimal, productReviewAvg:BigDecimal, productReviewCount:Integer, productOrdered:Integer, sortOrder:Integer, sku:String, refSku:String, condition:ProductCondition, rentalStatus:RentalStatus, rentalDuration:Integer, rentalPeriod:Integer, owner:Customer
+  methods: getProductDescription(): ProductDescription; getProductImage(): ProductImage
 - **ProductCondition** (other enum, sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/ProductCondition.java)
   values: NEW, USED
 - **ProductCriteria** (other class, sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/ProductCriteria.java) : Criteria
@@ -3840,6 +3993,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
   fields: id:Long, productAttributePrice:BigDecimal, productOptionSortOrder:Integer, productAttributeIsFree:boolean, productAttributeWeight:BigDecimal, attributeDefault:boolean, attributeRequired:boolean, attributeDisplayOnly:boolean, attributeDiscounted:boolean, productOption:ProductOption, productOptionValue:ProductOptionValue, attributePrice:String, attributeSortOrder:String, attributeAdditionalWeight:String, product:Product
 - **ProductOption** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/attribute/ProductOption.java) : SalesManagerEntity
   fields: id:Long, productOptionSortOrder:Integer, productOptionType:String, descriptions:Set<ProductOptionDescription>, descriptionsList:List<ProductOptionDescription>, merchantStore:MerchantStore, readOnly:boolean, code:String
+  methods: getDescriptionsSettoList(): List<ProductOptionDescription>
 - **attribute.ProductOptionDescription** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/attribute/ProductOptionDescription.java) : Description
   fields: productOption:ProductOption, productOptionComment:String
 - **ProductOptionSet** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/attribute/ProductOptionSet.java) : SalesManagerEntity — Create a list of option and option value in order to accelerate and prepare product attribute creation
@@ -3848,6 +4002,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
   values: Text, Radio, Select, Checkbox
 - **attribute.ProductOptionValue** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/attribute/ProductOptionValue.java) : SalesManagerEntity
   fields: id:Long, productOptionValueSortOrder:Integer, productOptionValueImage:String, productOptionDisplayOnly:boolean, code:String, descriptions:Set<ProductOptionValueDescription>, image:MultipartFile, descriptionsList:List<ProductOptionValueDescription>, merchantStore:MerchantStore
+  methods: getDescriptionsSettoList(): List<ProductOptionValueDescription>
 - **attribute.ProductOptionValueDescription** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/attribute/ProductOptionValueDescription.java) : Description
   fields: productOptionValue:ProductOptionValue
 - **ProductAvailability** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/availability/ProductAvailability.java) : SalesManagerEntity, Auditable
@@ -3921,12 +4076,14 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
   methods: onSave(Object); onUpdate(Object)
 - **AuditSection** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/common/audit/AuditSection.java) : Serializable
   fields: dateCreated:Date, dateModified:Date, modifiedBy:String
+  methods: setModifiedBy(String)
 - **Auditable** (other interface, sm-core-model/src/main/java/com/salesmanager/core/model/common/audit/Auditable.java)
   methods: getAuditSection(): AuditSection; setAuditSection(AuditSection)
 - **Description** (other class, sm-core-model/src/main/java/com/salesmanager/core/model/common/description/Description.java) : Auditable, Serializable
   methods: getAuditSection(): AuditSection; setAuditSection(AuditSection); getLanguage(): Language; setLanguage(Language); getName(): String; setName(String); getTitle(): String; setTitle(String); getDescription(): String; setDescription(String); getId(): Long; setId(Long)
 - **content.Content** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/content/Content.java) : SalesManagerEntity, Serializable
   fields: id:Long, auditSection:AuditSection, descriptions:List<ContentDescription>, merchantStore:MerchantStore, code:String, visible:boolean, linkToMenu:boolean, contentPosition:ContentPosition, contentType:ContentType, sortOrder:Integer, productGroup:String
+  methods: getDescription(): ContentDescription
 - **content.ContentDescription** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/content/ContentDescription.java) : Description, Serializable
   fields: content:Content, seUrl:String, metatagKeywords:String, metatagTitle:String, metatagDescription:String
 - **content.ContentFile** (other class, sm-core-model/src/main/java/com/salesmanager/core/model/content/ContentFile.java)
@@ -3956,6 +4113,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
   fields: id:Long, customerOption:CustomerOption, customerOptionValue:CustomerOptionValue, textValue:String, customer:Customer
 - **attribute.CustomerOption** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/customer/attribute/CustomerOption.java) : SalesManagerEntity
   fields: id:Long, sortOrder:Integer, customerOptionType:String, code:String, active:boolean, publicOption:boolean, descriptions:Set<CustomerOptionDescription>, descriptionsList:List<CustomerOptionDescription>, merchantStore:MerchantStore
+  methods: getDescriptionsSettoList(): List<CustomerOptionDescription>
 - **attribute.CustomerOptionDescription** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/customer/attribute/CustomerOptionDescription.java) : Description
   fields: customerOption:CustomerOption, customerOptionComment:String
 - **CustomerOptionSet** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/customer/attribute/CustomerOptionSet.java) : SalesManagerEntity
@@ -3964,6 +4122,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
   values: Text, Radio, Select, Checkbox
 - **attribute.CustomerOptionValue** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/customer/attribute/CustomerOptionValue.java) : SalesManagerEntity
   fields: id:Long, sortOrder:Integer, customerOptionValueImage:String, code:String, descriptions:Set<CustomerOptionValueDescription>, descriptionsList:List<CustomerOptionValueDescription>, merchantStore:MerchantStore
+  methods: getDescriptionsSettoList(): List<CustomerOptionValueDescription>
 - **attribute.CustomerOptionValueDescription** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/customer/attribute/CustomerOptionValueDescription.java) : Description
   fields: customerOptionValue:CustomerOptionValue
 - **AbstractUserConnection** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/customer/connection/AbstractUserConnection.java) : RemoteUser, Serializable
@@ -4060,6 +4219,7 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
   fields: country:Country
 - **Currency** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/reference/currency/Currency.java) : SalesManagerEntity, Serializable
   fields: id:Long, currency:java.util.Currency, supported:Boolean, code:String, name:String
+  methods: getCode(): String
 - **GeoZone** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/reference/geozone/GeoZone.java) : SalesManagerEntity
   fields: id:Long, descriptions:List<GeoZoneDescription>, countries:List<Country>, name:String, code:String
 - **GeoZoneDescription** (entity class, sm-core-model/src/main/java/com/salesmanager/core/model/reference/geozone/GeoZoneDescription.java) : Description
@@ -5485,15 +5645,15 @@ Config keys (values omitted): sm-shop/src/test/resources/application-test.proper
 - method UserConnectionPK.hashCode (sm-core-model/src/main/java/com/salesmanager/core/model/customer/connection/UserConnectionPK.java:59)
 - ... 61 more methods (graph.json)
 ## Most-called methods
-- Entity.setId: 134 callers
-- SalesManagerEntityService.getById: 64 callers
-- Description.setName: 48 callers
-- SalesManagerEntityService.delete: 43 callers
-- Description.setLanguage: 43 callers
+- Entity.setId: 169 callers
+- Description.setName: 69 callers
+- SalesManagerEntityService.getById: 68 callers
+- Description.setLanguage: 64 callers
+- SalesManagerEntityService.create: 49 callers
+- SalesManagerEntityService.delete: 46 callers
 - CloneUtils.clone: 42 callers
+- NamedEntity.setName: 41 callers
+- ShopEntity.setLanguage: 40 callers
 - LanguageService.getByCode: 37 callers
-- NamedEntity.setName: 36 callers
-- ShopEntity.setLanguage: 36 callers
-- SalesManagerEntityService.create: 32 callers
 ## Analysis gaps
 - unresolved call receivers (top): i.getId x9, urn.ebay.apis.eBLBaseComponents.CurrencyCodeType.fromValue x9, i.getId().longValue x8, desc.getLanguage x8, desc.getLanguage().getCode x8, desc.getLanguage().getCode().equals x8, d.getLanguage x6, group.getGroupName x6, p.getCode x5, getClass().getName x4

@@ -7,7 +7,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Catalog
 9 endpoints in CatalogApi.
-- **CatalogApi**: manages catalogs and the categories listed in them
+- **CatalogApi**: admin management of catalogs and their category entries.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -23,7 +23,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Category
 10 endpoints in CategoryApi.
-- **CategoryApi**: lists, creates, moves, hides and deletes product categories
+- **CategoryApi**: public category reads; admin create, update, move, hide and delete.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -40,8 +40,8 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Configurations
 4 endpoints in CacheApi, ConfigurationsApi.
-- **CacheApi**: clears the cached data of one store
-- **ConfigurationsApi**: payment and shipping configuration endpoints that show no logic
+- **CacheApi**: clears one cache key or all cache entries of a store.
+- **ConfigurationsApi**: payment and shipping configuration endpoints that currently return null.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -52,8 +52,8 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Content
 30 endpoints in ContentAdministrationApi, ContentApi.
-- **ContentAdministrationApi**: lists, uploads, renames and removes content images for staff
-- **ContentApi**: pages, content boxes and uploaded files of a store
+- **ContentAdministrationApi**: admin file browser to list, upload, rename and remove content images.
+- **ContentApi**: CMS pages, boxes and files; public reads and admin writes.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -90,11 +90,11 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Customer
 24 endpoints in AuthenticateCustomerApi, CustomerApi, CustomerNewsletterApi, CustomerReviewApi, ResetCustomerPasswordApi.
-- **AuthenticateCustomerApi**: customer registration, login, token refresh and password change
-- **CustomerApi**: customer records, for staff and for customers themselves
-- **CustomerNewsletterApi**: newsletter sign-up; its update and delete calls show no logic
-- **CustomerReviewApi**: reviews written about customers
-- **ResetCustomerPasswordApi**: lets customers reset a forgotten password
+- **AuthenticateCustomerApi**: customer registration, login, token refresh and password change.
+- **CustomerApi**: admin customer management plus the logged-in customer's profile and address.
+- **CustomerNewsletterApi**: newsletter opt-in; update and delete throw unsupported.
+- **CustomerReviewApi**: reviews written about customers.
+- **ResetCustomerPasswordApi**: customer password reset through an emailed token.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -119,13 +119,13 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 | `PUT /api/v1/private/customer/{id}` | CUSTOMER, CUSTOMER_ATTRIBUTE | [`CustomerApi.update`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/customer/CustomerApi.java#L71) |
 | `PATCH /api/v1/private/customer/{id}/address` | CUSTOMER, CUSTOMER_ATTRIBUTE | [`CustomerApi.updateAddress`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/customer/CustomerApi.java#L81) |
 | `GET /api/v1/private/customers` | reads only | [`CustomerApi.list`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/customer/CustomerApi.java#L116) |
-| `POST /api/v1/private/customers/{id}/reviews` | CUSTOMER_REVIEW, CUSTOMER_REVIEW_DESCRIPTION | [`CustomerReviewApi.create`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/customer/CustomerReviewApi.java#L64) |
+| `POST /api/v1/private/customers/{id}/reviews` | CUSTOMER, CUSTOMER_ATTRIBUTE, CUSTOMER_REVIEW +1 | [`CustomerReviewApi.create`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/customer/CustomerReviewApi.java#L64) |
 | `DELETE /api/v1/private/customers/{id}/reviews/{reviewId}` | CUSTOMER_REVIEW, CUSTOMER_REVIEW_DESCRIPTION | [`CustomerReviewApi.delete`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/customer/CustomerReviewApi.java#L98) |
 | `PUT /api/v1/private/customers/{id}/reviews/{reviewid}` | reads only | [`CustomerReviewApi.update`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/customer/CustomerReviewApi.java#L88) |
 
 ## Default
 1 endpoints in DefaultController.
-- **DefaultController**: returns the application version and build time
+- **DefaultController**: root endpoint returning application version and build timestamp.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -133,7 +133,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Error
 1 endpoints in ShopErrorController.
-- **ShopErrorController**: handles the general error page
+- **ShopErrorController**: catch-all `/error` handler.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -141,7 +141,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Exception
 6 endpoints in RestErrorHandler.
-- **RestErrorHandler**: turns exceptions into JSON error responses
+- **RestErrorHandler**: turns exceptions into JSON error bodies and HTTP codes.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -154,7 +154,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Files
 2 endpoints in FilesController.
-- **FilesController**: serves static files, and digital products to authorised staff
+- **FilesController**: serves static store files and admin digital product downloads.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -163,7 +163,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Images
 4 endpoints in ImagesController.
-- **ImagesController**: serves store and product images, with a placeholder when missing
+- **ImagesController**: serves store and product images, or a placeholder when missing.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -174,7 +174,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Marketplace
 3 endpoints in MarketPlaceApi.
-- **MarketPlaceApi**: marketplace details of a store, and store sign-up
+- **MarketPlaceApi**: marketplace metadata; store signup endpoints are unfinished.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -184,7 +184,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Merchant store
 15 endpoints in MerchantStoreApi.
-- **MerchantStoreApi**: creates and manages stores, their logo, marketing and child stores
+- **MerchantStoreApi**: store management, marketing, logo, child stores and languages.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -206,21 +206,21 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Order
 23 endpoints in OrderApi, OrderPaymentApi, OrderShippingApi, OrderStatusHistoryApi, OrderTotalApi.
-- **OrderApi**: checkout, order lists and details, customer and status changes
-- **OrderPaymentApi**: starts payments and lists transactions; capture and refund show no logic
-- **OrderShippingApi**: calculates shipping options for a cart
-- **OrderStatusHistoryApi**: lists and adds status history entries of an order
-- **OrderTotalApi**: calculates a cart's total with shipping and tax
+- **OrderApi**: checkout, customer and admin order lists, order status and customer updates.
+- **OrderPaymentApi**: payment init, transactions, capturable orders; capture, authorize, refund are stubs.
+- **OrderShippingApi**: shipping quotes and summaries for a cart.
+- **OrderStatusHistoryApi**: reads and adds order status history.
+- **OrderTotalApi**: computes cart totals with shipping and tax.
 
 | endpoint | changes | handler |
 |---|---|---|
-| `POST /api/v1/auth/cart/{code}/checkout` | CUSTOMER, CUSTOMER_ATTRIBUTE, ORDERS +11 | [`OrderApi.checkout`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderApi.java#L343) |
+| `POST /api/v1/auth/cart/{code}/checkout` | CUSTOMER, CUSTOMER_ATTRIBUTE, MERCHANT_LOG +22 | [`OrderApi.checkout`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderApi.java#L343) |
 | `POST /api/v1/auth/cart/{code}/payment/init` | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM +1 | [`OrderPaymentApi.init`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderPaymentApi.java#L120) |
 | `GET /api/v1/auth/cart/{code}/shipping` | MERCHANT_LOG, SHIPPING_QUOTE, SHOPPING_CART +2 | [`OrderShippingApi.shipping`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderShippingApi.java#L79) |
 | `GET /api/v1/auth/cart/{id}/total` | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | [`OrderTotalApi.payment`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderTotalApi.java#L75) |
 | `GET /api/v1/auth/orders` | reads only | [`OrderApi.list`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderApi.java#L165) |
 | `GET /api/v1/auth/orders/{id}` | reads only | [`OrderApi.getOrder`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderApi.java#L292) |
-| `POST /api/v1/cart/{code}/checkout` | CUSTOMER, CUSTOMER_ATTRIBUTE, ORDERS +11 | [`OrderApi.checkout`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderApi.java#L402) |
+| `POST /api/v1/cart/{code}/checkout` | CUSTOMER, CUSTOMER_ATTRIBUTE, MERCHANT_LOG +22 | [`OrderApi.checkout`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderApi.java#L402) |
 | `POST /api/v1/cart/{code}/payment/init` | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM +1 | [`OrderPaymentApi.init`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderPaymentApi.java#L88) |
 | `POST /api/v1/cart/{code}/shipping` | MERCHANT_LOG, SHIPPING_QUOTE, SHOPPING_CART +2 | [`OrderShippingApi.shipping`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderShippingApi.java#L190) |
 | `GET /api/v1/cart/{code}/total` | SHOPPING_CART, SHOPPING_CART_ATTR_ITEM, SHOPPING_CART_ITEM | [`OrderTotalApi.calculateTotal`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/order/OrderTotalApi.java#L165) |
@@ -240,7 +240,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Payment
 3 endpoints in PaymentApi.
-- **PaymentApi**: lists and configures a store's payment modules
+- **PaymentApi**: lists and configures payment modules per store.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -250,21 +250,21 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Product
 110 endpoints in ProductApi, ProductApiV2, ProductAttributeOptionApi, ProductGroupApi, ProductImageApi, ProductInventoryApi, ProductManufacturerApi, ProductPriceApi, ProductPropertySetApi, ProductRelationshipApi, ProductReviewApi, ProductTypeApi, ProductVariantApi, ProductVariantGroupApi, ProductVariationApi.
-- **ProductApi**: version 1 of product management and product lists
-- **ProductApiV2**: version 2 of product management, with support for variants
-- **ProductAttributeOptionApi**: manages options, option values and the attributes of products
-- **ProductGroupApi**: manages named groups of products, such as featured items
-- **ProductImageApi**: uploads, orders and deletes product images
-- **ProductInventoryApi**: manages stock records of products
-- **ProductManufacturerApi**: manages manufacturers, also called brands
-- **ProductPriceApi**: manages prices attached to a product's stock records
-- **ProductPropertySetApi**: manages sets of options offered for product types
-- **ProductRelationshipApi**: lists products related to a product
-- **ProductReviewApi**: lists, creates, updates and deletes product reviews
-- **ProductTypeApi**: manages product types
-- **ProductVariantApi**: manages the sellable variants of a product
-- **ProductVariantGroupApi**: groups variants so that they share images
-- **ProductVariationApi**: manages option and value pairs used to build variants
+- **ProductApi**: v1 product create, update, delete, listing and category links.
+- **ProductApiV2**: v2 product definitions with variants and inventory.
+- **ProductAttributeOptionApi**: product options, option values and product attributes.
+- **ProductGroupApi**: named product groups built on product relationships.
+- **ProductImageApi**: upload, list, update and delete product images.
+- **ProductInventoryApi**: inventory records of a product or sku.
+- **ProductManufacturerApi**: manufacturer management and lists by store or category.
+- **ProductPriceApi**: prices attached to inventory records.
+- **ProductPropertySetApi**: option sets tied to product types.
+- **ProductRelationshipApi**: related products of a product.
+- **ProductReviewApi**: product reviews.
+- **ProductTypeApi**: product types.
+- **ProductVariantApi**: sellable variants of a product.
+- **ProductVariantGroupApi**: variant groups and their shared images.
+- **ProductVariationApi**: variations (option/value pairs) and variant price calculation.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -277,7 +277,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 | `PUT /api/v1/private/manufacturer/{id}` | MANUFACTURER, MANUFACTURER_DESCRIPTION | [`ProductManufacturerApi.update`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductManufacturerApi.java#L169) |
 | `GET /api/v1/private/manufacturers` | reads only | [`ProductManufacturerApi.listByStore`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductManufacturerApi.java#L122) |
 | `POST /api/v1/private/product` | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY +7 | [`ProductApi.create`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductApi.java#L102) |
-| `GET /api/v1/private/product/groups` | - | [`ProductGroupApi.list`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductGroupApi.java#L94) |
+| `GET /api/v1/private/product/groups` | reads only | [`ProductGroupApi.list`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductGroupApi.java#L94) |
 | `DELETE /api/v1/private/product/image/{id}` | PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION | [`ProductImageApi.deleteImage`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductImageApi.java#L149) |
 | `GET /api/v1/private/product/inventory` | reads only | [`ProductInventoryApi.getByProductId`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductInventoryApi.java#L103) |
 | `POST /api/v1/private/product/option` | PRODUCT_OPTION, PRODUCT_OPTION_DESC | [`ProductAttributeOptionApi.createOption`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductAttributeOptionApi.java#L58) |
@@ -335,9 +335,9 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 | `GET /api/v1/private/product/{sku}/prices` | reads only | [`ProductPriceApi.list`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductPriceApi.java#L152) |
 | `POST /api/v1/private/products/group` | PRODUCT_RELATIONSHIP | [`ProductGroupApi.creteGroup`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductGroupApi.java#L57) |
 | `PATCH /api/v1/private/products/group/{code}` | PRODUCT_RELATIONSHIP | [`ProductGroupApi.updateGroup`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductGroupApi.java#L75) |
-| `POST /api/v1/private/products/{id}/reviews` | PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_REVIEW +1 | [`ProductReviewApi.create`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductReviewApi.java#L48) |
+| `POST /api/v1/private/products/{id}/reviews` | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY +9 | [`ProductReviewApi.create`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductReviewApi.java#L48) |
 | `DELETE /api/v1/private/products/{id}/reviews/{reviewid}` | PRODUCT_REVIEW, PRODUCT_REVIEW_DESCRIPTION | [`ProductReviewApi.delete`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductReviewApi.java#L197) |
-| `PUT /api/v1/private/products/{id}/reviews/{reviewid}` | PRODUCT_IMAGE, PRODUCT_IMAGE_DESCRIPTION, PRODUCT_REVIEW +1 | [`ProductReviewApi.update`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductReviewApi.java#L141) |
+| `PUT /api/v1/private/products/{id}/reviews/{reviewid}` | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY +9 | [`ProductReviewApi.update`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductReviewApi.java#L141) |
 | `DELETE /api/v1/private/products/{productId}/group/{code}` | PRODUCT_RELATIONSHIP | [`ProductGroupApi.removeProductFromGroup`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductGroupApi.java#L197) |
 | `POST /api/v1/private/products/{productId}/group/{code}` | PRODUCT_RELATIONSHIP | [`ProductGroupApi.addProductToGroup`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductGroupApi.java#L155) |
 | `GET /api/v1/product/{friendlyUrl}` | reads only | [`ProductApi.getByfriendlyUrl`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v1/product/ProductApi.java#L362) |
@@ -364,7 +364,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 | `GET /api/v2/private/product/variations` | reads only | [`ProductVariationApi.list`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v2/product/ProductVariationApi.java#L268) |
 | `DELETE /api/v2/private/product/{id}` | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY +9 | [`ProductApiV2.deleteV2`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v2/product/ProductApiV2.java#L160) |
 | `GET /api/v2/private/product/{id}` | reads only | [`ProductApiV2.getV2`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v2/product/ProductApiV2.java#L146) |
-| `PUT /api/v2/private/product/{id}` | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY +7 | [`ProductApiV2.updateV2`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v2/product/ProductApiV2.java#L134) |
+| `PUT /api/v2/private/product/{id}` | PRODUCT, PRODUCT_ATTRIBUTE, PRODUCT_AVAILABILITY +9 | [`ProductApiV2.updateV2`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v2/product/ProductApiV2.java#L134) |
 | `GET /api/v2/private/product/{id}/productVariantGroup` | reads only | [`ProductVariantGroupApi.list`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v2/product/ProductVariantGroupApi.java#L136) |
 | `GET /api/v2/private/product/{id}/variant/{sku}/unique` | reads only | [`ProductVariantApi.exists`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v2/product/ProductVariantApi.java#L114) |
 | `DELETE /api/v2/private/product/{id}/variant/{variantId}` | PRODUCT_AVAILABILITY, PRODUCT_PRICE, PRODUCT_PRICE_DESCRIPTION +1 | [`ProductVariantApi.delete`](../sm-shop/src/main/java/com/salesmanager/shop/store/api/v2/product/ProductVariantApi.java#L168) |
@@ -381,7 +381,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## References
 5 endpoints in ReferencesApi.
-- **ReferencesApi**: lists countries, zones, languages, currencies and measures
+- **ReferencesApi**: countries, zones, languages, currencies and measures.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -393,7 +393,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Search
 2 endpoints in SearchApi.
-- **SearchApi**: product search and autocomplete
+- **SearchApi**: product search and autocomplete.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -402,7 +402,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Security
 3 endpoints in SecurityApi.
-- **SecurityApi**: lists staff groups and permissions
+- **SecurityApi**: lists security groups and permissions.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -412,8 +412,8 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Shipping
 13 endpoints in ShippingConfigurationApi, ShippingExpeditionApi.
-- **ShippingConfigurationApi**: configures shipping modules, origin address and package sizes
-- **ShippingExpeditionApi**: sets where a store ships, and lists those countries
+- **ShippingConfigurationApi**: shipping modules, shipping origin and packages.
+- **ShippingExpeditionApi**: shipping expedition settings and ship-to countries.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -433,7 +433,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Shopping cart
 9 endpoints in ShoppingCartApi.
-- **ShoppingCartApi**: creates, reads and changes shopping carts
+- **ShoppingCartApi**: cart create, read, modify, item delete and promo codes.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -449,11 +449,11 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## System
 8 endpoints in ContactApi, OptinApi, PublicConfigsApi, SearchToolsApi, SystemRESTController.
-- **ContactApi**: sends a shopper's contact message to the store by email
-- **OptinApi**: creates sign-up types such as a newsletter
-- **PublicConfigsApi**: returns the store settings that a storefront needs
-- **SearchToolsApi**: starts the rebuild of the search index (inferred from its URL)
-- **SystemRESTController**: registers integration modules and sign-up types for system use
+- **ContactApi**: sends the store contact form by email.
+- **OptinApi**: admin creation of opt-in campaigns.
+- **PublicConfigsApi**: public store configuration flags for the storefront.
+- **SearchToolsApi**: admin trigger to rebuild the search index.
+- **SystemRESTController**: legacy v0 integration module import; optin endpoints do nothing.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -468,8 +468,8 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## Tax
 12 endpoints in TaxClassApi, TaxRatesApi.
-- **TaxClassApi**: manages tax classes
-- **TaxRatesApi**: manages tax rates by country and zone
+- **TaxClassApi**: tax classes.
+- **TaxRatesApi**: tax rates.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -488,9 +488,9 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## User
 14 endpoints in AuthenticateUserApi, ResetUserPasswordApi, UserApi.
-- **AuthenticateUserApi**: staff login and token refresh
-- **ResetUserPasswordApi**: lets staff reset a forgotten password
-- **UserApi**: manages staff users, their passwords and their status
+- **AuthenticateUserApi**: admin user login and JWT token refresh.
+- **ResetUserPasswordApi**: admin user password reset through an emailed token.
+- **UserApi**: admin user management, enabling and password change.
 
 | endpoint | changes | handler |
 |---|---|---|
@@ -511,7 +511,7 @@ Areas: [Catalog](#catalog) (9) · [Category](#category) (10) · [Configurations]
 
 ## V0
 2 endpoints in StoreContactRESTController.
-- **StoreContactRESTController**: older public store details and contact endpoints
+- **StoreContactRESTController**: legacy v0 store read (returns null) and contact email.
 
 | endpoint | changes | handler |
 |---|---|---|

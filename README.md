@@ -76,9 +76,10 @@ would. Config values are never read, only key names. A 111-file app used about 1
 Each is the folder the skill wrote for a public repo, copied unchanged (see [examples/](examples/)):
 
 - **[Shopizer](examples/shopizer/codebase-docs/0-overview.md)** (`/codebase-docs:spring`): an open-source Spring
-  Boot e-commerce platform, 1,204 Java files, 315 entry points. The model saw a cut digest (about 62k tokens), so
-  the explanations cover the main flows; the tables list every endpoint and entity. All 273 names the model cited
-  were found in the code.
+  Boot e-commerce platform, 1,204 Java files, 315 entry points. The prompt was cut to fit (`--max-input 150000`,
+  297k real tokens), so the model read 76 of the 312 longer methods behind the endpoints that change data; the risks page
+  names the biggest ones it did not read, and the tables list every endpoint and entity. Of 328 names cited, 327 were
+  found; the other is `OrderStatus.valueOf`, which Java adds to every enum.
 - **[serverless-graalvm-demo](examples/serverless-graalvm-demo/codebase-docs/0-overview.md)**
   (`/codebase-docs:java-lambda`): an AWS sample, four Java Lambda functions behind API Gateway storing items in
   DynamoDB through the low-level client, deployed with CDK. The table's key and attributes are inferred from the
@@ -304,7 +305,7 @@ Source only, never built. The rate counts production code; test code is reported
 | Repo | Files | Calls classified | Entry points | Full-depth flows need |
 |---|---|---|---|---|
 | spring-petclinic | 50 | 97% | 18 | fits in 30k (3.7k tokens) |
-| shopizer (commit 6a4a0a6) | 1,204 | 99% | 315 | `--budget 79211` (full digest about 200k) |
+| shopizer (commit 6a4a0a6) | 1,204 | 99% | 315 | `--budget 80550` (full digest about 200k) |
 | spring-petclinic-kotlin | 38 `.kt` | 90% | 19 | fits in 30k |
 | serverless-graalvm-demo (java-lambda, commit 8146742) | 17 | 99% | 4 functions + CDK app | fits in 30k (8.8k tokens) |
 | aws-lambda-developer-guide `sample-apps/java-events` (java-lambda) | 18 | 100% | 15 | fits in 30k (4.6k tokens) |
@@ -376,5 +377,5 @@ SQLite later.
 `--send` needs `ANTHROPIC_API_KEY`. The key Claude Code uses works. It sends your source code to the
 Anthropic API, so check `out/prompt.md` and your company's rules first.
 
-Dry-run sizes: mock about 6k tokens, petclinic about 11k, shopizer about 297k input tokens (about $1.23
+Dry-run sizes: mock about 6k tokens, petclinic about 11k, shopizer about 302k input tokens (about $1.24
 worst case on Sonnet 5.5). These are chars/4 estimates; no paid call has been tested yet.

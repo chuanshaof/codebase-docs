@@ -9,40 +9,38 @@ Read in order: [0-overview](0-overview.md) > [1-architecture](1-architecture.md)
 5. [Analysis gaps](#analysis-gaps): what this analysis could not see
 
 ## Top risks
-1. **Capture, refund and authorize look empty** (`OrderPaymentApi.capturePayment`): The digest shows no project calls here or in `OrderPaymentApi.refundPayment`, so staff may believe money moved when nothing happened.
-2. **Payment taken but order not saved** (`facade.OrderFacadeImpl.processOrder`): No transaction around the whole checkout is visible, so a late error could leave a charged customer without an order (inferred).
-3. **Card details stored with orders** (`Order.creditCard`): The order entity contains a credit card object; if full numbers are stored, security and compliance duties follow (contents not visible).
-4. **Deleting a category reaches its products** (`CategoryApi.delete`): This call may write product, price, stock and review tables, so one delete could remove or change many products.
-5. **The error handler can itself fail** (`RestErrorHandler.handleServiceException`): It requires every exception to have a cause, so an error without one raises a `NullPointerException` and hides the real message.
-6. **Delete endpoint outside the private URLs** (`ProductGroupApi.deleteGroup`): `DELETE /api/v1/products/group/{code}` lacks `/private/`, so it may be open to anyone if security rules rely on the URL (inferred).
-7. **Failed status changes may look successful** (`facade.OrderFacadeImpl.updateOrderStatus`): A service error is only printed to the console, so staff may think an order moved on when it did not (inferred).
-8. **Reading a cart can change it** (`ShoppingCartServiceImpl.getByCode`): Cart, total and shipping GET calls may write cart tables, so retries, parallel calls or read-only databases can cause surprises.
-9. **Missing stock breaks product pages** (`ReadableProductPopulator.populate`): It handles an empty quantity in one line, then uses it unchecked in another, so one incomplete product fails the whole response.
-10. **Two product APIs to keep in step** (`ProductApiV2.createV2`): Versions 1 and 2 write the same product tables through different code, so a fix in one can be missed in the other.
+1. **Stock decremented on the wrong product** (`OrderServiceImpl.process`): It calls `productService.getById(orderProduct.getId())`, an order line id, so stock changes the wrong product or fails after payment.
+2. **Payment taken before the order is saved** (`OrderServiceImpl.process`): `processPayment` runs first; later failures leave a charged customer without an order, and `OrderApi.checkout` hides the error.
+3. **Tax basis and tax totals likely wrong** (`TaxServiceImpl.calculateTax`): It compares `name()` strings to enum values, so shipping-address basis never applies; consolidation discards the summed amount.
+4. **Admin endpoints without visible authorization** (`ProductApi.create`, `CustomerApi.update`, `CustomerReviewApi.create`): Only some controllers check groups; protection then depends on security configuration the analysis did not show.
+5. **Plaintext password sent by email** (`EmailTemplatesUtils.sendRegistrationEmail`): It puts `customer.getPassword()` into the email template tokens.
+6. **Generic error handler can crash** (`RestErrorHandler.handleServiceException(Exception)`): `Objects.requireNonNull(exception.getCause())` throws for exceptions without a cause, hiding the original error.
+7. **Deleting a category deletes products** (`CategoryServiceImpl.delete`): Products only in the deleted subtree are removed with images and reviews; the multi-category check reads the stale `product`.
+8. **Admin self-edit check never matches** (`UserFacadeImpl.update`): `authenticatedUser.equals(adminName)` compares a String to a `User`, so the "own profile" store rule never runs.
+9. **Order quantity limits swapped** (`PersistableInventoryMapper.merge`): Minimum is set from the maximum and maximum from the minimum, breaking order quantity rules.
+10. **Endpoints that look real but do nothing** (`OrderPaymentApi.capturePayment`, `OrderPaymentApi.refundPayment`, `MarketPlaceApi.signup`, `ConfigurationsApi.create`): They return null or empty; clients may believe captures, refunds or signups happened.
 
 ## Questions for the previous team
-- How do staff capture and refund payments today, given that `OrderPaymentApi.capturePayment` and `OrderPaymentApi.refundPayment` show no logic?
-- What exactly is stored in `Order.creditCard`: full card numbers, masked numbers or nothing?
-- Which database profile, file storage and mail sender does production use?
-- Which clients still call the version 1 product endpoints, and is there a date to retire them?
-- Is `DELETE /api/v1/products/group/{code}` protected, although it is not under `/private/`?
-- Usernames are unique per store: how does `CustomerServiceImpl.getByNick` pick the right customer when two stores share one?
-- What does "tiles" mean in class and constant names, and is that code still used?
-- Where is the encryption key for `EncryptionImpl` kept, and has it ever been changed?
+- Is charging before saving the order intended, and how are failed checkouts refunded today?
+- Which security configuration protects `/private` and `/auth` paths, and which groups should each endpoint require?
+- Which file manager (S3, GCP, Infinispan, local) and mail sender run in production?
+- Which facade package is canonical: `store.controller.*.facade` or `store.facade.*`?
+- Are capture, authorize and refund handled elsewhere, or still to be built?
+- Is the v1 product API being retired in favour of v2 and variants?
+- What does "salesmanager" refer to, and what does the `retailer` store flag mean?
+- Where is `ORDER_EMAIL_API` set, and is it enabled in production?
 
 ## Where the code breaks its own pattern
 Places that do not work like the rest of the code: check them before you change them.
 
-| Where | What's odd |
-|---|---|
-| `ContentApi.addFolder` | Named "add" but mapped to `DELETE /api/v1/content/folder`, returns 201, and its body is empty. |
-| `ShoppingCartApi.getByCode` | A GET request that may write the cart tables. |
-| `ImagesController.printImage` | Comments show `size=small`, but the code only matches uppercase `SMALL`; lowercase returns the large image. |
-| `ConfigurationModulesLoader.loadIntegrationConfigurations` | Reads `integrationOptions` only when `integrationKeys` is present, probably a copy-paste slip (inferred). |
-| `ProductImageApi.deleteImage` | Calls the generic entity service directly, without a facade. |
-| `ReadableProductPopulator` | The caller must set its services by hand, unlike the Spring-managed `ReadableProductMapper`. |
-| `SystemRESTController` and `StoreContactRESTController` | Use `/services/...` URLs instead of the versioned `/api/...` ones. |
-| `SearchToolsApi.contact` | The name says contact, but the endpoint is `POST /api/v1/private/system/search/index`. |
+- `OrderApi.checkout` (auth variant): catches every exception and returns 503 with null, bypassing `RestErrorHandler`.
+- `OrderApi`: calls `CustomerService` and `ShoppingCartService` directly instead of going only through facades.
+- `StoreContactRESTController` and `SystemRESTController`: old v0 style, `AjaxResponse` plus `response.sendError`; several methods do nothing.
+- `ContentApi.addFolder`: mapped as DELETE `/content/folder`, returns 201, and has an empty body.
+- `ShippingFacadeImpl.createPackage`: shipping packages live inside the shipping configuration JSON, not in their own table.
+- `ReadableProductPopulator` and `ReadableProductMapper`: two copies of product-to-output conversion, v1 and v2, already drifting apart.
+- `CategoryApi` checks admin groups in the controller; `ProductApi.create` and `CustomerApi.update` show no such check.
+- GET `/api/v1/auth/cart/{code}/shipping` and GET cart endpoints write cart and quote tables, despite being reads.
 
 ## Possibly unused code (70 types, 91 methods)
 Nothing in the code calls them. Check reflection, Spring wiring, templates and config before deleting.
@@ -183,6 +181,7 @@ Nothing in the code calls them. Check reflection, Spring wiring, templates and c
 | `constants.Constants` | whole class |
 
 ## Analysis gaps
+- The explanations were written without reading all the code: 76 of the 312 longer methods behind the entry points that change data were read. The others are known by name, calls and tables only, so read the code itself for: `ProductRepositoryImpl.listByStore`, `UPSShippingQuote.getShippingQuotes`, `BeanStreamPayment.processTransaction`, `ReadableCustomerPopulator.populate`, `ReadableCustomerMapper.merge`, `DefaultPackagingImpl.getBoxPackagesDetails`, `OrderServiceImpl.caculateOrder`, `Stripe3Payment.buildException`, `StripePayment.buildException`, `IntegrationModulesLoader.loadModule`, `PayPalExpressCheckoutPayment.processTransaction`, `BeanStreamPayment.sendTransaction`, `DefaultEmailSenderImpl.send`, `ShippingDistancePreProcessorImpl.prePostProcessShippingQuotes`, `CustomShippingQuoteRules.getShippingQuotes` and 215 more.
 - The analysis followed 99% of calls. It cannot see Spring wiring, reflection, AOP, XML config.
 - Calls it could not follow, most common first: `i.getId` x9, `urn.ebay.apis.eBLBaseComponents.CurrencyCodeType.fromValue` x9, `i.getId().longValue` x8, `desc.getLanguage` x8, `desc.getLanguage().getCode` x8.
 - No change hotspots: no commits in the last 12 months.

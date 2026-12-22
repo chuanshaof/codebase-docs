@@ -5,124 +5,124 @@ Read in order: [0-overview](../0-overview.md) > [1-architecture](../1-architectu
 
 | entity | table | repository | meaning |
 |---|---|---|---|
-| [AbstractUserConnection](#abstractuserconnection) | - (no @Table) | - | base class for a link to an outside login account (inferred) |
-| [AbstractUserConnectionWithCompositeKey](#abstractuserconnectionwithcompositekey) | `USERCONNECTION` | - | outside login link identified by a combined key |
-| [AuditSection](#auditsection) | - (no @Table) | - | creation and change details embedded in many records |
-| [Billing](#billing) | - (no @Table) | - | billing name and address stored inside a customer or order |
-| [catalog.Catalog](#catalog) | `CATALOG` | CatalogRepository, PageableCatalogRepository | a named selection of categories in a store |
-| [CatalogCategoryEntry](#catalogcategoryentry) | `CATALOG_ENTRY` | CatalogEntryRepository, PageableCatalogEntryRepository | places one category in one catalog |
-| [category.Category](#category) | `CATEGORY` | CategoryRepository, PageableCategoryRepository, PageableProductAttributeRepository | a node in a store's product category tree |
-| [category.CategoryDescription](#categorydescription) | `CATEGORY_DESCRIPTION` | CategoryDescriptionRepository | translated name, URL and search text of a category |
-| [content.Content](#content) | `CONTENT` | ContentRepository | a page or content box of a store |
-| [content.ContentDescription](#contentdescription) | `CONTENT_DESCRIPTION` | - | translated text and URL of a page or box |
-| [Country](#country) | `COUNTRY` | CountryRepository | a country, with its zones |
-| [CountryDescription](#countrydescription) | `COUNTRY_DESCRIPTION` | - | translated name of a country |
-| [CredentialsReset](#credentialsreset) | - (no @Table) | - | password reset request data stored with a customer or user |
-| [CreditCard](#creditcard) | - (no @Table) | - | card details embedded in an order |
-| [Currency](#currency) | `CURRENCY` | CurrencyRepository | a currency that stores can use |
-| [customer.Customer](#customer) | `CUSTOMER` | CustomerRepository | a shopper of one store, with login and addresses |
-| [attribute.CustomerAttribute](#customerattribute) | `CUSTOMER_ATTRIBUTE` | CustomerAttributeRepository | a customer's answer to a custom question |
-| [optin.CustomerOptin](#customeroptin) | `CUSTOMER_OPTIN` | CustomerOptinRepository | one person's sign-up, for example to a newsletter |
-| [attribute.CustomerOption](#customeroption) | `CUSTOMER_OPTION` | CustomerOptionRepository | a custom question that a store asks its customers |
-| [attribute.CustomerOptionDescription](#customeroptiondescription) | `CUSTOMER_OPTION_DESC` | - | translated text of a customer question |
-| [CustomerOptionSet](#customeroptionset) | `CUSTOMER_OPTION_SET` | CustomerOptionSetRepository | links a customer question to a possible answer |
-| [attribute.CustomerOptionValue](#customeroptionvalue) | `CUSTOMER_OPTION_VALUE` | CustomerOptionValueRepository | a possible answer to a customer question |
-| [attribute.CustomerOptionValueDescription](#customeroptionvaluedescription) | `CUSTOMER_OPT_VAL_DESCRIPTION` | - | translated text of a possible answer |
-| [CustomerReview](#customerreview) | `CUSTOMER_REVIEW` | CustomerReviewRepository | a rating that one customer gives another |
-| [CustomerReviewDescription](#customerreviewdescription) | `CUSTOMER_REVIEW_DESCRIPTION` | - | translated text of a customer review |
-| [Delivery](#delivery) | - (no @Table) | - | delivery name and address stored inside other records |
-| [DigitalProduct](#digitalproduct) | `PRODUCT_DIGITAL` | DigitalProductRepository | the downloadable file that belongs to a product |
-| [FileHistory](#filehistory) | `FILE_HISTORY` | - | size, dates and download count of a store's file |
-| [GeoZone](#geozone) | `GEOZONE` | - | a group of countries |
-| [GeoZoneDescription](#geozonedescription) | `GEOZONE_DESCRIPTION` | - | translated name of a group of countries |
-| [Group](#group) | `SM_GROUP` | GroupRepository | a group of users with the same permissions |
-| [IntegrationModule](#integrationmodule) | `MODULE_CONFIGURATION` | ModuleConfigurationRepository | an available payment or shipping module and its settings template |
-| [Language](#language) | `LANGUAGE` | LanguageRepository | a language that stores can use |
-| [manufacturer.Manufacturer](#manufacturer) | `MANUFACTURER` | ManufacturerRepository, PageableManufacturerRepository | a brand or maker of products |
-| [manufacturer.ManufacturerDescription](#manufacturerdescription) | `MANUFACTURER_DESCRIPTION` | - | translated name and link of a manufacturer |
-| [MerchantConfiguration](#merchantconfiguration) | `MERCHANT_CONFIGURATION` | MerchantConfigurationRepository | one setting of a store, stored as key and value |
-| [MerchantLog](#merchantlog) | `MERCHANT_LOG` | MerchantLogRepository | a log message about a store and module |
-| [MerchantStore](#merchantstore) | `MERCHANT_STORE` | PageContentRepository, MerchantRepository, PageableMerchantRepository | a shop; almost all other data belongs to one |
-| [optin.Optin](#optin) | `OPTIN` | OptinRepository | a type of sign-up that a store offers |
-| [Optionable](#optionable) | - (no @Table) | - | marks things that carry an option and value (inferred) |
-| [order.Order](#order) | `ORDERS` | OrderRepository | a completed purchase, with copied addresses and totals |
-| [OrderAccount](#orderaccount) | `ORDER_ACCOUNT` | OrderAccountRepository | recurring billing account linked to an order (inferred) |
-| [OrderAccountProduct](#orderaccountproduct) | `ORDER_ACCOUNT_PRODUCT` | - | one product billed through an order account |
-| [attributes.OrderAttribute](#orderattribute) | `ORDER_ATTRIBUTE` | - | an extra key and value stored with an order |
-| [orderproduct.OrderProduct](#orderproduct) | `ORDER_PRODUCT` | OrderProductRepository | one order line, with copied product name and SKU |
-| [OrderProductAttribute](#orderproductattribute) | `ORDER_PRODUCT_ATTRIBUTE` | - | an option chosen for an order line, copied at purchase |
-| [OrderProductDownload](#orderproductdownload) | `ORDER_PRODUCT_DOWNLOAD` | OrderProductDownloadRepository | a file the buyer can download, with limits |
-| [OrderProductPrice](#orderproductprice) | `ORDER_PRODUCT_PRICE` | - | the price copied to an order line |
-| [orderstatus.OrderStatusHistory](#orderstatushistory) | `ORDER_STATUS_HISTORY` | OrderStatusHistoryRepository | one status change of an order, with a comment |
-| [order.OrderTotal](#ordertotal) | `ORDER_TOTAL` | OrderTotalRepository | one line of an order's total, such as tax |
-| [Permission](#permission) | `PERMISSION` | PermissionRepository | a single right that groups can have |
-| [product.Product](#product) | `PRODUCT` | ProductRepository | an item that a store sells |
-| [attribute.ProductAttribute](#productattribute) | `PRODUCT_ATTRIBUTE` | ProductAttributeRepository | one option value attached to a product, with extra price |
-| [ProductAvailability](#productavailability) | `PRODUCT_AVAILABILITY` | PageableProductAvailabilityRepository, ProductAvailabilityRepository | stock of a product or variant, with its prices |
-| [description.ProductDescription](#productdescription) | `PRODUCT_DESCRIPTION` | - | translated name, text and URL of a product |
-| [ProductDimensions](#productdimensions) | - (no @Table) | - | size and weight embedded in a stock record |
-| [ProductImage](#productimage) | `PRODUCT_IMAGE` | ProductImageRepository | an image or video link of a product |
-| [ProductImageDescription](#productimagedescription) | `PRODUCT_IMAGE_DESCRIPTION` | - | translated alternative text of a product image |
-| [ProductOption](#productoption) | `PRODUCT_OPTION` | PageableProductOptionRepository, ProductOptionRepository | a reusable choice, such as size or colour |
-| [attribute.ProductOptionDescription](#productoptiondescription) | `PRODUCT_OPTION_DESC` | - | translated name of a product option |
-| [ProductOptionSet](#productoptionset) | `PRODUCT_OPTION_SET` | ProductOptionSetRepository | an option and its values, offered for product types |
-| [attribute.ProductOptionValue](#productoptionvalue) | `PRODUCT_OPTION_VALUE` | PageableProductOptionValueRepository, ProductOptionValueRepository | one value of an option, such as red |
-| [attribute.ProductOptionValueDescription](#productoptionvaluedescription) | `PRODUCT_OPTION_VALUE_DESCRIPTION` | - | translated name of an option value |
-| [price.ProductPrice](#productprice) | `PRODUCT_PRICE` | ProductPriceRepository | a price of a stock record, with optional special price |
-| [price.ProductPriceDescription](#productpricedescription) | `PRODUCT_PRICE_DESCRIPTION` | - | translated text shown with a price |
-| [ProductRelationship](#productrelationship) | `PRODUCT_RELATIONSHIP` | ProductRelationshipRepository | links related products, or puts products in a named group |
-| [ProductReview](#productreview) | `PRODUCT_REVIEW` | ProductReviewRepository | a customer's rating of a product |
-| [ProductReviewDescription](#productreviewdescription) | `PRODUCT_REVIEW_DESCRIPTION` | - | translated text of a product review |
-| [ProductType](#producttype) | `PRODUCT_TYPE` | PageableProductTypeRepository, ProductTypeRepository | a kind of product, such as general or service |
-| [type.ProductTypeDescription](#producttypedescription) | `PRODUCT_TYPE_DESCRIPTION` | - | translated name of a product type |
-| [variant.ProductVariant](#productvariant) | `PRODUCT_VARIANT` | PageableProductVariantRepositoty, ProductVariantRepository | a sellable version of a product, with its own SKU |
-| [variant.ProductVariantGroup](#productvariantgroup) | `PRODUCT_VARIANT_GROUP` | PageableProductVariantGroupRepository, ProductVariantGroupRepository | variants of a product that share images |
-| [ProductVariantImage](#productvariantimage) | `PRODUCT_VAR_IMAGE` | ProductVariantImageRepository | an image shared by a group of variants |
-| [ProductVariantImageDescription](#productvariantimagedescription) | `PRODUCT_VAR_IMAGE_DESCRIPTION` | - | translated alternative text of a variant image |
-| [ProductVariation](#productvariation) | `PRODUCT_VARIATION` | PageableProductVariationRepository, ProductVariationRepository | a reusable pair of one option and one value |
-| [Quote](#quote) | `SHIPPING_QUOTE` | ShippingQuoteRepository | a shipping price offered for a cart or order |
-| [RemoteUser](#remoteuser) | - (no @Table) | - | a user known from an outside login service (inferred) |
-| [ShippingOrigin](#shippingorigin) | `SHIPING_ORIGIN` | ShippingOriginRepository | the address a store ships from |
-| [shoppingcart.ShoppingCart](#shoppingcart) | `SHOPPING_CART` | ShoppingCartRepository | a shopper's open cart, found by its code |
-| [ShoppingCartAttributeItem](#shoppingcartattributeitem) | `SHOPPING_CART_ATTR_ITEM` | ShoppingCartAttributeRepository | an option chosen for a cart item |
-| [shoppingcart.ShoppingCartItem](#shoppingcartitem) | `SHOPPING_CART_ITEM` | ShoppingCartItemRepository | one product and its quantity in a cart |
-| [SystemConfiguration](#systemconfiguration) | `SYSTEM_CONFIGURATION` | SystemConfigurationRepository | one setting of the whole system |
-| [SystemNotification](#systemnotification) | `SYSTEM_NOTIFICATION` | SystemNotificationRepository | a dated message for a store or user |
-| [TaxClass](#taxclass) | `TAX_CLASS` | TaxClassRepository | a tax category given to products |
-| [TaxRate](#taxrate) | `TAX_RATE` | TaxRateRepository | a tax percentage for a class and place |
-| [taxrate.TaxRateDescription](#taxratedescription) | `TAX_RATE_DESCRIPTION` | - | translated name of a tax rate |
-| [Transaction](#transaction) | `SM_TRANSACTION` | TransactionRepository | one payment step, such as authorize, capture or refund |
-| [user.User](#user) | `USERS` | PageableUserRepository, UserRepository | a staff member who manages a store |
-| [UserConnection](#userconnection) | `UserConnection` | - | a customer's link to an outside login account (inferred) |
-| [UserConnectionPK](#userconnectionpk) | - (no @Table) | - | the combined key of an outside login link |
-| [Zone](#zone) | `ZONE` | ZoneRepository | a state or province of a country |
-| [ZoneDescription](#zonedescription) | `ZONE_DESCRIPTION` | - | translated name of a zone |
+| [AbstractUserConnection](#abstractuserconnection) | - (no @Table) | - | base for social login connections (inferred from name). |
+| [AbstractUserConnectionWithCompositeKey](#abstractuserconnectionwithcompositekey) | `USERCONNECTION` | - | social connection mapped to `USERCONNECTION` with composite key. |
+| [AuditSection](#auditsection) | - (no @Table) | - | embedded creation and modification dates and user. |
+| [Billing](#billing) | - (no @Table) | - | embedded billing address of a customer or order. |
+| [catalog.Catalog](#catalog) | `CATALOG` | CatalogRepository, PageableCatalogRepository | named, store-owned grouping of categories. |
+| [CatalogCategoryEntry](#catalogcategoryentry) | `CATALOG_ENTRY` | CatalogEntryRepository, PageableCatalogEntryRepository | one category placed in a catalog. |
+| [category.Category](#category) | `CATEGORY` | CategoryRepository, PageableCategoryRepository, PageableProductAttributeRepository | hierarchical product category with lineage and depth. |
+| [category.CategoryDescription](#categorydescription) | `CATEGORY_DESCRIPTION` | CategoryDescriptionRepository | per-language category name and SEO texts. |
+| [content.Content](#content) | `CONTENT` | ContentRepository | CMS page or box of a store. |
+| [content.ContentDescription](#contentdescription) | `CONTENT_DESCRIPTION` | - | per-language CMS text and SEO fields. |
+| [Country](#country) | `COUNTRY` | CountryRepository | country with ISO code and zones. |
+| [CountryDescription](#countrydescription) | `COUNTRY_DESCRIPTION` | - | per-language country name. |
+| [CredentialsReset](#credentialsreset) | - (no @Table) | - | embedded password reset token and expiry. |
+| [CreditCard](#creditcard) | - (no @Table) | - | embedded card details on an order. |
+| [Currency](#currency) | `CURRENCY` | CurrencyRepository | currency with code and name. |
+| [customer.Customer](#customer) | `CUSTOMER` | CustomerRepository | shopper account, addresses, groups and login nick. |
+| [attribute.CustomerAttribute](#customerattribute) | `CUSTOMER_ATTRIBUTE` | CustomerAttributeRepository | value of a custom customer option for a customer. |
+| [optin.CustomerOptin](#customeroptin) | `CUSTOMER_OPTIN` | CustomerOptinRepository | a person's subscription to an opt-in campaign. |
+| [attribute.CustomerOption](#customeroption) | `CUSTOMER_OPTION` | CustomerOptionRepository | custom customer field definition per store. |
+| [attribute.CustomerOptionDescription](#customeroptiondescription) | `CUSTOMER_OPTION_DESC` | - | per-language name of a customer option. |
+| [CustomerOptionSet](#customeroptionset) | `CUSTOMER_OPTION_SET` | CustomerOptionSetRepository | links a customer option to a value. |
+| [attribute.CustomerOptionValue](#customeroptionvalue) | `CUSTOMER_OPTION_VALUE` | CustomerOptionValueRepository | allowed value of a customer option. |
+| [attribute.CustomerOptionValueDescription](#customeroptionvaluedescription) | `CUSTOMER_OPT_VAL_DESCRIPTION` | - | per-language name of a customer option value. |
+| [CustomerReview](#customerreview) | `CUSTOMER_REVIEW` | CustomerReviewRepository | rating one customer gives about another. |
+| [CustomerReviewDescription](#customerreviewdescription) | `CUSTOMER_REVIEW_DESCRIPTION` | - | per-language text of a customer review. |
+| [Delivery](#delivery) | - (no @Table) | - | embedded shipping address of a customer, order or quote. |
+| [DigitalProduct](#digitalproduct) | `PRODUCT_DIGITAL` | DigitalProductRepository | downloadable file attached to a product. |
+| [FileHistory](#filehistory) | `FILE_HISTORY` | - | store file size and download accounting. |
+| [GeoZone](#geozone) | `GEOZONE` | - | group of countries. |
+| [GeoZoneDescription](#geozonedescription) | `GEOZONE_DESCRIPTION` | - | per-language geo zone name. |
+| [Group](#group) | `SM_GROUP` | GroupRepository | security group of users or customers with permissions. |
+| [IntegrationModule](#integrationmodule) | `MODULE_CONFIGURATION` | ModuleConfigurationRepository | available payment or shipping module definition. |
+| [Language](#language) | `LANGUAGE` | LanguageRepository | supported language with code. |
+| [manufacturer.Manufacturer](#manufacturer) | `MANUFACTURER` | ManufacturerRepository, PageableManufacturerRepository | product brand of a store. |
+| [manufacturer.ManufacturerDescription](#manufacturerdescription) | `MANUFACTURER_DESCRIPTION` | - | per-language manufacturer name and URL. |
+| [MerchantConfiguration](#merchantconfiguration) | `MERCHANT_CONFIGURATION` | MerchantConfigurationRepository | store key/value settings, including encrypted module JSON. |
+| [MerchantLog](#merchantlog) | `MERCHANT_LOG` | MerchantLogRepository | store log messages from modules. |
+| [MerchantStore](#merchantstore) | `MERCHANT_STORE` | PageContentRepository, MerchantRepository, PageableMerchantRepository | a shop, owner of most data, with optional parent store. |
+| [optin.Optin](#optin) | `OPTIN` | OptinRepository | opt-in campaign such as a newsletter. |
+| [Optionable](#optionable) | - (no @Table) | - | shared contract for option-like entities (inferred from name). |
+| [order.Order](#order) | `ORDERS` | OrderRepository | placed order with copied addresses, totals and status. |
+| [OrderAccount](#orderaccount) | `ORDER_ACCOUNT` | OrderAccountRepository | billing account for recurring order charges (inferred). |
+| [OrderAccountProduct](#orderaccountproduct) | `ORDER_ACCOUNT_PRODUCT` | - | product line within an order account. |
+| [attributes.OrderAttribute](#orderattribute) | `ORDER_ATTRIBUTE` | - | key/value extra data on an order. |
+| [orderproduct.OrderProduct](#orderproduct) | `ORDER_PRODUCT` | OrderProductRepository | copied product line of an order. |
+| [OrderProductAttribute](#orderproductattribute) | `ORDER_PRODUCT_ATTRIBUTE` | - | copied option chosen for an order line. |
+| [OrderProductDownload](#orderproductdownload) | `ORDER_PRODUCT_DOWNLOAD` | OrderProductDownloadRepository | download right for a digital order line. |
+| [OrderProductPrice](#orderproductprice) | `ORDER_PRODUCT_PRICE` | - | copied price details of an order line. |
+| [orderstatus.OrderStatusHistory](#orderstatushistory) | `ORDER_STATUS_HISTORY` | OrderStatusHistoryRepository | status change entry with date and comment. |
+| [order.OrderTotal](#ordertotal) | `ORDER_TOTAL` | OrderTotalRepository | subtotal, tax, shipping or total line of an order. |
+| [Permission](#permission) | `PERMISSION` | PermissionRepository | named permission granted to groups. |
+| [product.Product](#product) | `PRODUCT` | ProductRepository | catalog item with sku, dimensions, categories and variants. |
+| [attribute.ProductAttribute](#productattribute) | `PRODUCT_ATTRIBUTE` | ProductAttributeRepository | product's option value, price and weight adjustments. |
+| [ProductAvailability](#productavailability) | `PRODUCT_AVAILABILITY` | PageableProductAvailabilityRepository, ProductAvailabilityRepository | inventory record with quantity, limits, region and prices. |
+| [description.ProductDescription](#productdescription) | `PRODUCT_DESCRIPTION` | - | per-language product name and SEO texts. |
+| [ProductDimensions](#productdimensions) | - (no @Table) | - | embedded size and weight of an inventory record. |
+| [ProductImage](#productimage) | `PRODUCT_IMAGE` | ProductImageRepository | product image or video URL. |
+| [ProductImageDescription](#productimagedescription) | `PRODUCT_IMAGE_DESCRIPTION` | - | per-language alt text of a product image. |
+| [ProductOption](#productoption) | `PRODUCT_OPTION` | PageableProductOptionRepository, ProductOptionRepository | option such as color or size per store. |
+| [attribute.ProductOptionDescription](#productoptiondescription) | `PRODUCT_OPTION_DESC` | - | per-language option name. |
+| [ProductOptionSet](#productoptionset) | `PRODUCT_OPTION_SET` | ProductOptionSetRepository | option and values allowed for product types. |
+| [attribute.ProductOptionValue](#productoptionvalue) | `PRODUCT_OPTION_VALUE` | PageableProductOptionValueRepository, ProductOptionValueRepository | value of an option, such as red. |
+| [attribute.ProductOptionValueDescription](#productoptionvaluedescription) | `PRODUCT_OPTION_VALUE_DESCRIPTION` | - | per-language option value name. |
+| [price.ProductPrice](#productprice) | `PRODUCT_PRICE` | ProductPriceRepository | price, with special price and dates, of an inventory record. |
+| [price.ProductPriceDescription](#productpricedescription) | `PRODUCT_PRICE_DESCRIPTION` | - | per-language price label. |
+| [ProductRelationship](#productrelationship) | `PRODUCT_RELATIONSHIP` | ProductRelationshipRepository | link between products, also used for product groups. |
+| [ProductReview](#productreview) | `PRODUCT_REVIEW` | ProductReviewRepository | customer rating of a product. |
+| [ProductReviewDescription](#productreviewdescription) | `PRODUCT_REVIEW_DESCRIPTION` | - | per-language review text. |
+| [ProductType](#producttype) | `PRODUCT_TYPE` | PageableProductTypeRepository, ProductTypeRepository | kind of product with add-to-cart rule. |
+| [type.ProductTypeDescription](#producttypedescription) | `PRODUCT_TYPE_DESCRIPTION` | - | per-language product type name. |
+| [variant.ProductVariant](#productvariant) | `PRODUCT_VARIANT` | PageableProductVariantRepositoty, ProductVariantRepository | sellable sku of a product built from variations. |
+| [variant.ProductVariantGroup](#productvariantgroup) | `PRODUCT_VARIANT_GROUP` | PageableProductVariantGroupRepository, ProductVariantGroupRepository | group of variants sharing images. |
+| [ProductVariantImage](#productvariantimage) | `PRODUCT_VAR_IMAGE` | ProductVariantImageRepository | image of a variant group. |
+| [ProductVariantImageDescription](#productvariantimagedescription) | `PRODUCT_VAR_IMAGE_DESCRIPTION` | - | per-language alt text of a variant image. |
+| [ProductVariation](#productvariation) | `PRODUCT_VARIATION` | PageableProductVariationRepository, ProductVariationRepository | option plus option value pair used by variants. |
+| [Quote](#quote) | `SHIPPING_QUOTE` | ShippingQuoteRepository | saved shipping option offered for a cart. |
+| [RemoteUser](#remoteuser) | - (no @Table) | - | external user record (unclear from the digest). |
+| [ShippingOrigin](#shippingorigin) | `SHIPING_ORIGIN` | ShippingOriginRepository | store address shipments start from. |
+| [shoppingcart.ShoppingCart](#shoppingcart) | `SHOPPING_CART` | ShoppingCartRepository | cart identified by code, optional customer and order. |
+| [ShoppingCartAttributeItem](#shoppingcartattributeitem) | `SHOPPING_CART_ATTR_ITEM` | ShoppingCartAttributeRepository | option chosen for a cart line. |
+| [shoppingcart.ShoppingCartItem](#shoppingcartitem) | `SHOPPING_CART_ITEM` | ShoppingCartItemRepository | product line in a cart with quantity and sku. |
+| [SystemConfiguration](#systemconfiguration) | `SYSTEM_CONFIGURATION` | SystemConfigurationRepository | global key/value settings. |
+| [SystemNotification](#systemnotification) | `SYSTEM_NOTIFICATION` | SystemNotificationRepository | timed message for a store or user. |
+| [TaxClass](#taxclass) | `TAX_CLASS` | TaxClassRepository | tax category assigned to products. |
+| [TaxRate](#taxrate) | `TAX_RATE` | TaxRateRepository | rate per country, zone and tax class, optionally compounded. |
+| [taxrate.TaxRateDescription](#taxratedescription) | `TAX_RATE_DESCRIPTION` | - | per-language tax rate label. |
+| [Transaction](#transaction) | `SM_TRANSACTION` | TransactionRepository | payment transaction of an order with type and amount. |
+| [user.User](#user) | `USERS` | PageableUserRepository, UserRepository | admin user with groups and store. |
+| [UserConnection](#userconnection) | `UserConnection` | - | social login connection row. |
+| [UserConnectionPK](#userconnectionpk) | - (no @Table) | - | composite key of a social connection. |
+| [Zone](#zone) | `ZONE` | ZoneRepository | state or province of a country. |
+| [ZoneDescription](#zonedescription) | `ZONE_DESCRIPTION` | - | per-language zone name. |
 
 ## AbstractUserConnection
 `sm-core-model/src/main/java/com/salesmanager/core/model/customer/connection/AbstractUserConnection.java`
-base class for a link to an outside login account (inferred)
+base for social login connections (inferred from name).
 - fields: accessToken: String, displayName: String, expireTime: Long, imageUrl: String, profileUrl: String, userRank: int, refreshToken: String, secret: String
 
 ## AbstractUserConnectionWithCompositeKey
 `sm-core-model/src/main/java/com/salesmanager/core/model/customer/connection/AbstractUserConnectionWithCompositeKey.java`, table `USERCONNECTION`
-outside login link identified by a combined key
+social connection mapped to `USERCONNECTION` with composite key.
 - fields: primaryKey: UserConnectionPK
 - relations: primaryKey -> UserConnectionPK
 
 ## AuditSection
 `sm-core-model/src/main/java/com/salesmanager/core/model/common/audit/AuditSection.java`
-creation and change details embedded in many records
+embedded creation and modification dates and user.
 - fields: dateCreated: Date, dateModified: Date, modifiedBy: String
 
 ## Billing
 `sm-core-model/src/main/java/com/salesmanager/core/model/common/Billing.java`
-billing name and address stored inside a customer or order
+embedded billing address of a customer or order.
 - fields: lastName: String, firstName: String, company: String, address: String, city: String, postalCode: String, telephone: String, state: String, longitude: String, latitude: String, country: Country, zone: Zone
 - relations: country -> Country, zone -> Zone
 
 ## Catalog
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/catalog/Catalog.java`, table `CATALOG` — Allows grouping products and category Catalog - category 1 - category 2 - product 1 - product 2 - product 3 - product 4
-a named selection of categories in a store
+named, store-owned grouping of categories.
 - fields: id: Long, auditSection: AuditSection, entry: Set<CatalogCategoryEntry>, merchantStore: MerchantStore, visible: boolean, defaultCatalog: boolean, code: String, sortOrder: Integer
 - relations: auditSection -> AuditSection, entry -> CatalogCategoryEntry, merchantStore -> MerchantStore
 - CatalogRepository queries: `existsByCode`, `findByCode`, `findById`
@@ -130,14 +130,14 @@ a named selection of categories in a store
 
 ## CatalogCategoryEntry
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/catalog/CatalogCategoryEntry.java`, table `CATALOG_ENTRY`
-places one category in one catalog
+one category placed in a catalog.
 - fields: auditSection: AuditSection, id: Long, category: Category, catalog: Catalog, visible: boolean
 - relations: auditSection -> AuditSection, category -> Category, catalog -> Catalog
 - PageableCatalogEntryRepository queries: `listByCatalog`
 
 ## Category
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/category/Category.java`, table `CATEGORY`
-a node in a store's product category tree
+hierarchical product category with lineage and depth.
 - fields: id: Long, auditSection: AuditSection, descriptions: Set<CategoryDescription>, merchantStore: MerchantStore, parent: Category, categories: List<Category>, categoryImage: String, sortOrder: Integer, categoryStatus: boolean, visible: boolean, depth: Integer, lineage: String, featured: boolean, code: String
 - relations: auditSection -> AuditSection, descriptions -> CategoryDescription, merchantStore -> MerchantStore
 - CategoryRepository queries: `count`, `find`, `findByCode`, `findByCode`, `findByCodes`, `findByDepth`, `findByDepth`, `findByDepthFilterByFeatured`, `findByFriendlyUrl`, `findById`, `findById`, `findById`, `findByIdAndLanguage`, `findByIdAndStore`, `findByIds`, `findByLineage`, `findByLineage`, `findByName`, `findByParent`, `findByStore`, `findByStore`, `findOne`, `listByFriendlyUrl`
@@ -146,14 +146,14 @@ a node in a store's product category tree
 
 ## CategoryDescription
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/category/CategoryDescription.java`, table `CATEGORY_DESCRIPTION`
-translated name, URL and search text of a category
+per-language category name and SEO texts.
 - fields: category: Category, seUrl: String, categoryHighlight: String, metatagTitle: String, metatagKeywords: String, metatagDescription: String
 - relations: category -> Category
 - CategoryDescriptionRepository queries: `listByCategoryId`
 
 ## Content
 `sm-core-model/src/main/java/com/salesmanager/core/model/content/Content.java`, table `CONTENT`
-a page or content box of a store
+CMS page or box of a store.
 - fields: id: Long, auditSection: AuditSection, descriptions: List<ContentDescription>, merchantStore: MerchantStore, code: String, visible: boolean, linkToMenu: boolean, contentPosition: ContentPosition, contentType: ContentType, sortOrder: Integer, productGroup: String
 - relations: auditSection -> AuditSection, descriptions -> ContentDescription, merchantStore -> MerchantStore
 - contentPosition values: LEFT, RIGHT
@@ -162,43 +162,43 @@ a page or content box of a store
 
 ## ContentDescription
 `sm-core-model/src/main/java/com/salesmanager/core/model/content/ContentDescription.java`, table `CONTENT_DESCRIPTION`
-translated text and URL of a page or box
+per-language CMS text and SEO fields.
 - fields: content: Content, seUrl: String, metatagKeywords: String, metatagTitle: String, metatagDescription: String
 - relations: content -> Content
 
 ## Country
 `sm-core-model/src/main/java/com/salesmanager/core/model/reference/country/Country.java`, table `COUNTRY`
-a country, with its zones
+country with ISO code and zones.
 - fields: id: Integer, descriptions: Set<CountryDescription>, zones: Set<Zone>, geoZone: GeoZone, supported: boolean, isoCode: String, name: String (not stored)
 - relations: descriptions -> CountryDescription, zones -> Zone, geoZone -> GeoZone
 - CountryRepository queries: `findByIsoCode`, `listByLanguage`, `listCountryZonesByLanguage`
 
 ## CountryDescription
 `sm-core-model/src/main/java/com/salesmanager/core/model/reference/country/CountryDescription.java`, table `COUNTRY_DESCRIPTION`
-translated name of a country
+per-language country name.
 - fields: country: Country
 - relations: country -> Country
 
 ## CredentialsReset
 `sm-core-model/src/main/java/com/salesmanager/core/model/common/CredentialsReset.java`
-password reset request data stored with a customer or user
+embedded password reset token and expiry.
 - fields: credentialsRequest: String, credentialsRequestExpiry: Date
 
 ## CreditCard
 `sm-core-model/src/main/java/com/salesmanager/core/model/order/payment/CreditCard.java`
-card details embedded in an order
+embedded card details on an order.
 - fields: cardType: CreditCardType, ccOwner: String, ccNumber: String, ccExpires: String, ccCvv: String
 - cardType values: AMEX, VISA, MASTERCARD, DINERS, DISCOVERY
 
 ## Currency
 `sm-core-model/src/main/java/com/salesmanager/core/model/reference/currency/Currency.java`, table `CURRENCY`
-a currency that stores can use
+currency with code and name.
 - fields: id: Long, currency: java.util.Currency, supported: Boolean, code: String, name: String
 - CurrencyRepository queries: `getByCode`
 
 ## Customer
 `sm-core-model/src/main/java/com/salesmanager/core/model/customer/Customer.java`, table `CUSTOMER`
-a shopper of one store, with login and addresses
+shopper account, addresses, groups and login nick.
 - fields: id: Long, auditSection: AuditSection, attributes: Set<CustomerAttribute>, gender: CustomerGender, dateOfBirth: Date, emailAddress: String, nick: String, company: String, password: String, anonymous: boolean, customerReviewAvg: BigDecimal, customerReviewCount: Integer, provider: String, defaultLanguage: Language, reviews: List<ProductReview>, merchantStore: MerchantStore, delivery: Delivery, billing: Billing, groups: List<Group>, showCustomerStateList: String (not stored), showBillingStateList: String (not stored), showDeliveryStateList: String (not stored), credentialsResetRequest: CredentialsReset
 - relations: auditSection -> AuditSection, attributes -> CustomerAttribute, defaultLanguage -> Language, reviews -> ProductReview, merchantStore -> MerchantStore, delivery -> Delivery, billing -> Billing, groups -> Group, credentialsResetRequest -> CredentialsReset
 - gender values: M, F
@@ -206,98 +206,98 @@ a shopper of one store, with login and addresses
 
 ## CustomerAttribute
 `sm-core-model/src/main/java/com/salesmanager/core/model/customer/attribute/CustomerAttribute.java`, table `CUSTOMER_ATTRIBUTE`
-a customer's answer to a custom question
+value of a custom customer option for a customer.
 - fields: id: Long, customerOption: CustomerOption, customerOptionValue: CustomerOptionValue, textValue: String, customer: Customer
 - relations: customerOption -> CustomerOption, customerOptionValue -> CustomerOptionValue, customer -> Customer
 - CustomerAttributeRepository queries: `findByCustomerId`, `findByOptionId`, `findByOptionId`, `findByOptionValueId`, `findOne`
 
 ## CustomerOptin
 `sm-core-model/src/main/java/com/salesmanager/core/model/system/optin/CustomerOptin.java`, table `CUSTOMER_OPTIN` — Optin defines optin campaigns for the system.
-one person's sign-up, for example to a newsletter
+a person's subscription to an opt-in campaign.
 - fields: id: Long, optinDate: Date, optin: Optin, merchantStore: MerchantStore, firstName: String, lastName: String, email: String, value: String
 - relations: optin -> Optin, merchantStore -> MerchantStore
 - CustomerOptinRepository queries: `findByCode`, `findByMerchantAndCodeAndEmail`
 
 ## CustomerOption
 `sm-core-model/src/main/java/com/salesmanager/core/model/customer/attribute/CustomerOption.java`, table `CUSTOMER_OPTION`
-a custom question that a store asks its customers
+custom customer field definition per store.
 - fields: id: Long, sortOrder: Integer, customerOptionType: String, code: String, active: boolean, publicOption: boolean, descriptions: Set<CustomerOptionDescription>, descriptionsList: List<CustomerOptionDescription> (not stored), merchantStore: MerchantStore
 - relations: descriptions -> CustomerOptionDescription, merchantStore -> MerchantStore
 - CustomerOptionRepository queries: `findByCode`, `findByStore`, `findOne`
 
 ## CustomerOptionDescription
 `sm-core-model/src/main/java/com/salesmanager/core/model/customer/attribute/CustomerOptionDescription.java`, table `CUSTOMER_OPTION_DESC`
-translated text of a customer question
+per-language name of a customer option.
 - fields: customerOption: CustomerOption, customerOptionComment: String
 - relations: customerOption -> CustomerOption
 
 ## CustomerOptionSet
 `sm-core-model/src/main/java/com/salesmanager/core/model/customer/attribute/CustomerOptionSet.java`, table `CUSTOMER_OPTION_SET`
-links a customer question to a possible answer
+links a customer option to a value.
 - fields: id: Long, customerOption: CustomerOption, customerOptionValue: CustomerOptionValue, sortOrder: Integer
 - relations: customerOption -> CustomerOption, customerOptionValue -> CustomerOptionValue
 - CustomerOptionSetRepository queries: `findByOptionId`, `findByOptionValueId`, `findByStore`, `findOne`
 
 ## CustomerOptionValue
 `sm-core-model/src/main/java/com/salesmanager/core/model/customer/attribute/CustomerOptionValue.java`, table `CUSTOMER_OPTION_VALUE`
-a possible answer to a customer question
+allowed value of a customer option.
 - fields: id: Long, sortOrder: Integer, customerOptionValueImage: String, code: String, descriptions: Set<CustomerOptionValueDescription>, descriptionsList: List<CustomerOptionValueDescription> (not stored), merchantStore: MerchantStore
 - relations: descriptions -> CustomerOptionValueDescription, merchantStore -> MerchantStore
 - CustomerOptionValueRepository queries: `findByCode`, `findByStore`, `findOne`
 
 ## CustomerOptionValueDescription
 `sm-core-model/src/main/java/com/salesmanager/core/model/customer/attribute/CustomerOptionValueDescription.java`, table `CUSTOMER_OPT_VAL_DESCRIPTION`
-translated text of a possible answer
+per-language name of a customer option value.
 - fields: customerOptionValue: CustomerOptionValue
 - relations: customerOptionValue -> CustomerOptionValue
 
 ## CustomerReview
 `sm-core-model/src/main/java/com/salesmanager/core/model/customer/review/CustomerReview.java`, table `CUSTOMER_REVIEW`
-a rating that one customer gives another
+rating one customer gives about another.
 - fields: id: Long, audit: AuditSection, reviewRating: Double, reviewRead: Long, reviewDate: Date, status: Integer, customer: Customer, reviewedCustomer: Customer, descriptions: Set<CustomerReviewDescription>
 - relations: audit -> AuditSection, customer -> Customer, reviewedCustomer -> Customer, descriptions -> CustomerReviewDescription
 - CustomerReviewRepository queries: `findByRevieweAndReviewed`, `findByReviewed`, `findByReviewer`, `findOne`
 
 ## CustomerReviewDescription
 `sm-core-model/src/main/java/com/salesmanager/core/model/customer/review/CustomerReviewDescription.java`, table `CUSTOMER_REVIEW_DESCRIPTION`
-translated text of a customer review
+per-language text of a customer review.
 - fields: customerReview: CustomerReview
 - relations: customerReview -> CustomerReview
 
 ## Delivery
 `sm-core-model/src/main/java/com/salesmanager/core/model/common/Delivery.java`
-delivery name and address stored inside other records
+embedded shipping address of a customer, order or quote.
 - fields: lastName: String, firstName: String, company: String, address: String, city: String, postalCode: String, state: String, telephone: String, country: Country, zone: Zone, latitude: String (not stored), longitude: String (not stored)
 - relations: country -> Country, zone -> Zone
 
 ## DigitalProduct
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/file/DigitalProduct.java`, table `PRODUCT_DIGITAL` — Representation of a digital product
-the downloadable file that belongs to a product
+downloadable file attached to a product.
 - fields: id: Long, product: Product, productFileName: String
 - relations: product -> Product
 - DigitalProductRepository queries: `findByProduct`, `findOne`
 
 ## FileHistory
 `sm-core-model/src/main/java/com/salesmanager/core/model/order/filehistory/FileHistory.java`, table `FILE_HISTORY`
-size, dates and download count of a store's file
+store file size and download accounting.
 - fields: id: Long, store: MerchantStore, fileId: Long, filesize: Integer, dateAdded: Date, dateDeleted: Date, accountedDate: Date, downloadCount: Integer
 - relations: store -> MerchantStore
 
 ## GeoZone
 `sm-core-model/src/main/java/com/salesmanager/core/model/reference/geozone/GeoZone.java`, table `GEOZONE`
-a group of countries
+group of countries.
 - fields: id: Long, descriptions: List<GeoZoneDescription>, countries: List<Country>, name: String, code: String
 - relations: descriptions -> GeoZoneDescription, countries -> Country
 
 ## GeoZoneDescription
 `sm-core-model/src/main/java/com/salesmanager/core/model/reference/geozone/GeoZoneDescription.java`, table `GEOZONE_DESCRIPTION`
-translated name of a group of countries
+per-language geo zone name.
 - fields: geoZone: GeoZone
 - relations: geoZone -> GeoZone
 
 ## Group
 `sm-core-model/src/main/java/com/salesmanager/core/model/user/Group.java`, table `SM_GROUP`
-a group of users with the same permissions
+security group of users or customers with permissions.
 - fields: id: Integer, groupType: GroupType, groupName: String, permissions: Set<Permission>, auditSection: AuditSection
 - relations: permissions -> Permission, auditSection -> AuditSection
 - groupType values: ADMIN, CUSTOMER
@@ -305,21 +305,21 @@ a group of users with the same permissions
 
 ## IntegrationModule
 `sm-core-model/src/main/java/com/salesmanager/core/model/system/IntegrationModule.java`, table `MODULE_CONFIGURATION`
-an available payment or shipping module and its settings template
+available payment or shipping module definition.
 - fields: id: Long, module: String, code: String, regions: String, configuration: String, configDetails: String, type: String, image: String, customModule: boolean, regionsSet: Set<String> (not stored), binaryImage: String (not stored), moduleConfigs: Map<String, ModuleConfig> (not stored), details: Map<String, String> (not stored), configurable: String (not stored), auditSection: AuditSection
 - relations: auditSection -> AuditSection
 - ModuleConfigurationRepository queries: `findByCode`, `findByModule`
 
 ## Language
 `sm-core-model/src/main/java/com/salesmanager/core/model/reference/language/Language.java`, table `LANGUAGE`
-a language that stores can use
+supported language with code.
 - fields: id: Integer, auditSection: AuditSection, code: String, sortOrder: Integer, storesDefaultLanguage: List<MerchantStore>, stores: List<MerchantStore>
 - relations: auditSection -> AuditSection, storesDefaultLanguage -> MerchantStore, stores -> MerchantStore
 - LanguageRepository queries: `findByCode`
 
 ## Manufacturer
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/manufacturer/Manufacturer.java`, table `MANUFACTURER`
-a brand or maker of products
+product brand of a store.
 - fields: id: Long, auditSection: AuditSection, descriptions: Set<ManufacturerDescription>, image: String, order: Integer, merchantStore: MerchantStore, code: String
 - relations: auditSection -> AuditSection, descriptions -> ManufacturerDescription, merchantStore -> MerchantStore
 - ManufacturerRepository queries: `count`, `countByProduct`, `findByCategoriesAndLanguage`, `findByCodeAndMerchandStore`, `findByProductInCategoryId`, `findByStore`, `findByStore`, `findByStoreAndLanguage`, `findOne`
@@ -327,13 +327,13 @@ a brand or maker of products
 
 ## ManufacturerDescription
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/manufacturer/ManufacturerDescription.java`, table `MANUFACTURER_DESCRIPTION`
-translated name and link of a manufacturer
+per-language manufacturer name and URL.
 - fields: manufacturer: Manufacturer, url: String, urlClicked: Integer, dateLastClick: Date
 - relations: manufacturer -> Manufacturer
 
 ## MerchantConfiguration
 `sm-core-model/src/main/java/com/salesmanager/core/model/system/MerchantConfiguration.java`, table `MERCHANT_CONFIGURATION` — Merchant configuration information
-one setting of a store, stored as key and value
+store key/value settings, including encrypted module JSON.
 - fields: id: Long, merchantStore: MerchantStore, auditSection: AuditSection, key: String, active: Boolean, value: String, merchantConfigurationType: MerchantConfigurationType
 - relations: merchantStore -> MerchantStore, auditSection -> AuditSection
 - merchantConfigurationType values: INTEGRATION, SHOP, CONFIG, SOCIAL
@@ -341,14 +341,14 @@ one setting of a store, stored as key and value
 
 ## MerchantLog
 `sm-core-model/src/main/java/com/salesmanager/core/model/system/MerchantLog.java`, table `MERCHANT_LOG`
-a log message about a store and module
+store log messages from modules.
 - fields: id: Long, store: MerchantStore, module: String, log: String
 - relations: store -> MerchantStore
 - MerchantLogRepository queries: `findByStore`
 
 ## MerchantStore
 `sm-core-model/src/main/java/com/salesmanager/core/model/merchant/MerchantStore.java`, table `MERCHANT_STORE`
-a shop; almost all other data belongs to one
+a shop, owner of most data, with optional parent store.
 - fields: id: Integer, auditSection: AuditSection, parent: MerchantStore, stores: Set<MerchantStore>, retailer: Boolean, storename: String, code: String, lineage: String, storephone: String, storeaddress: String, storecity: String, storepostalcode: String, country: Country, zone: Zone, storestateprovince: String, weightunitcode: String, seizeunitcode: String, inBusinessSince: Date, dateBusinessSince: String (not stored), defaultLanguage: Language, languages: List<Language>, useCache: boolean, storeTemplate: String, invoiceTemplate: String, domainName: String, continueshoppingurl: String, storeEmailAddress: String, storeLogo: String, currency: Currency, currencyFormatNational: boolean
 - relations: auditSection -> AuditSection, country -> Country, zone -> Zone, defaultLanguage -> Language, languages -> Language, currency -> Currency
 - PageContentRepository queries: `findByContentType`, `findByContentType`
@@ -357,7 +357,7 @@ a shop; almost all other data belongs to one
 
 ## Optin
 `sm-core-model/src/main/java/com/salesmanager/core/model/system/optin/Optin.java`, table `OPTIN` — Optin defines optin campaigns for the system.
-a type of sign-up that a store offers
+opt-in campaign such as a newsletter.
 - fields: id: Long, startDate: Date, endDate: Date, optinType: OptinType, merchant: MerchantStore, code: String, description: String
 - relations: merchant -> MerchantStore
 - optinType values: NEWSLETTER, PROMOTIONS
@@ -365,12 +365,12 @@ a type of sign-up that a store offers
 
 ## Optionable
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/attribute/Optionable.java`
-marks things that carry an option and value (inferred)
+shared contract for option-like entities (inferred from name).
 - fields: 
 
 ## Order
 `sm-core-model/src/main/java/com/salesmanager/core/model/order/Order.java`, table `ORDERS`
-a completed purchase, with copied addresses and totals
+placed order with copied addresses, totals and status.
 - fields: id: Long, status: OrderStatus, lastModified: Date, customerId: Long, datePurchased: Date, orderDateFinished: Date, currencyValue: BigDecimal, total: BigDecimal, ipAddress: String, shoppingCartCode: String, channel: OrderChannel, orderType: OrderType, paymentType: PaymentType, paymentModuleCode: String, shippingModuleCode: String, customerAgreement: Boolean, confirmedAddress: Boolean, delivery: Delivery, billing: Billing, creditCard: CreditCard, currency: Currency, locale: Locale, merchant: MerchantStore, orderProducts: Set<OrderProduct>, orderTotal: Set<OrderTotal>, orderHistory: Set<OrderStatusHistory>, orderAttributes: Set<OrderAttribute>, customerEmailAddress: String
 - relations: delivery -> Delivery, billing -> Billing, creditCard -> CreditCard, currency -> Currency, merchant -> MerchantStore, orderProducts -> OrderProduct, orderTotal -> OrderTotal, orderHistory -> OrderStatusHistory, orderAttributes -> OrderAttribute
 - status values: ORDERED, PROCESSED, DELIVERED, REFUNDED, CANCELED
@@ -381,50 +381,50 @@ a completed purchase, with copied addresses and totals
 
 ## OrderAccount
 `sm-core-model/src/main/java/com/salesmanager/core/model/order/orderaccount/OrderAccount.java`, table `ORDER_ACCOUNT`
-recurring billing account linked to an order (inferred)
+billing account for recurring order charges (inferred).
 - fields: id: Long, order: Order, orderAccountStartDate: Date, orderAccountEndDate: Date, orderAccountBillDay: Integer, orderAccountProducts: Set<OrderAccountProduct>
 - relations: order -> Order, orderAccountProducts -> OrderAccountProduct
 
 ## OrderAccountProduct
 `sm-core-model/src/main/java/com/salesmanager/core/model/order/orderaccount/OrderAccountProduct.java`, table `ORDER_ACCOUNT_PRODUCT`
-one product billed through an order account
+product line within an order account.
 - fields: orderAccountProductId: Long, orderAccount: OrderAccount, orderProduct: OrderProduct, orderAccountProductStartDate: Date, orderAccountProductEndDate: Date, orderAccountProductEot: Date, orderAccountProductAccountedDate: Date, orderAccountProductLastStatusDate: Date, orderAccountProductLastTransactionStatus: Integer, orderAccountProductPaymentFrequencyType: Integer, orderAccountProductStatus: Integer
 - relations: orderAccount -> OrderAccount, orderProduct -> OrderProduct
 
 ## OrderAttribute
 `sm-core-model/src/main/java/com/salesmanager/core/model/order/attributes/OrderAttribute.java`, table `ORDER_ATTRIBUTE` — Entity used for storing various attributes related to an Order
-an extra key and value stored with an order
+key/value extra data on an order.
 - fields: id: Long, key: String, value: String, order: Order
 - relations: order -> Order
 
 ## OrderProduct
 `sm-core-model/src/main/java/com/salesmanager/core/model/order/orderproduct/OrderProduct.java`, table `ORDER_PRODUCT`
-one order line, with copied product name and SKU
+copied product line of an order.
 - fields: id: Long, sku: String, productName: String, productQuantity: int, oneTimeCharge: BigDecimal, order: Order, orderAttributes: Set<OrderProductAttribute>, prices: Set<OrderProductPrice>, downloads: Set<OrderProductDownload>
 - relations: order -> Order, orderAttributes -> OrderProductAttribute, prices -> OrderProductPrice, downloads -> OrderProductDownload
 
 ## OrderProductAttribute
 `sm-core-model/src/main/java/com/salesmanager/core/model/order/orderproduct/OrderProductAttribute.java`, table `ORDER_PRODUCT_ATTRIBUTE`
-an option chosen for an order line, copied at purchase
+copied option chosen for an order line.
 - fields: id: Long, productAttributePrice: BigDecimal, productAttributeIsFree: boolean, productAttributeWeight: java.math.BigDecimal, orderProduct: OrderProduct, productOptionId: Long, productOptionValueId: Long, productAttributeName: String, productAttributeValueName: String
 - relations: orderProduct -> OrderProduct
 
 ## OrderProductDownload
 `sm-core-model/src/main/java/com/salesmanager/core/model/order/orderproduct/OrderProductDownload.java`, table `ORDER_PRODUCT_DOWNLOAD`
-a file the buyer can download, with limits
+download right for a digital order line.
 - fields: id: Long, orderProduct: OrderProduct, orderProductFilename: String, maxdays: Integer, downloadCount: Integer
 - relations: orderProduct -> OrderProduct
 - OrderProductDownloadRepository queries: `findByOrderId`, `findOne`
 
 ## OrderProductPrice
 `sm-core-model/src/main/java/com/salesmanager/core/model/order/orderproduct/OrderProductPrice.java`, table `ORDER_PRODUCT_PRICE`
-the price copied to an order line
+copied price details of an order line.
 - fields: id: Long, orderProduct: OrderProduct, productPriceCode: String, productPrice: BigDecimal, productPriceSpecial: BigDecimal, productPriceSpecialStartDate: Date, productPriceSpecialEndDate: Date, defaultPrice: Boolean, productPriceName: String
 - relations: orderProduct -> OrderProduct
 
 ## OrderStatusHistory
 `sm-core-model/src/main/java/com/salesmanager/core/model/order/orderstatus/OrderStatusHistory.java`, table `ORDER_STATUS_HISTORY`
-one status change of an order, with a comment
+status change entry with date and comment.
 - fields: id: Long, order: Order, status: OrderStatus, dateAdded: Date, customerNotified: java.lang.Integer, comments: String
 - relations: order -> Order
 - status values: ORDERED, PROCESSED, DELIVERED, REFUNDED, CANCELED
@@ -432,7 +432,7 @@ one status change of an order, with a comment
 
 ## OrderTotal
 `sm-core-model/src/main/java/com/salesmanager/core/model/order/OrderTotal.java`, table `ORDER_TOTAL` — Order line items related to an order.
-one line of an order's total, such as tax
+subtotal, tax, shipping or total line of an order.
 - fields: id: Long, orderTotalCode: String, title: String, text: String, value: BigDecimal, module: String, orderValueType: OrderValueType, orderTotalType: OrderTotalType, sortOrder: int, order: Order
 - relations: order -> Order
 - orderValueType values: ONE_TIME, MONTHLY
@@ -440,14 +440,14 @@ one line of an order's total, such as tax
 
 ## Permission
 `sm-core-model/src/main/java/com/salesmanager/core/model/user/Permission.java`, table `PERMISSION`
-a single right that groups can have
+named permission granted to groups.
 - fields: id: Integer, permissionName: String, groups: List<Group>, auditSection: AuditSection
 - relations: groups -> Group, auditSection -> AuditSection
 - PermissionRepository queries: `findAll`, `findByGroups`, `findOne`
 
 ## Product
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/Product.java`, table `PRODUCT`
-an item that a store sells
+catalog item with sku, dimensions, categories and variants.
 - fields: id: Long, auditSection: AuditSection, descriptions: Set<ProductDescription>, availabilities: Set<ProductAvailability>, attributes: Set<ProductAttribute>, images: Set<ProductImage>, relationships: Set<ProductRelationship>, merchantStore: MerchantStore, categories: Set<Category>, variants: Set<ProductVariant>, dateAvailable: Date, available: boolean, preOrder: boolean, manufacturer: Manufacturer, type: ProductType, taxClass: TaxClass, productVirtual: boolean, productShipeable: boolean, productIsFree: boolean, productLength: BigDecimal, productWidth: BigDecimal, productHeight: BigDecimal, productWeight: BigDecimal, productReviewAvg: BigDecimal, productReviewCount: Integer, productOrdered: Integer, sortOrder: Integer, sku: String, refSku: String, condition: ProductCondition, rentalStatus: RentalStatus, rentalDuration: Integer, rentalPeriod: Integer, owner: Customer
 - relations: auditSection -> AuditSection, descriptions -> ProductDescription, availabilities -> ProductAvailability, attributes -> ProductAttribute, images -> ProductImage, relationships -> ProductRelationship, merchantStore -> MerchantStore, categories -> Category, variants -> ProductVariant, manufacturer -> Manufacturer, type -> ProductType, taxClass -> TaxClass, owner -> Customer
 - condition values: NEW, USED
@@ -456,14 +456,14 @@ an item that a store sells
 
 ## ProductAttribute
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/attribute/ProductAttribute.java`, table `PRODUCT_ATTRIBUTE`
-one option value attached to a product, with extra price
+product's option value, price and weight adjustments.
 - fields: id: Long, productAttributePrice: BigDecimal, productOptionSortOrder: Integer, productAttributeIsFree: boolean, productAttributeWeight: BigDecimal, attributeDefault: boolean, attributeRequired: boolean, attributeDisplayOnly: boolean, attributeDiscounted: boolean, productOption: ProductOption, productOptionValue: ProductOptionValue, attributePrice: String (not stored), attributeSortOrder: String (not stored), attributeAdditionalWeight: String (not stored), product: Product
 - relations: productOption -> ProductOption, productOptionValue -> ProductOptionValue, product -> Product
 - ProductAttributeRepository queries: `findByAttributeIds`, `findByOptionId`, `findByOptionValueId`, `findByProductId`, `findOne`, `findOptionsByCategoryLineage`
 
 ## ProductAvailability
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/availability/ProductAvailability.java`, table `PRODUCT_AVAILABILITY`
-stock of a product or variant, with its prices
+inventory record with quantity, limits, region and prices.
 - fields: auditSection: AuditSection, id: Long, product: Product, merchantStore: MerchantStore, productVariant: ProductVariant, sku: String, dimensions: ProductDimensions, productQuantity: Integer, productDateAvailable: Date, region: String, regionVariant: String, owner: String, productStatus: boolean, productIsAlwaysFreeShipping: boolean, available: Boolean, productQuantityOrderMin: Integer, productQuantityOrderMax: Integer, prices: Set<ProductPrice>
 - relations: auditSection -> AuditSection, product -> Product, merchantStore -> MerchantStore, productVariant -> ProductVariant, dimensions -> ProductDimensions, prices -> ProductPrice
 - PageableProductAvailabilityRepository queries: `getByProductId`, `getBySku`, `getBySku`, `listByStore`, `listByStore`
@@ -471,31 +471,31 @@ stock of a product or variant, with its prices
 
 ## ProductDescription
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/description/ProductDescription.java`, table `PRODUCT_DESCRIPTION`
-translated name, text and URL of a product
+per-language product name and SEO texts.
 - fields: product: Product, productHighlight: String, productExternalDl: String, seUrl: String, metatagTitle: String, metatagKeywords: String, metatagDescription: String
 - relations: product -> Product
 
 ## ProductDimensions
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/ProductDimensions.java`
-size and weight embedded in a stock record
+embedded size and weight of an inventory record.
 - fields: length: BigDecimal, width: BigDecimal, height: BigDecimal, weight: BigDecimal
 
 ## ProductImage
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/image/ProductImage.java`, table `PRODUCT_IMAGE`
-an image or video link of a product
+product image or video URL.
 - fields: id: Long, descriptions: List<ProductImageDescription>, productImage: String, defaultImage: boolean, imageType: int, productImageUrl: String, imageCrop: boolean, product: Product, sortOrder: Integer, image: InputStream (not stored)
 - relations: descriptions -> ProductImageDescription, product -> Product
 - ProductImageRepository queries: `finById`, `findOne`
 
 ## ProductImageDescription
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/image/ProductImageDescription.java`, table `PRODUCT_IMAGE_DESCRIPTION`
-translated alternative text of a product image
+per-language alt text of a product image.
 - fields: productImage: ProductImage, altTag: String
 - relations: productImage -> ProductImage
 
 ## ProductOption
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/attribute/ProductOption.java`, table `PRODUCT_OPTION`
-a reusable choice, such as size or colour
+option such as color or size per store.
 - fields: id: Long, productOptionSortOrder: Integer, productOptionType: String, descriptions: Set<ProductOptionDescription>, descriptionsList: List<ProductOptionDescription> (not stored), merchantStore: MerchantStore, readOnly: boolean, code: String
 - relations: descriptions -> ProductOptionDescription, merchantStore -> MerchantStore
 - PageableProductOptionRepository queries: `listOptions`
@@ -503,20 +503,20 @@ a reusable choice, such as size or colour
 
 ## ProductOptionDescription
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/attribute/ProductOptionDescription.java`, table `PRODUCT_OPTION_DESC`
-translated name of a product option
+per-language option name.
 - fields: productOption: ProductOption, productOptionComment: String
 - relations: productOption -> ProductOption
 
 ## ProductOptionSet
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/attribute/ProductOptionSet.java`, table `PRODUCT_OPTION_SET` — Create a list of option and option value in order to accelerate and prepare product attribute creation
-an option and its values, offered for product types
+option and values allowed for product types.
 - fields: id: Long, code: String, option: ProductOption, values: List<ProductOptionValue>, productTypes: Set<ProductType>, store: MerchantStore, optionDisplayOnly: boolean
 - relations: option -> ProductOption, values -> ProductOptionValue, productTypes -> ProductType, store -> MerchantStore
 - ProductOptionSetRepository queries: `findByCode`, `findByProductType`, `findByStore`, `findOne`
 
 ## ProductOptionValue
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/attribute/ProductOptionValue.java`, table `PRODUCT_OPTION_VALUE`
-one value of an option, such as red
+value of an option, such as red.
 - fields: id: Long, productOptionValueSortOrder: Integer, productOptionValueImage: String, productOptionDisplayOnly: boolean, code: String, descriptions: Set<ProductOptionValueDescription>, image: MultipartFile (not stored), descriptionsList: List<ProductOptionValueDescription> (not stored), merchantStore: MerchantStore
 - relations: descriptions -> ProductOptionValueDescription, merchantStore -> MerchantStore
 - PageableProductOptionValueRepository queries: `listOptionValues`
@@ -524,13 +524,13 @@ one value of an option, such as red
 
 ## ProductOptionValueDescription
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/attribute/ProductOptionValueDescription.java`, table `PRODUCT_OPTION_VALUE_DESCRIPTION`
-translated name of an option value
+per-language option value name.
 - fields: productOptionValue: ProductOptionValue
 - relations: productOptionValue -> ProductOptionValue
 
 ## ProductPrice
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/price/ProductPrice.java`, table `PRODUCT_PRICE`
-a price of a stock record, with optional special price
+price, with special price and dates, of an inventory record.
 - fields: id: Long, descriptions: Set<ProductPriceDescription>, code: String, productPriceAmount: BigDecimal, productPriceType: ProductPriceType, defaultPrice: boolean, productPriceSpecialStartDate: Date, productPriceSpecialEndDate: Date, productPriceSpecialAmount: BigDecimal, productAvailability: ProductAvailability, productIdentifierId: Long
 - relations: descriptions -> ProductPriceDescription, productAvailability -> ProductAvailability
 - productPriceType values: ONE_TIME, MONTHLY
@@ -538,32 +538,32 @@ a price of a stock record, with optional special price
 
 ## ProductPriceDescription
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/price/ProductPriceDescription.java`, table `PRODUCT_PRICE_DESCRIPTION`
-translated text shown with a price
+per-language price label.
 - fields: productPrice: ProductPrice, priceAppender: String
 - relations: productPrice -> ProductPrice
 
 ## ProductRelationship
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/relationship/ProductRelationship.java`, table `PRODUCT_RELATIONSHIP`
-links related products, or puts products in a named group
+link between products, also used for product groups.
 - fields: id: Long, store: MerchantStore, product: Product, relatedProduct: Product, code: String, active: boolean
 - relations: store -> MerchantStore, product -> Product, relatedProduct -> Product
 
 ## ProductReview
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/review/ProductReview.java`, table `PRODUCT_REVIEW`
-a customer's rating of a product
+customer rating of a product.
 - fields: id: Long, audit: AuditSection, reviewRating: Double, reviewRead: Long, reviewDate: Date, status: Integer, customer: Customer, product: Product, descriptions: Set<ProductReviewDescription>
 - relations: audit -> AuditSection, customer -> Customer, product -> Product, descriptions -> ProductReviewDescription
 - ProductReviewRepository queries: `findByCustomer`, `findByProduct`, `findByProduct`, `findByProductAndCustomer`, `findByProductNoCustomers`, `findOne`
 
 ## ProductReviewDescription
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/review/ProductReviewDescription.java`, table `PRODUCT_REVIEW_DESCRIPTION`
-translated text of a product review
+per-language review text.
 - fields: productReview: ProductReview
 - relations: productReview -> ProductReview
 
 ## ProductType
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/type/ProductType.java`, table `PRODUCT_TYPE`
-a kind of product, such as general or service
+kind of product with add-to-cart rule.
 - fields: id: Long, auditSection: AuditSection, descriptions: Set<ProductTypeDescription>, code: String, allowAddToCart: Boolean, visible: Boolean, merchantStore: MerchantStore
 - relations: auditSection -> AuditSection, descriptions -> ProductTypeDescription, merchantStore -> MerchantStore
 - PageableProductTypeRepository queries: `listByStore`
@@ -571,13 +571,13 @@ a kind of product, such as general or service
 
 ## ProductTypeDescription
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/type/ProductTypeDescription.java`, table `PRODUCT_TYPE_DESCRIPTION`
-translated name of a product type
+per-language product type name.
 - fields: productType: ProductType
 - relations: productType -> ProductType
 
 ## ProductVariant
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/variant/ProductVariant.java`, table `PRODUCT_VARIANT`
-a sellable version of a product, with its own SKU
+sellable sku of a product built from variations.
 - fields: id: Long, auditSection: AuditSection, dateAvailable: Date, available: boolean, defaultSelection: boolean, variation: ProductVariation, product: Product, code: String, sortOrder: Integer, variationValue: ProductVariation, sku: String, productVariantGroup: ProductVariantGroup, availabilities: Set<ProductAvailability>
 - relations: auditSection -> AuditSection, variation -> ProductVariation, product -> Product, variationValue -> ProductVariation, productVariantGroup -> ProductVariantGroup, availabilities -> ProductAvailability
 - PageableProductVariantRepositoty queries: `findByProductId`
@@ -585,7 +585,7 @@ a sellable version of a product, with its own SKU
 
 ## ProductVariantGroup
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/variant/ProductVariantGroup.java`, table `PRODUCT_VARIANT_GROUP` — Extra properties on a group of variants
-variants of a product that share images
+group of variants sharing images.
 - fields: id: Long, images: List<ProductVariantImage>, productVariants: Set<ProductVariant>, merchantStore: MerchantStore
 - relations: images -> ProductVariantImage, productVariants -> ProductVariant, merchantStore -> MerchantStore
 - PageableProductVariantGroupRepository queries: `findByProductId`
@@ -593,20 +593,20 @@ variants of a product that share images
 
 ## ProductVariantImage
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/variant/ProductVariantImage.java`, table `PRODUCT_VAR_IMAGE`
-an image shared by a group of variants
+image of a variant group.
 - fields: id: Long, productImage: String, defaultImage: boolean, productVariantGroup: ProductVariantGroup, descriptions: Set<ProductVariantImageDescription>
 - relations: productVariantGroup -> ProductVariantGroup, descriptions -> ProductVariantImageDescription
 - ProductVariantImageRepository queries: `finByProduct`, `finByProductVariant`, `finByProductVariantGroup`, `findOne`
 
 ## ProductVariantImageDescription
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/variant/ProductVariantImageDescription.java`, table `PRODUCT_VAR_IMAGE_DESCRIPTION`
-translated alternative text of a variant image
+per-language alt text of a variant image.
 - fields: productVariantImage: ProductVariantImage, product: Product, altTag: String
 - relations: productVariantImage -> ProductVariantImage, product -> Product
 
 ## ProductVariation
 `sm-core-model/src/main/java/com/salesmanager/core/model/catalog/product/variation/ProductVariation.java`, table `PRODUCT_VARIATION` — Product configuration pre 3.0 Contains possible product variations color - red size - small
-a reusable pair of one option and one value
+option plus option value pair used by variants.
 - fields: auditSection: AuditSection, id: Long, merchantStore: MerchantStore, productOption: ProductOption, productOptionValue: ProductOptionValue, code: String, sortOrder: Integer, variantDefault: boolean
 - relations: auditSection -> AuditSection, merchantStore -> MerchantStore, productOption -> ProductOption, productOptionValue -> ProductOptionValue
 - PageableProductVariationRepository queries: `list`
@@ -614,79 +614,79 @@ a reusable pair of one option and one value
 
 ## Quote
 `sm-core-model/src/main/java/com/salesmanager/core/model/shipping/Quote.java`, table `SHIPPING_QUOTE` — Shipping quote received from external shipping quote module or calculated internally
-a shipping price offered for a cart or order
+saved shipping option offered for a cart.
 - fields: id: Long, orderId: Long, customerId: Long, cartId: Long, module: String, optionName: String, optionCode: String, optionDeliveryDate: Date, optionShippingDate: Date, quoteDate: Date, estimatedNumberOfDays: Integer, price: BigDecimal, handling: BigDecimal, freeShipping: boolean, ipAddress: String, delivery: Delivery
 - relations: delivery -> Delivery
 - ShippingQuoteRepository queries: `findByOrder`
 
 ## RemoteUser
 `sm-core-model/src/main/java/com/salesmanager/core/model/customer/connection/RemoteUser.java`
-a user known from an outside login service (inferred)
+external user record (unclear from the digest).
 - fields: 
 
 ## ShippingOrigin
 `sm-core-model/src/main/java/com/salesmanager/core/model/shipping/ShippingOrigin.java`, table `SHIPING_ORIGIN`
-the address a store ships from
+store address shipments start from.
 - fields: id: Long, active: boolean, merchantStore: MerchantStore, address: String, city: String, postalCode: String, state: String, country: Country, zone: Zone
 - relations: merchantStore -> MerchantStore, country -> Country, zone -> Zone
 - ShippingOriginRepository queries: `findByStore`
 
 ## ShoppingCart
 `sm-core-model/src/main/java/com/salesmanager/core/model/shoppingcart/ShoppingCart.java`, table `SHOPPING_CART` — <p>Shopping cart is responsible for storing and carrying shopping cart information.Shopping Cart consists of {@link ShoppingCartItem} which represents individual lines items associated with the shopping cart</p>
-a shopper's open cart, found by its code
+cart identified by code, optional customer and order.
 - fields: auditSection: AuditSection, id: Long, shoppingCartCode: String, lineItems: Set<ShoppingCartItem>, merchantStore: MerchantStore, customerId: Long, orderId: Long, ipAddress: String, promoCode: String, promoAdded: Date, obsolete: boolean (not stored)
 - relations: auditSection -> AuditSection, lineItems -> ShoppingCartItem, merchantStore -> MerchantStore
 - ShoppingCartRepository queries: `findByCode`, `findByCode`, `findByCustomer`, `findById`, `findOne`
 
 ## ShoppingCartAttributeItem
 `sm-core-model/src/main/java/com/salesmanager/core/model/shoppingcart/ShoppingCartAttributeItem.java`, table `SHOPPING_CART_ATTR_ITEM`
-an option chosen for a cart item
+option chosen for a cart line.
 - fields: id: Long, auditSection: AuditSection, productAttributeId: Long, productAttribute: ProductAttribute (not stored), shoppingCartItem: ShoppingCartItem
 - relations: auditSection -> AuditSection, shoppingCartItem -> ShoppingCartItem
 
 ## ShoppingCartItem
 `sm-core-model/src/main/java/com/salesmanager/core/model/shoppingcart/ShoppingCartItem.java`, table `SHOPPING_CART_ITEM`
-one product and its quantity in a cart
+product line in a cart with quantity and sku.
 - fields: id: Long, shoppingCart: ShoppingCart, quantity: Integer, auditSection: AuditSection, productId: Long, sku: String, productVirtual: boolean (not stored), attributes: Set<ShoppingCartAttributeItem>, variant: Long, itemPrice: BigDecimal (not stored), subTotal: BigDecimal (not stored), finalPrice: FinalPrice (not stored), product: Product (not stored), obsolete: boolean (not stored)
 - relations: shoppingCart -> ShoppingCart, auditSection -> AuditSection, attributes -> ShoppingCartAttributeItem
 - ShoppingCartItemRepository queries: `deleteById`, `findOne`
 
 ## SystemConfiguration
 `sm-core-model/src/main/java/com/salesmanager/core/model/system/SystemConfiguration.java`, table `SYSTEM_CONFIGURATION` — Global system configuration information
-one setting of the whole system
+global key/value settings.
 - fields: id: Long, key: String, value: String, auditSection: AuditSection
 - relations: auditSection -> AuditSection
 - SystemConfigurationRepository queries: `findByKey`
 
 ## SystemNotification
 `sm-core-model/src/main/java/com/salesmanager/core/model/system/SystemNotification.java`, table `SYSTEM_NOTIFICATION`
-a dated message for a store or user
+timed message for a store or user.
 - fields: id: Long, key: String, value: String, merchantStore: MerchantStore, user: User, startDate: Date, endDate: Date, auditSection: AuditSection
 - relations: merchantStore -> MerchantStore, user -> User, auditSection -> AuditSection
 
 ## TaxClass
 `sm-core-model/src/main/java/com/salesmanager/core/model/tax/taxclass/TaxClass.java`, table `TAX_CLASS`
-a tax category given to products
+tax category assigned to products.
 - fields: id: Long, code: String, title: String, products: List<Product>, merchantStore: MerchantStore, taxRates: List<TaxRate>
 - relations: products -> Product, merchantStore -> MerchantStore, taxRates -> TaxRate
 - TaxClassRepository queries: `findByCode`, `findByStore`, `findByStoreAndCode`
 
 ## TaxRate
 `sm-core-model/src/main/java/com/salesmanager/core/model/tax/taxrate/TaxRate.java`, table `TAX_RATE`
-a tax percentage for a class and place
+rate per country, zone and tax class, optionally compounded.
 - fields: id: Long, auditSection: AuditSection, taxPriority: Integer, taxRate: BigDecimal, code: String, piggyback: boolean, taxClass: TaxClass, merchantStore: MerchantStore, descriptions: List<TaxRateDescription>, country: Country, zone: Zone, stateProvince: String, parent: TaxRate, taxRates: List<TaxRate>, rateText: String (not stored)
 - relations: auditSection -> AuditSection, taxClass -> TaxClass, merchantStore -> MerchantStore, descriptions -> TaxRateDescription, country -> Country, zone -> Zone
 - TaxRateRepository queries: `findByMerchantAndProvinceAndCountryAndLanguage`, `findByMerchantAndZoneAndCountryAndLanguage`, `findByStore`, `findByStoreAndCode`, `findByStoreAndId`, `findByStoreAndLanguage`, `findOne`
 
 ## TaxRateDescription
 `sm-core-model/src/main/java/com/salesmanager/core/model/tax/taxrate/TaxRateDescription.java`, table `TAX_RATE_DESCRIPTION`
-translated name of a tax rate
+per-language tax rate label.
 - fields: taxRate: TaxRate
 - relations: taxRate -> TaxRate
 
 ## Transaction
 `sm-core-model/src/main/java/com/salesmanager/core/model/payments/Transaction.java`, table `SM_TRANSACTION`
-one payment step, such as authorize, capture or refund
+payment transaction of an order with type and amount.
 - fields: id: Long, auditSection: AuditSection, order: Order, amount: BigDecimal, transactionDate: Date, transactionType: TransactionType, paymentType: PaymentType, details: String, transactionDetails: Map<String,String> (not stored)
 - relations: auditSection -> AuditSection, order -> Order
 - transactionType values: INIT, AUTHORIZE, CAPTURE, AUTHORIZECAPTURE, REFUND, OK
@@ -695,7 +695,7 @@ one payment step, such as authorize, capture or refund
 
 ## User
 `sm-core-model/src/main/java/com/salesmanager/core/model/user/User.java`, table `USERS` — User management
-a staff member who manages a store
+admin user with groups and store.
 - fields: id: Long, adminName: String, groups: List<Group>, adminEmail: String, adminPassword: String, merchantStore: MerchantStore, firstName: String, active: boolean, lastName: String, defaultLanguage: Language, question1: String, question2: String, question3: String, answer1: String, answer2: String, answer3: String, auditSection: AuditSection, lastAccess: Date, loginTime: Date, credentialsResetRequest: CredentialsReset
 - relations: groups -> Group, merchantStore -> MerchantStore, defaultLanguage -> Language, auditSection -> AuditSection, credentialsResetRequest -> CredentialsReset
 - PageableUserRepository queries: `listAll`, `listByStore`, `listByStoreIds`
@@ -703,24 +703,24 @@ a staff member who manages a store
 
 ## UserConnection
 `sm-core-model/src/main/java/com/salesmanager/core/model/customer/connection/UserConnection.java`, table `UserConnection`
-a customer's link to an outside login account (inferred)
+social login connection row.
 - fields: 
 
 ## UserConnectionPK
 `sm-core-model/src/main/java/com/salesmanager/core/model/customer/connection/UserConnectionPK.java` — Identity key for storing spring social objects
-the combined key of an outside login link
+composite key of a social connection.
 - fields: userId: String, providerId: String, providerUserId: String
 
 ## Zone
 `sm-core-model/src/main/java/com/salesmanager/core/model/reference/zone/Zone.java`, table `ZONE`
-a state or province of a country
+state or province of a country.
 - fields: id: Long, descriptions: List<ZoneDescription>, country: Country, name: String (not stored), code: String
 - relations: descriptions -> ZoneDescription, country -> Country
 - ZoneRepository queries: `findByCode`, `listByLanguage`, `listByLanguageAndCountry`
 
 ## ZoneDescription
 `sm-core-model/src/main/java/com/salesmanager/core/model/reference/zone/ZoneDescription.java`, table `ZONE_DESCRIPTION`
-translated name of a zone
+per-language zone name.
 - fields: zone: Zone
 - relations: zone -> Zone
 
@@ -739,7 +739,7 @@ translated name of a zone
 | `CUSTOMER_OPTION` | SELECT in `CustomerOptionRepository.findByCode`; SELECT in `CustomerOptionRepository.findByStore`; SELECT in `CustomerOptionRepository.findOne` |
 | `CUSTOMER_OPTION_SET` | SELECT in `CustomerOptionSetRepository.findByOptionId`; SELECT in `CustomerOptionSetRepository.findByOptionValueId`; SELECT in `CustomerOptionSetRepository.findByStore`; SELECT in `CustomerOptionSetRepository.findOne` |
 | `CUSTOMER_OPTION_VALUE` | SELECT in `CustomerOptionValueRepository.findByCode`; SELECT in `CustomerOptionValueRepository.findByStore`; SELECT in `CustomerOptionValueRepository.findOne` |
-| `CUSTOMER_REVIEW` | SELECT in `CustomerReviewRepository.findByReviewed`; SELECT in `CustomerReviewRepository.findByReviewer`; SELECT in `CustomerReviewRepository.findOne` |
+| `CUSTOMER_REVIEW` | SELECT in `CustomerReviewRepository.findByRevieweAndReviewed`; SELECT in `CustomerReviewRepository.findByReviewed`; SELECT in `CustomerReviewRepository.findByReviewer`; SELECT in `CustomerReviewRepository.findOne` |
 | `MANUFACTURER` | SELECT in `ManufacturerRepository.count`; SELECT in `ManufacturerRepository.findByCodeAndMerchandStore`; SELECT in `ManufacturerRepository.findByStoreAndLanguage`; SELECT in `ManufacturerRepository.findByStore`; SELECT in `ManufacturerRepository.findOne`; SELECT in `PageableManufacturerRepository.findByStore` |
 | `MERCHANT_CONFIGURATION` | SELECT in `MerchantConfigurationRepository.findByMerchantStoreAndKey`; SELECT in `MerchantConfigurationRepository.findByMerchantStoreAndType`; SELECT in `MerchantConfigurationRepository.findByMerchantStore` |
 | `MERCHANT_STORE` | SELECT in `MerchantRepository.existsByCode`; SELECT in `MerchantRepository.findAllStoreCodeNameEmail`; SELECT in `MerchantRepository.findAllStoreNames`; SELECT in `MerchantRepository.findByCode`; SELECT in `MerchantRepository.getById`; SELECT in `MerchantRepository.getByParent`; SELECT in `MerchantRepositoryImpl.listByCriteria`; SELECT in `PageableMerchantRepository.listAllRetailers`; SELECT in `PageableMerchantRepository.listAll`; SELECT in `PageableMerchantRepository.listByGroup`; SELECT in `PageableMerchantRepository.listByStore`; SELECT in `PageableMerchantRepository.listChilds`; SELECT in `ProductRepository.existsBySku` |
@@ -748,7 +748,7 @@ translated name of a zone
 | `ORDER_PRODUCT_DOWNLOAD` | SELECT in `OrderProductDownloadRepository.findByOrderId`; SELECT in `OrderProductDownloadRepository.findOne` |
 | `ORDER_STATUS_HISTORY` | SELECT in `OrderStatusHistoryRepository.findByOrderId` |
 | `PERMISSION` | SELECT in `PermissionRepository.findAll`; SELECT in `PermissionRepository.findByGroups`; SELECT in `PermissionRepository.findOne`; SELECT in `PermissionRepositoryImpl.listByCriteria` |
-| `PRODUCT` | SELECT in `CategoryRepositoryImpl.countProductsByCategories`; SELECT in `CategoryRepositoryImpl.listByProduct`; SELECT in `ManufacturerRepository.countByProduct`; SELECT in `ManufacturerRepository.findByCategoriesAndLanguage`; SELECT in `ManufacturerRepository.findByProductInCategoryId`; SELECT in `ProductQueryBuilder.buildProductQuery`; SELECT in `ProductRepositoryImpl.getByCode`; SELECT in `ProductRepositoryImpl.getByFriendlyUrl`; SELECT in `ProductRepositoryImpl.getById`; SELECT in `ProductRepositoryImpl.getProductForLocale`; SELECT in `ProductRepositoryImpl.getProductWithOnlyMerchantStoreById`; SELECT in `ProductRepositoryImpl.getProductsListByCategories`; SELECT in `ProductRepositoryImpl.getProductsListForLocale`; SELECT in `ProductRepositoryImpl.listByStore`; SELECT in `ProductRepositoryImpl.listByTaxClass`; SELECT in `ProductRepositoryImpl.productQueryV1`; SELECT in `ProductRepositoryImpl.productQueryV2` |
+| `PRODUCT` | SELECT in `CategoryRepositoryImpl.countProductsByCategories`; SELECT in `CategoryRepositoryImpl.listByProduct`; SELECT in `ManufacturerRepository.countByProduct`; SELECT in `ManufacturerRepository.findByCategoriesAndLanguage`; SELECT in `ManufacturerRepository.findByProductInCategoryId`; SELECT in `ProductQueryBuilder.buildProductQuery`; SELECT in `ProductRepository.existsBySku`; SELECT in `ProductRepositoryImpl.getByCode`; SELECT in `ProductRepositoryImpl.getByFriendlyUrl`; SELECT in `ProductRepositoryImpl.getById`; SELECT in `ProductRepositoryImpl.getProductForLocale`; SELECT in `ProductRepositoryImpl.getProductWithOnlyMerchantStoreById`; SELECT in `ProductRepositoryImpl.getProductsListByCategories`; SELECT in `ProductRepositoryImpl.getProductsListForLocale`; SELECT in `ProductRepositoryImpl.listByStore`; SELECT in `ProductRepositoryImpl.listByTaxClass`; SELECT in `ProductRepositoryImpl.productQueryV1`; SELECT in `ProductRepositoryImpl.productQueryV2` |
 | `PRODUCT_ATTRIBUTE` | SELECT in `PageableProductAttributeRepository.findByProductId`; SELECT in `ProductAttributeRepository.findByAttributeIds`; SELECT in `ProductAttributeRepository.findByOptionId`; SELECT in `ProductAttributeRepository.findByOptionValueId`; SELECT in `ProductAttributeRepository.findByProductId`; SELECT in `ProductAttributeRepository.findOne`; SELECT in `ProductAttributeRepository.findOptionsByCategoryLineage` |
 | `PRODUCT_AVAILABILITY` | SELECT in `PageableProductAvailabilityRepository.getByProductId`; SELECT in `PageableProductAvailabilityRepository.getBySku`; SELECT in `PageableProductAvailabilityRepository.listByStore`; SELECT in `ProductAvailabilityRepository.getById`; SELECT in `ProductAvailabilityRepository.getBySku` |
 | `PRODUCT_DIGITAL` | SELECT in `DigitalProductRepository.findByProduct`; SELECT in `DigitalProductRepository.findOne` |
@@ -757,6 +757,7 @@ translated name of a zone
 | `PRODUCT_OPTION_SET` | SELECT in `ProductOptionSetRepository.findByCode`; SELECT in `ProductOptionSetRepository.findByProductType`; SELECT in `ProductOptionSetRepository.findByStore`; SELECT in `ProductOptionSetRepository.findOne` |
 | `PRODUCT_OPTION_VALUE` | SELECT in `PageableProductOptionValueRepository.listOptionValues`; SELECT in `ProductOptionValueRepository.findByCode`; SELECT in `ProductOptionValueRepository.findByName`; SELECT in `ProductOptionValueRepository.findByReadOnly`; SELECT in `ProductOptionValueRepository.findByStoreId`; SELECT in `ProductOptionValueRepository.findOne` |
 | `PRODUCT_PRICE` | SELECT in `ProductPriceRepository.findByProductInventoty`; SELECT in `ProductPriceRepository.findByProduct`; SELECT in `ProductPriceRepository.findOne` |
+| `PRODUCT_RELATIONSHIP` | SELECT in `ProductRelationshipRepositoryImpl.getByGroup`; SELECT in `ProductRelationshipRepositoryImpl.getByTypeAndRelatedProduct`; SELECT in `ProductRelationshipRepositoryImpl.getByType`; SELECT in `ProductRelationshipRepositoryImpl.getGroupByType`; SELECT in `ProductRelationshipRepositoryImpl.getGroups`; SELECT in `ProductRelationshipRepositoryImpl.listByProducts` |
 | `PRODUCT_REVIEW` | SELECT in `ProductReviewRepository.findByCustomer`; SELECT in `ProductReviewRepository.findByProductAndCustomer`; SELECT in `ProductReviewRepository.findByProductNoCustomers`; SELECT in `ProductReviewRepository.findByProduct`; SELECT in `ProductReviewRepository.findOne` |
 | `PRODUCT_TYPE` | SELECT in `PageableProductTypeRepository.listByStore`; SELECT in `ProductTypeRepository.findByCode`; SELECT in `ProductTypeRepository.findById`; SELECT in `ProductTypeRepository.findByIds` |
 | `PRODUCT_VARIANT` | SELECT in `PageableProductVariantRepositoty.findByProductId`; SELECT in `ProductRepository.existsBySku`; SELECT in `ProductVariantRepository.existsBySkuAndProduct`; SELECT in `ProductVariantRepository.findById`; SELECT in `ProductVariantRepository.findByIds`; SELECT in `ProductVariantRepository.findByProductId`; SELECT in `ProductVariantRepository.findBySku`; SELECT in `ProductVariantRepository.findOne` |
