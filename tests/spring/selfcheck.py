@@ -235,6 +235,20 @@ def hidden_logic_case(files=HIDDEN_LOGIC):
                 set(re.findall(r'^### \S+?#(\w+)\(', (Path(tmp) / 'prompt.md').read_text('utf-8'), re.M)), run.stdout)
 
 
+TWO_RECEIVERS = {'com/acme/depot/Yard.java': """package com.acme.depot;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.*;
+abstract class Dock { void open() { int a = 1; int b = 2; int c = 3; int d = 4; int e = 5; } }
+@Service class NorthDock extends Dock {}
+@Service class SouthDock extends Dock {}
+@RestController class YardController {
+  NorthDock north; SouthDock south;
+  @PostMapping("/open") void openAll() { north.open(); south.open(); }
+  @PostMapping("/north") void openNorth() { north.open(); }
+}
+"""}
+
+
 def shared_base_case():
     """Tables written by one method that saves through two services inheriting the same save(), and by one at the top
     of a long chain of calls that loops."""
@@ -707,7 +721,11 @@ sw = (sw_graph.get('switches') or [{}])[0]
 words_line = next((l for l in md.splitlines() if l.startswith('Words used across names')), '')
 hidden = hidden_logic_case()
 XML_MAPPER = {'com/acme/depot/BoxMapper.java': 'package com.acme.depot;\nimport org.apache.ibatis.annotations.Mapper;\n@Mapper public interface BoxMapper { String find(long id); }\n'}
+two_receivers = hidden_logic_case(TWO_RECEIVERS)[1]
 checks = {
+    'report: a method called twice by one method, through two services, has one caller there and one line in the flow':
+        'Dock.open: 2 callers' in two_receivers
+        and two_receivers.split('POST /open', 2)[-1].split('###')[0].split('## ')[0].count('- Dock.open') == 1,
     'extract: SQL is found through constants (nested class, static import, enum, joined table name, Kotlin top level and companion); '
     'a WITH name, a shadowing parameter and a log text are no tables':
         hidden[0] == {'getHeavy': ['heavy_pallets'], 'getOne': ['pallets'], 'setMoved': ['moves'], 'trucks': ['trucks'],

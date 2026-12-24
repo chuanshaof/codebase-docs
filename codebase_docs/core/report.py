@@ -137,6 +137,10 @@ def flow(G, root, max_depth, expanded):
     """expanded is shared by all flows: each method's subtree is printed once in the whole digest."""
     lines = []
 
+    def steps(mid):
+        """The calls worth a line, one per method: the line does not say through which receiver a shared one is called."""
+        return list({e['dst']: e for e in reversed(G.calls(mid)) if not noise(G, e)}.values())[::-1]
+
     def walk(mid, depth, detail):
         m = G.methods[mid]
         pad = '  ' * depth
@@ -166,14 +170,12 @@ def flow(G, root, max_depth, expanded):
             if G.calls(mid):
                 lines[-1] += '  (depth limit)'
             return
-        for e in G.calls(mid):
-            if not noise(G, e):
-                walk(e['dst'], depth + 1, e.get('detail', ''))
+        for e in steps(mid):
+            walk(e['dst'], depth + 1, e.get('detail', ''))
 
     expanded.add(root)
-    for e in G.calls(root):
-        if not noise(G, e):
-            walk(e['dst'], 0, e.get('detail', ''))
+    for e in steps(root):
+        walk(e['dst'], 0, e.get('detail', ''))
     return lines
 
 
@@ -393,7 +395,7 @@ def main():
 
     # dead code candidates and hotspots
     dead_t, dead_m, used = dead_code(G)
-    fan_in = sorted(((len([e for e in G.inc[m['id']] if e['kind'] == 'calls']), m) for m in G.methods.values()
+    fan_in = sorted(((len({e['src'] for e in G.inc[m['id']] if e['kind'] == 'calls'}), m) for m in G.methods.values()
                      if m['kind'] == 'method' and not G.is_accessor(m)), key=lambda x: -x[0])
     sec['health'] = '\n'.join(
         ['## Possibly unused (no static references; check reflection, DI, config before deleting)']

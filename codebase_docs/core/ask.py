@@ -81,7 +81,7 @@ def excerpts(g, repo, budget):
     from docs import write_path
     G = Graph(g, include_tests=False)
     nodes = G.nodes
-    fan_in = Counter(e['dst'] for e in g['edges'] if e['kind'] == 'calls')
+    fan_in = Counter(dst for _, dst in {(e['src'], e['dst']) for e in g['edges'] if e['kind'] == 'calls'})
     for e in g['edges']:  # callers name the interface; the code that runs is its implementation
         if e['kind'] == 'overrides':
             fan_in[e['src']] += fan_in[e['dst']] / len(G.impls[e['dst']])
