@@ -61,7 +61,7 @@ class Graph:
             self.inc[e['dst']].append(e)
             if e['kind'] == 'overrides':
                 self.impls[e['dst']].append(e['src'])
-        self._works = {}
+        self._works = None
         names = defaultdict(set)
         for t in self.types.values():
             names[t['name']].add(t['id'])
@@ -80,16 +80,21 @@ class Graph:
         """Does a method do more than hand over a field? Judged by its body, not its name: data access, an entry point,
         more than a few steps, or a call to a method that works. An interface method does what its implementations do;
         with none in the code (a query interface, a remote client) it works unless it reads like a property."""
-        mid = m['id']
-        if mid not in self._works:
-            self._works[mid] = False  # a cycle of plain accessors does nothing
-            size = m['steps'] > TRIVIAL_STEPS if 'steps' in m else m.get('end_line', 0) - m.get('line', 0) >= TRIVIAL_LINES
-            self._works[mid] = bool(
-                m['kind'] != 'method' or m.get('sql') or m.get('entry') or not m.get('abstract') and size
-                or m.get('abstract') and not self.impls[mid] and (not self.is_property(m) or self.nodes[m['type']].get('repo_entity'))
-                or any(self.works(self.methods[x]) for x in [e['dst'] for e in self.out[mid] if e['kind'] == 'calls'] + self.impls[mid]
-                       if x in self.methods))
-        return self._works[mid]
+        if self._works is None:  # from the methods that work by themselves back to their callers and interfaces: calls can loop
+            todo = [k for k, x in self.methods.items() if self.works_alone(x)]
+            self._works = set(todo)
+            while todo:
+                x = todo.pop()
+                for y in [e['src'] for e in self.inc[x] if e['kind'] == 'calls'] + [e['dst'] for e in self.out[x] if e['kind'] == 'overrides']:
+                    if y in self.methods and y not in self._works:
+                        self._works.add(y)
+                        todo.append(y)
+        return m['id'] in self._works
+
+    def works_alone(self, m):
+        size = m['steps'] > TRIVIAL_STEPS if 'steps' in m else m.get('end_line', 0) - m.get('line', 0) >= TRIVIAL_LINES
+        return bool(m['kind'] != 'method' or m.get('sql') or m.get('entry') or not m.get('abstract') and size
+                    or m.get('abstract') and not self.impls[m['id']] and (not self.is_property(m) or self.nodes[m['type']].get('repo_entity')))
 
     def named_accessor(self, m):
         return bool(m.get('synthetic') or self.rules.ACCESSOR.match(m['name']) or self.rules.SETTER.match(m['name']))

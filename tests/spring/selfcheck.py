@@ -722,8 +722,20 @@ sw = (sw_graph.get('switches') or [{}])[0]
 words_line = next((l for l in md.splitlines() if l.startswith('Words used across names')), '')
 hidden = hidden_logic_case()
 XML_MAPPER = {'com/acme/depot/BoxMapper.java': 'package com.acme.depot;\nimport org.apache.ibatis.annotations.Mapper;\n@Mapper public interface BoxMapper { String find(long id); }\n'}
+LOOPED_GETTERS = {'com/acme/depot/Gate.java': """package com.acme.depot;
+class Gate {
+  org.springframework.jdbc.core.JdbcTemplate jdbc;
+  String getCode() { getKey(); return find(); }
+  String getKey() { return getCode(); }
+  String getLeft() { return getRight(); }
+  String getRight() { return getLeft(); }
+  String find() { return jdbc.queryForObject("SELECT code FROM gates", String.class); }
+}
+"""}
 two_receivers = hidden_logic_case(TWO_RECEIVERS)[1]
 checks = {
+    'report: getters that call each other do work when one of them reads the database, whichever is judged first':
+        hidden_logic_case(LOOPED_GETTERS)[2] == {'getCode', 'getKey', 'find'},
     'report: a method called twice by one method, through two services, has one caller there and one line in the flow, '
     'where it is called first':
         'Dock.open: 2 callers' in two_receivers
