@@ -312,11 +312,8 @@ class KBody:
                         X.methods[dst] = {'id': dst, 'kind': r['kind'], 'name': r['name'], 'type': r['recv']}
                     X.edges.append({'src': self.m['id'], 'dst': dst, 'kind': 'calls', 'line': line, 'detail': detail})
         sql = X.sql_in(body, self.ctx, self.scope, self.locals) if body is not None else []
-        for a in self.m.get('annotations', []):
-            if a['name'] in X.QUERY_ANNOTATIONS:
-                sql += X.strings(a['args'].get('value', ''))
         for a in (kids(kid(node, 'modifiers'), 'annotation') if node is not None else ()):  # @Query(Queries.FIND)
             if txt(kid(kid(a, 'constructor_invocation'), 'user_type')).split('.')[-1] in X.QUERY_ANNOTATIONS:
-                sql += X.sql_in(a, self.ctx, self.scope)
+                sql += X.sql_in(a, self.ctx, self.scope, query=True)
         if entry := X.sql_entry(sql):
             self.m['sql'] = entry

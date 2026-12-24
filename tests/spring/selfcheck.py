@@ -740,8 +740,39 @@ interface BillRepository extends org.springframework.data.jpa.repository.JpaRepo
 """, '../../test/java/com/acme/depot/FakeBills.java': """package com.acme.depot;
 class FakeBills implements BillRepository { public java.util.List<Bill> getLate() { return null; } }
 """}
+JOINED_NAMES = {'com/acme/depot/CrateDao.java': """package com.acme.depot;
+import org.springframework.data.jpa.repository.Query;
+interface CrateNames {
+  String CRATES = "crates";
+  String DELETE_OLD = "DELETE FROM old_";
+  String RENAME = "update Crate c set c.name = ?1";
+}
+interface CrateRepository {
+  @Query(value = "select * from big_" + CrateNames.CRATES, nativeQuery = true) Object inAnnotation();
+  @Query("update Crate c " + "set c.open = c.open + 1") void split();
+  @Query(CrateNames.RENAME) void byConstant();
+}
+class CrateDao {
+  org.springframework.jdbc.core.JdbcTemplate jdbc;
+  void prefix() { jdbc.update("DELETE FROM app_" + CrateNames.CRATES); }
+  void schema() { jdbc.update("DELETE FROM app." + CrateNames.CRATES); }
+  void constantPrefix() { jdbc.update(CrateNames.DELETE_OLD + CrateNames.CRATES); }
+  void choice(boolean all) { jdbc.update("DELETE FROM lids" + (all ? "" : pick("SELECT id FROM hinges"))); }
+  String pick(String s) { return s; }
+}
+""", 'com/acme/depot/LidStore.kt': """package com.acme.depot
+private const val LIDS = "lids"
+interface LidStore {
+    @org.springframework.data.jpa.repository.Query("select * from kt_$LIDS")
+    fun inTemplate(): Any
+}
+"""}
 two_receivers = hidden_logic_case(TWO_RECEIVERS)[1]
 checks = {
+    'extract: a table name joined from parts is one table, in code, annotations and Kotlin templates; the parts are none':
+        hidden_logic_case(JOINED_NAMES)[0] == {
+            'inAnnotation': ['big_crates'], 'split': ['Crate'], 'byConstant': ['Crate'], 'prefix': ['app_crates'], 'schema': ['app.crates'],
+            'constantPrefix': ['old_crates'], 'choice': ['hinges', 'lids'], 'inTemplate': ['kt_lids']},
     'report: a fake of a repository in the tests does not hide its getter from the flow':
         '- BillRepository.getLate' in hidden_logic_case(FAKED_REPOSITORY)[1].split('### GET /late')[-1].split('##')[0],
     'report: getters that call each other do work when one of them reads the database, whichever is judged first':

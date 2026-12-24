@@ -493,6 +493,7 @@ def find_field(fqn, name):
 # ---------------------------------------------------------------- SQL text, followed through constants
 
 STRING_NODES = {'string_literal', 'multiline_string_literal'}  # the second is Kotlin's text block
+JOIN_NODES = {'binary_expression', 'parenthesized_expression'}
 MEMBER_NODES = {'field_access', 'navigation_expression'}  # Queries.FIND in Java, in Kotlin
 QUERY_ANNOTATIONS = ('Query', 'Select', 'Update', 'Insert', 'Delete', 'NamedQuery')
 
@@ -526,7 +527,7 @@ def text_of(n, ctx, scope, seen=()):
     out, todo = [], [n]
     while todo:
         x = todo.pop()
-        if x.type in ('binary_expression', 'parenthesized_expression'):
+        if x.type in JOIN_NODES:
             todo.extend(reversed(x.named_children))
         elif x.type in STRING_NODES:
             s = re.sub(r'\\[nrt]', ' ', txt(x).strip('"'))
@@ -543,16 +544,26 @@ def constant_text(name, ctx, scope, seen):
     return text_of(*hit, (*seen, name)) if hit else ' '
 
 
-def sql_in(node, ctx, scope, local=(), seen=None):
-    """SQL texts a piece of code uses: written there, joined from parts, or held by a constant or field it names."""
+def sql_in(node, ctx, scope, local=(), seen=None, query=False):
+    """SQL texts a piece of code uses: written there, joined from parts, or held by a constant or field it names.
+    query: the code is a query annotation, so its texts need not look like SQL."""
     seen = set() if seen is None else seen  # declarations already followed: constants can name each other
-    out = []
+    out, read = [], set()  # read: parts of a + already read whole; alone, "from app_" + NAME would add a table app_
     for n in preorder(node):
         p = n.parent.type if n.parent is not None else ''
-        if n.type in STRING_NODES or n.type == 'binary_expression' and p not in ('binary_expression', 'parenthesized_expression'):
+        if n.id in read:
+            continue
+        if n.type in STRING_NODES or n.type == 'binary_expression' and p not in JOIN_NODES:
             s = text_of(n, ctx, scope)
-            if SQL_TABLE_RE.search(s) and looks_like_sql(s, p == 'binary_expression') and not in_log_call(n):
+            if query or SQL_TABLE_RE.search(s) and looks_like_sql(s, p == 'binary_expression') and not in_log_call(n):
                 out.append(s)
+                todo = [n]
+                while todo:
+                    x = todo.pop()
+                    if x.type in JOIN_NODES:
+                        todo += x.named_children
+                    elif x.type in STRING_NODES or constant_text(txt(x), ctx, scope, ()).strip():
+                        read.add(x.id)
         elif n.type in MEMBER_NODES or n.type == 'identifier' and p not in MEMBER_NODES:
             name = txt(n)
             if name.split('.')[0] in local or in_log_call(n) \
@@ -561,7 +572,7 @@ def sql_in(node, ctx, scope, local=(), seen=None):
             hit = find_init(name, ctx, scope) if re.fullmatch(r'[\w.]+', name) else None
             if hit and hit[0].id not in seen:
                 seen.add(hit[0].id)
-                out += sql_in(*hit, seen=seen)
+                out += sql_in(*hit, seen=seen, query=query)
     return out
 
 
@@ -874,12 +885,9 @@ class Body:
                 if is_project(r):
                     edges.append({'src': self.m['id'], 'dst': r, 'kind': 'instantiates', 'line': n.start_point[0] + 1})
         sql = sql_in(body, self.ctx, self.scope, self.locals) if body is not None else []
-        for a in self.m.get('annotations', []):  # @Query("select ...") on repository methods
-            if a['name'] in QUERY_ANNOTATIONS:
-                sql += strings(a['args'].get('value', ''))
-        for a in (modifiers(node).named_children if node is not None and modifiers(node) else ()):  # @Query(Queries.FIND)
+        for a in (modifiers(node).named_children if node is not None and modifiers(node) else ()):  # @Query("select ..."), @Query(Queries.FIND)
             if a.type == 'annotation' and txt(a.child_by_field_name('name')).split('.')[-1] in QUERY_ANNOTATIONS:
-                sql += sql_in(a.child_by_field_name('arguments'), self.ctx, self.scope)
+                sql += sql_in(a.child_by_field_name('arguments'), self.ctx, self.scope, query=True)
         names = self.m.pop('_table_names', [])
         if names:  # the client calls of this method use the tables its request builders name
             # shortcut: a request built in one method and sent in another gives "DYNAMODB ?" there and table ? here
