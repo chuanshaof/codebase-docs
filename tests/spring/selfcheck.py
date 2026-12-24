@@ -732,8 +732,18 @@ class Gate {
   String find() { return jdbc.queryForObject("SELECT code FROM gates", String.class); }
 }
 """}
+FAKED_REPOSITORY = {'com/acme/depot/Bills.java': """package com.acme.depot;
+import org.springframework.web.bind.annotation.*;
+@jakarta.persistence.Entity class Bill { Long id; }
+interface BillRepository extends org.springframework.data.jpa.repository.JpaRepository<Bill, Long> { java.util.List<Bill> getLate(); }
+@RestController class BillController { BillRepository bills; @GetMapping("/late") Object late() { return bills.getLate(); } }
+""", '../../test/java/com/acme/depot/FakeBills.java': """package com.acme.depot;
+class FakeBills implements BillRepository { public java.util.List<Bill> getLate() { return null; } }
+"""}
 two_receivers = hidden_logic_case(TWO_RECEIVERS)[1]
 checks = {
+    'report: a fake of a repository in the tests does not hide its getter from the flow':
+        '- BillRepository.getLate' in hidden_logic_case(FAKED_REPOSITORY)[1].split('### GET /late')[-1].split('##')[0],
     'report: getters that call each other do work when one of them reads the database, whichever is judged first':
         hidden_logic_case(LOOPED_GETTERS)[2] == {'getCode', 'getKey', 'find'},
     'report: a method called twice by one method, through two services, has one caller there and one line in the flow, '

@@ -59,7 +59,7 @@ class Graph:
         for e in g['edges']:
             self.out[e['src']].append(e)
             self.inc[e['dst']].append(e)
-            if e['kind'] == 'overrides':
+            if e['kind'] == 'overrides' and e['src'] in self.methods:  # a fake in the tests is no implementation
                 self.impls[e['dst']].append(e['src'])
         self._works = None
         names = defaultdict(set)
@@ -153,7 +153,7 @@ def flow(G, root, max_depth, expanded):
     def walk(mid, depth, detail):
         m = G.methods[mid]
         pad = '  ' * depth
-        impls = [i for i in G.impls.get(mid, []) if i in G.methods]
+        impls = G.impls.get(mid, [])
         if m['kind'] == 'method' and m.get('abstract') and len(impls) == 1:
             iface = G.tname(m['type'])
             mid, m = impls[0], G.methods[impls[0]]  # interface with one implementation: show the implementation

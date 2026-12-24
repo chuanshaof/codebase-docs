@@ -83,7 +83,7 @@ def excerpts(g, repo, budget):
     nodes = G.nodes
     fan_in = Counter(dst for _, dst in {(e['src'], e['dst']) for e in g['edges'] if e['kind'] == 'calls'})
     for e in g['edges']:  # callers name the interface; the code that runs is its implementation
-        if e['kind'] == 'overrides':
+        if e['kind'] == 'overrides' and e['src'] in G.methods:
             fan_in[e['src']] += fan_in[e['dst']] / len(G.impls[e['dst']])
     methods = [n for n in g['nodes'] if n['kind'] == 'method' and n.get('line') and not nodes[n['type']].get('test')
                and not n.get('abstract') and not G.trivial(n)]
