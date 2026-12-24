@@ -44,15 +44,15 @@ def question_words(q):
     return sorted({w for w in words(q) | joined if len(w) >= 3 and w not in COMMON_WORDS and w not in QUESTION_WORDS})
 
 
-def doc_words(docs, qws, types):
+def doc_words(texts, qws, types):
     """Plain words to code names through the docs: a page line that holds a question word (a shopper checks out) links
     it to the names cited in backticks on that line and the two after it (`OrderApi.checkout`): {type id: words}."""
     by_name = defaultdict(set)
     for tid, t in types.items():
         by_name[t['name']].add(tid)
     out = defaultdict(set)
-    for p in docs:
-        lines = p.read_text('utf-8', 'replace').splitlines()
+    for text in texts.values():
+        lines = text.splitlines()
         for i, line in enumerate(lines):
             h = hits(qws, words(line))
             if h:
@@ -69,11 +69,11 @@ def hits(qws, names):
     return {q for q in qws if any(w.startswith(q) or (q.startswith(w) and q[len(w):] in ENDINGS) for w in nw)}
 
 
-def doc_mentions(docs, name, limit=4):
+def doc_mentions(texts, name, limit=4):
     pat = re.compile(rf'\b{re.escape(name)}\b')
     out = []
-    for p in docs:
-        for i, line in enumerate(p.read_text('utf-8', 'replace').splitlines(), 1):
+    for p, text in texts.items():
+        for i, line in enumerate(text.splitlines(), 1):
             if pat.search(line):
                 out.append(f'{p.name if p.parent.name != "reference" else "reference/" + p.name}:{i}')
                 break  # first mention per page is enough to point the reader there
@@ -86,6 +86,7 @@ def lookup(gp, question, tokens=4000, docs_dir=None, excerpt_tokens=0, repo=None
     g = json.loads(Path(gp).read_text('utf-8'))
     G = Graph(g, include_tests=False)
     docs = sorted(Path(docs_dir).glob('*.md')) + sorted(Path(docs_dir).glob('reference/*.md'))
+    texts = {p: p.read_text('utf-8', 'replace') for p in docs}
 
     qws = question_words(question)
     if not qws:
@@ -107,7 +108,7 @@ def lookup(gp, question, tokens=4000, docs_dir=None, excerpt_tokens=0, repo=None
             meth_hits[m['type']].add(m['id'])
             if e:
                 entry_hit.add(m['type'])
-    doc_w = doc_words(docs, qws, G.types)
+    doc_w = doc_words(texts, qws, G.types)
     for tid in G.types:
         why[tid] = name_w[tid] | meth_w[tid] | doc_w[tid]
     # a word few classes match tells more than one most of them match (order in a shop): weight by rarity (IDF)
@@ -141,6 +142,9 @@ def lookup(gp, question, tokens=4000, docs_dir=None, excerpt_tokens=0, repo=None
 
     out, left, shown = [], [], []
     for tid in ranked:
+        if out and score[tid] < score[ranked[0]] / 3:
+            left.append(G.tname(tid))
+            continue
         t = G.types[tid]
         ms = [m for m in G.methods.values() if m.get('type') == tid and m['kind'] == 'method' and not G.is_accessor(m)
               and not m.get('synthetic')]
@@ -149,7 +153,7 @@ def lookup(gp, question, tokens=4000, docs_dir=None, excerpt_tokens=0, repo=None
         full = [m for m in ms if m['id'] in meth_hits[tid] or m.get('entry')][:12] or ms[:8]
         block = [f"## {G.tname(tid)} ({t['role']} {t['type_kind']}) {t['file']}",
                  f"matched: {', '.join(sorted(why[tid]))}" + (f"; table `{t['table']}`" if t.get('table') else '')]
-        pages = doc_mentions(docs, t['name'])
+        pages = doc_mentions(texts, t['name'])
         block.append('docs: ' + (', '.join(pages) if pages else 'not mentioned in the pages'))
         for m in full:
             e = m.get('entry')
@@ -167,7 +171,7 @@ def lookup(gp, question, tokens=4000, docs_dir=None, excerpt_tokens=0, repo=None
         if rest:
             block.append(f"- other methods: {', '.join(rest)}")
         text = '\n'.join(block)
-        if out and (score[tid] < score[ranked[0]] / 3 or est_tokens('\n\n'.join(out + [text])) > tokens):
+        if out and est_tokens('\n\n'.join(out + [text])) > tokens:
             left.append(G.tname(tid))
             continue
         out.append(text)

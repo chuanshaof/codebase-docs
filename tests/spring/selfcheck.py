@@ -715,7 +715,7 @@ import lookup as lookup_py  # noqa: E402
 with tempfile.TemporaryDirectory() as tmp:  # a page in plain words, the class cited on the line below it
     (Path(tmp) / '3-flows.md').write_text('## When a shopper buys\nTrigger: `Checkout.run`.\n\n\n'
                                           'Refunds are not covered here.\n\n\n\n`Unrelated` is cited far from both words.\n', 'utf-8')
-    found = lookup_py.doc_words([Path(tmp) / '3-flows.md'], ['buy', 'refund'],
+    found = lookup_py.doc_words({Path(tmp) / '3-flows.md': (Path(tmp) / '3-flows.md').read_text('utf-8')}, ['buy', 'refund'],
                                 {'t.Checkout': {'name': 'Checkout'}, 't.Unrelated': {'name': 'Unrelated'}})
     lk_docs = {q: {t for t, ws in found.items() if q in ws} for q in ['buy', 'refund']}
 LONG_HOOK = ''.join(f'line {i} of a long lookup |\n' for i in range(900))  # about 24,000 characters
