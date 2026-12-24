@@ -5,6 +5,9 @@ with this plugin loaded (hook on) and without it (plain Claude Code), and record
 whether the answer names the code the question is about. Each run's record, answer included, is in `results/`, named
 by the plugin commit it ran on. Newest first.
 
+Answer keys: questions 2, 10, 13 and 16 were widened later, for the generation eval (`evals/generate/RESULTS.md`);
+graded again with them, both runs below keep the same results.
+
 ## 2026-12-24, commit 8b8809f
 
 - Plugin: commit 8b8809f. Since 3e0f946: the hook adds the docs section the question is about and whole methods

@@ -95,6 +95,11 @@ Each is the folder the skill wrote for a public repo, copied unchanged (see [exa
 Every name the model cites is checked against the code; names it invented are marked "(not found in code)" in the
 pages and listed in `.work/citations.md`.
 
+Against plain Claude writing the same pages, measured on 2026-12-24 at commit a7fec92 (Sonnet, Shopizer, 3
+generations each): a fifth of the cost without prompt caching ($1.57 against $8.18; with caching $1.52 against
+$1.88), no invented names in either, and both doc sets answered all 22 test questions. Details:
+[evals/generate/RESULTS.md](evals/generate/RESULTS.md).
+
 ## Contributing
 
 Bugs and ideas: open an [issue](https://github.com/chuanshaof/codebase-docs/issues). Code: fork and open a pull
