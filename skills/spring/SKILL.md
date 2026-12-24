@@ -46,7 +46,8 @@ The dry run writes `<out>/.work/prompt.md` and sends nothing. Keep the two empty
 on a rerun: with an API key set, `ask.py` sends the prompt to the API to count its tokens, and the plugin's Python has
 no API client, so it would stop with `ModuleNotFoundError`.
 Relay what extract prints: files, types, entry points, call resolution rate. Warn loudly if it finds no entry points
-or the resolution rate is under 80%: the docs will be thin. If it warns that classes are defined more than once, the
+or the resolution rate is under 80%: the docs will be thin. Warn just as loudly if it says no table was found for data
+access classes: the docs will miss what those read and write. If it warns that classes are defined more than once, the
 repo holds copies of one app (variants, old versions): show the folders it names and ask which one to analyse, then
 rerun on that folder only.
 
