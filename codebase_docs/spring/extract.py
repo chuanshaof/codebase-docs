@@ -123,8 +123,10 @@ def register_type(t):
 def in_log_call(n):
     """The literal is (part of) the message of a print or logger call: "read " + id + " from the database in ms "."""
     p = n.parent
-    while p is not None and p.type in ('binary_expression', 'parenthesized_expression', 'argument_list'):
+    while p is not None and p.type in ('binary_expression', 'parenthesized_expression', 'argument_list', 'value_argument', 'value_arguments'):
         p = p.parent
+    if p is not None and p.type == 'call_expression':  # Kotlin
+        return txt(p.named_children[0]).rsplit('.', 1)[-1] in LOG_CALLS
     return p is not None and p.type == 'method_invocation' and txt(p.child_by_field_name('name')) in LOG_CALLS
 
 

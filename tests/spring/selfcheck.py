@@ -210,10 +210,11 @@ public class PalletController {
 private const val DRIVERS = "drivers"
 private const val FIND_DRIVERS = "SELECT name FROM $DRIVERS WHERE active = 1"
 class DriverStore(private val jdbc: org.springframework.jdbc.core.JdbcTemplate) {
-    companion object { const val ROUTES = \"\"\"SELECT id
+    companion object { const val HINT = "delete from hints where needed"; const val ROUTES = \"\"\"SELECT id
         FROM routes\"\"\" }
     fun getDrivers(): List<String> = jdbc.queryForList(FIND_DRIVERS, String::class.java)
     fun routes(): List<String> = jdbc.queryForList(ROUTES, String::class.java)
+    fun explainDrivers() { log.info(HINT); println("delete from hinted where needed") }
 }
 """}
 
