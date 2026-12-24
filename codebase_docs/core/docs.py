@@ -283,7 +283,7 @@ def write_path(G):
 
 def unseen_logic(G, prompt):
     """The gap line on what the model did not read, from the prompt it was given; '' when it read all of it."""
-    shown = set(re.findall(r'^### (\S+#.*?\)) \(\S+:\d+-\d+\)$', prompt, re.M))
+    shown = set(re.findall(r'^### (\S+#.*?\)) \(.+:\d+-\d+\)$', prompt, re.M))
     path = write_path(G)
     main = [m for m in G.methods.values() if m['kind'] == 'method' and m['id'] in path and m.get('steps', 0) >= MAIN_STEPS]
     left = sorted((m for m in main if m['id'] not in shown), key=lambda m: (-m['steps'], m['id']))

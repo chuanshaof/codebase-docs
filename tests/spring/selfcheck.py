@@ -307,8 +307,8 @@ void settle(Bill t) {{ /* {'why ' * 5000} */
     env = {k: v for k, v in __import__('os').environ.items() if k not in ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN')}
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
-        (t / 'repo').mkdir()
-        (t / 'repo/Bill.java').write_text(src, 'utf-8')
+        (t / 'repo/my app').mkdir(parents=True)  # a space in the path: the risks page finds what was read by file and lines
+        (t / 'repo/my app/Bill.java').write_text(src, 'utf-8')
         subprocess.run([sys.executable, STACK / 'extract.py', t / 'repo', '-o', t / 'graph.json'], check=True, capture_output=True)
 
         def ask(limit):
