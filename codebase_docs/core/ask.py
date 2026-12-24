@@ -216,7 +216,7 @@ def main():
         how = 'exact (count_tokens)'
     else:
         tin = est_tokens(system + user)
-        how = 'ESTIMATE chars/4, code often runs 20-30% higher; set ANTHROPIC_API_KEY for an exact count'
+        how = 'ESTIMATE chars/4, the real count can be about twice this; set ANTHROPIC_API_KEY for an exact count'
     worst = tin * price_in / 1e6 + a.max_output * price_out / 1e6
     print(f'[ask] input {tin} tokens ({how})')
     print(f'[ask] cost: input ${tin * price_in / 1e6:.2f} + output up to ${a.max_output * price_out / 1e6:.2f} '

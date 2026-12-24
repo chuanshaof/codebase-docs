@@ -357,7 +357,7 @@ in a local and a parameter, a DynamoDB table, and a handler the template names t
 - Lambda: event sources, IAM and environment values (bucket, queue and topic names) are deploy-time and not read,
   so the docs show which AWS service a function calls, not which bucket or queue. A handler named in deploy config
   by a non-literal (`!Sub`, a variable) is not found. Python and Node handlers are listed as outside the code.
-- Token counts are estimated as chars/4.
+- Token counts are estimated as chars/4; the real count of a prompt full of code can be about twice that.
 
 ## Existing tools (researched 2026-12)
 
