@@ -208,6 +208,17 @@ def excerpts(G, mids, repo, budget):
     return '\n\n'.join(out) if len(out) > 1 else '(no source excerpts: the matched methods are abstract or not found)'
 
 
+HOOK_CHARS = 9500  # Claude Code saves hook output over 10,000 characters to a file, and the model pays a request to read it
+
+
+def fit(text, limit=HOOK_CHARS):
+    """text cut at a line end to at most limit characters, saying so; the estimate in the budgets runs short on code."""
+    if len(text) <= limit:
+        return text
+    note = '\n(cut to fit the hook size limit: open the docs pages or files above for more)'
+    return text[:limit - len(note)].rsplit('\n', 1)[0] + note
+
+
 ASKING = re.compile(r'\?|^\s*(how|what|where|why|which|who|when|does|do|is|are|can|explain|show|walk|tell)\b', re.I)
 
 
@@ -244,9 +255,9 @@ def hook():
         return
     if '\n## ' not in text:
         return  # nothing matched: adding only warnings would cost tokens for no help
-    print(f"[codebase-docs] Local lookup for this question in {out} (docs pages there; paths relative to {out.parent}). "
-          "Answer from it, the source below and the docs pages it names; open other files only if these do not answer "
-          "the question, and say so. Ignore it if the question is not about this code.\n" + text)
+    print(fit(f"[codebase-docs] Local lookup for this question in {out} (docs pages there; paths relative to {out.parent}). "
+              "Answer from it, the source below and the docs pages it names; open other files only if these do not answer "
+              "the question, and say so. Ignore it if the question is not about this code.\n" + text))
 
 
 def main():

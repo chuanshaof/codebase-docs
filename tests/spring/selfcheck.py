@@ -718,6 +718,7 @@ with tempfile.TemporaryDirectory() as tmp:  # a page in plain words, the class c
     found = lookup_py.doc_words([Path(tmp) / '3-flows.md'], ['buy', 'refund'],
                                 {'t.Checkout': {'name': 'Checkout'}, 't.Unrelated': {'name': 'Unrelated'}})
     lk_docs = {q: {t for t, ws in found.items() if q in ws} for q in ['buy', 'refund']}
+LONG_HOOK = ''.join(f'line {i} of a long lookup |\n' for i in range(900))  # about 24,000 characters
 lk_types = re.findall(r'^## (\S+)', lk.stdout, re.M)
 sw = (sw_graph.get('switches') or [{}])[0]
 words_line = next((l for l in md.splitlines() if l.startswith('Words used across names')), '')
@@ -817,6 +818,10 @@ checks = {
         and 'OrderServiceImpl.java:51-' in hk['question'] and 'notificationService.orderCancelled(order);' in hk['question']
         and '## OrderServiceImpl' in hk['ask'] and hk['statement'] == hk['command'] == hk['bad'] == hk['off'] == ''
         and hk['codes'] == {0},
+    'lookup hook: output stays under the 10,000 characters Claude Code passes inline, cut at a line end and saying so':
+        len(lookup_py.fit(LONG_HOOK)) <= 10000 and lookup_py.fit(LONG_HOOK).endswith('docs pages or files above for more)')
+        and LONG_HOOK.startswith(lookup_py.fit(LONG_HOOK).rsplit('\n', 1)[0] + '\n')
+        and lookup_py.fit('short\ntext') == 'short\ntext',
     'lookup: a question with no searchable words is an ERROR, not an empty answer':
         lk_empty.returncode == 1 and 'ERROR' in lk_empty.stderr,
     'digest: words recurring across names, for key terms, without common programming words':
