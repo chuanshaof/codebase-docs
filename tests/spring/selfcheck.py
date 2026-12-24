@@ -243,7 +243,8 @@ abstract class Dock { void open() { int a = 1; int b = 2; int c = 3; int d = 4; 
 @Service class SouthDock extends Dock {}
 @RestController class YardController {
   NorthDock north; SouthDock south;
-  @PostMapping("/open") void openAll() { north.open(); south.open(); }
+  @PostMapping("/open") void openAll() { north.open(); ring(); south.open(); }
+  void ring() { int a = 1; int b = 2; int c = 3; int d = 4; int e = 5; }
   @PostMapping("/north") void openNorth() { north.open(); }
 }
 """}
@@ -723,9 +724,10 @@ hidden = hidden_logic_case()
 XML_MAPPER = {'com/acme/depot/BoxMapper.java': 'package com.acme.depot;\nimport org.apache.ibatis.annotations.Mapper;\n@Mapper public interface BoxMapper { String find(long id); }\n'}
 two_receivers = hidden_logic_case(TWO_RECEIVERS)[1]
 checks = {
-    'report: a method called twice by one method, through two services, has one caller there and one line in the flow':
+    'report: a method called twice by one method, through two services, has one caller there and one line in the flow, '
+    'where it is called first':
         'Dock.open: 2 callers' in two_receivers
-        and two_receivers.split('POST /open', 2)[-1].split('###')[0].split('## ')[0].count('- Dock.open') == 1,
+        and re.findall(r'^- (\S+)', two_receivers.split('### POST /open')[1].split('##')[0], re.M) == ['Dock.open', 'YardController.ring'],
     'extract: SQL is found through constants (nested class, static import, enum, joined table name, Kotlin top level and companion); '
     'a WITH name, a shadowing parameter and a log text are no tables':
         hidden[0] == {'getHeavy': ['heavy_pallets'], 'getOne': ['pallets'], 'setMoved': ['moves'], 'trucks': ['trucks'],

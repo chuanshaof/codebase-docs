@@ -139,7 +139,11 @@ def flow(G, root, max_depth, expanded):
 
     def steps(mid):
         """The calls worth a line, one per method: the line does not say through which receiver a shared one is called."""
-        return list({e['dst']: e for e in reversed(G.calls(mid)) if not noise(G, e)}.values())[::-1]
+        first = {}
+        for e in G.calls(mid):
+            if not noise(G, e):
+                first.setdefault(e['dst'], e)
+        return first.values()
 
     def walk(mid, depth, detail):
         m = G.methods[mid]
