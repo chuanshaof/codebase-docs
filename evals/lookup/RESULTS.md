@@ -5,6 +5,30 @@ with this plugin loaded (hook on) and without it (plain Claude Code), and record
 whether the answer names the code the question is about. Each run's record, answer included, is in `results/`, named
 by the plugin commit it ran on. Newest first.
 
+## 2026-12-24, commit 8b8809f
+
+- Plugin: commit 8b8809f. Since 3e0f946: the hook adds the docs section the question is about and whole methods
+  (not 40 lines), and reads the docs pages once (the lookup took 3 to 8 seconds on Shopizer, now 0.4 to 2.7)
+- Same setup as the run below: Claude Code 2.1.358, `sonnet` (claude-sonnet-5-6), Shopizer at 6a4a0a65, the same 22
+  questions, 3 runs each, Read/Grep/Glob only. 132 runs, none failed. Data: `results/8b8809f-sonnet.jsonl`
+
+| Means per question | Hook on | Hook off (no plugin) | Saved | Saved at 3e0f946 |
+|---|---|---|---|---|
+| Answers right | 66/66 | 66/66 | | |
+| Requests | 4.18 | 5.23 | 20% | 8% |
+| Input tokens | 194,546 | 257,990 | 25% | 4% |
+| Cost without prompt caching (Sonnet list prices) | $0.418 | $0.553 | 24% | 4% |
+| Billed by Claude Code (with prompt caching) | $0.140 | $0.178 | 21% | 10% |
+
+What it shows:
+
+- The docs section and whole methods cut a fifth of the requests. 8 of 66 hook runs answered in 1 or 2 requests;
+  none did before. Where a flow in `3-flows.md` matches the question the saving is large (shipping quotes 87%, add to
+  cart 88%); where none matches it stays small or negative (from -27% to +36% per question).
+- No hook run timed out.
+- Grading: the key of question 15 was widened after this run (a right answer named `OrderFacadeImpl` and the route,
+  not `OrderStatus`); both runs were graded again with it.
+
 ## 2026-12-24, commit 3e0f946
 
 - Plugin: commit 3e0f946 (0.8.1 plus the fix that keeps the hook's output under 10,000 characters)

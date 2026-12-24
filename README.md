@@ -49,11 +49,11 @@ request is paid in full. Measured on the mock repo, one question, `claude -p`:
 | No hook: search, read, grep, read, then answer | 5 (39k, 44k, 47k, 50k, 52k) | 233k |
 | Hook: the lookup comes with the question, then answer | 1 (39k setup + 3k lookup) | 42k |
 
-That was one question on Haiku. On a real repo with Sonnet the saving is much smaller: Sonnet checks the source
-anyway. Measured on 2026-12-24 at commit 3e0f946 (Claude Code 2.1.358), 22 questions about the Shopizer example, 3
-runs each with the plugin and without, every answer right in both: 5.0 requests a question with the hook against
-5.4 without, 4% fewer input tokens, and 10% less billed with prompt caching. Details and per-run data:
-[evals/lookup/RESULTS.md](evals/lookup/RESULTS.md).
+That was one question on Haiku. On a real repo with Sonnet the saving is smaller: Sonnet checks the source anyway.
+Measured on 2026-12-24 at commit 8b8809f (Claude Code 2.1.358), 22 questions about the Shopizer example, 3 runs each
+with the plugin and without, every answer right in both: 4.2 requests a question with the hook against 5.2 without,
+25% fewer input tokens, and 21% less billed with prompt caching. It saves most where a flow in the docs matches the
+question. Details and per-run data: [evals/lookup/RESULTS.md](evals/lookup/RESULTS.md).
 
 The hook does the searching locally, for free, before the first request, so the setup is paid once instead of once
 per search step. It adds nothing to a prompt that is not a question or finds no docs; `CODEBASE_DOCS_LOOKUP=off`

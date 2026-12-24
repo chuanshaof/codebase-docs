@@ -14,7 +14,7 @@
   {"q": "How does a new customer sign up?", "need": [["registerCustomer", "CustomerFacade"]]},
   {"q": "How are admin users authenticated, compared with customers?", "need": [["JWTAdminAuthenticationManager", "JWTAdminAuthenticationProvider", "JWTAdminServicesImpl"]]},
   {"q": "What is used for caching?", "need": [["Infinispan", "CacheUtils"]]},
-  {"q": "How can I change an order's status?", "need": [["OrderStatusHistory", "updateOrderStatus", "OrderStatus"]]},
+  {"q": "How can I change an order's status?", "need": [["OrderStatusHistory", "updateOrderStatus", "OrderStatus", "OrderFacadeImpl"]]},
   {"q": "Can one install run several shops?", "need": [["MerchantStore"]]},
   {"q": "Where do I configure the database?", "need": [["database.properties", "application.properties"]]},
   {"q": "How are cart totals worked out before checkout?", "need": [["caculateOrder", "calculateShoppingCartTotal", "OrderTotalSummary"]]},
