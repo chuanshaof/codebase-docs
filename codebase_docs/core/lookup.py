@@ -79,7 +79,48 @@ def doc_mentions(texts, name, limit=4):
                 break  # first mention per page is enough to point the reader there
     return out[:limit]
 
-def lookup(gp, question, tokens=4000, docs_dir=None, excerpt_tokens=0, repo=None):
+
+LIST_PAGES = {'2-data-model.md', '5-api.md'}  # docs.py FILES: the pages that list rather than explain
+
+
+def doc_sections(texts, qws, budget):
+    """The docs sections a question is about, diagrams left out: the pages say in plain words what the code does and
+    cite it, so plain wording (sign up, shops) reaches the right code where name matching misses it. Rarer words weigh
+    more."""
+    secs = []
+    for p, text in texts.items():
+        if p.parent.name == 'reference' or p.name in LIST_PAGES:
+            continue  # lists of routes and tables: the graph part covers them
+        for part in re.split(r'^## ', text, flags=re.M)[1:]:
+            head, _, body = part.partition('\n')
+            body = re.sub(r'^```.*?^```\n?', '', body, flags=re.M | re.S).strip()  # diagrams repeat the text
+            secs.append((p, head.strip(), body, hits(qws, words(head)), hits(qws, words(body))))
+    if not secs:
+        return []
+    df = {q: sum(1 for s in secs if q in s[3] | s[4]) for q in qws}
+    idf = {q: math.log((len(secs) + 1) / (df[q] + 1)) + 0.1 for q in qws}
+    total = sum(idf[q] for q in qws if df[q])  # a word no section uses says nothing about which one
+    # the heading must hold a question word, and the section at least a third of the question's weight: one common word
+    # (product, order) in a heading is not what the question is about
+    score = [(3 * sum(idf[q] for q in s[3]) + sum(idf[q] for q in s[4] - s[3]), i) for i, s in enumerate(secs)
+             if s[3] and sum(idf[q] for q in s[3] | s[4]) >= total / 3]
+    out, left = [], budget
+    ranked = sorted(score, key=lambda x: -x[0])[:2]
+    for sc, i in ranked:
+        if out and sc < ranked[0][0] / 2:
+            break
+        p, head, body = secs[i][:3]
+        text = f"## From the docs: {p.name}, {head}\n{body}"
+        if len(text) > left:
+            if left < 300:
+                break  # a heading and a line or two: not worth the space
+            text = text[:left - 40].rsplit('\n', 1)[0] + f"\n(section cut: the rest is in {p.name})"
+        out.append(text)
+        left -= len(text)
+    return out
+
+
+def lookup(gp, question, tokens=4000, docs_dir=None, excerpt_tokens=0, repo=None, section_chars=0):
     """The lookup as lines of text. Raises ValueError when the question has no word to search for."""
     lines = []
     emit = lines.append
@@ -136,6 +177,9 @@ def lookup(gp, question, tokens=4000, docs_dir=None, excerpt_tokens=0, repo=None
         emit('[lookup] WARNING: no name holds ' + '; '.join(f"'{q}'" + (f" (close: {', '.join(n)})" if n else '')
                                                          for q, n in near.items())
               + '. In-house abbreviations or words the code never uses: check the terms in 0-overview.md.')
+    sections = doc_sections(texts, qws, section_chars) if section_chars else []
+    if sections:
+        emit('\n\n'.join(sections))
     if not ranked:
         emit('[lookup] WARNING: nothing in the graph matches. Answer from the docs pages, or name a class.')
         return lines
@@ -188,7 +232,7 @@ def lookup(gp, question, tokens=4000, docs_dir=None, excerpt_tokens=0, repo=None
 
 def excerpts(G, mids, repo, budget):
     """The source of the methods the question names, as numbered lines, so the reader needs no file read for them."""
-    out, files = ['## Source of the matched methods'], {}
+    out, files, skipped = ['## Source of the matched methods'], {}, []
     for mid in mids:
         m = G.methods[mid]
         if m.get('abstract') or G.is_setter(m):
@@ -200,12 +244,14 @@ def excerpts(G, mids, repo, budget):
         src = files[f]
         if src is None:
             continue
-        lo, hi = m['line'], min(m['end_line'], m['line'] + 39)  # shortcut: 40 lines a method, enough for most handlers
+        lo, hi = m['line'], m['end_line']  # the whole method: a cut one sends the reader to the file anyway
         text = f"{f}:{lo}-{hi}\n" + '\n'.join(f'{i} {src[i - 1]}' for i in range(lo, min(hi, len(src)) + 1))
         if est_tokens('\n'.join(out + [text])) > budget:
-            out.append(f'(more methods cut by the budget: read {f}:{lo}-{m["end_line"]} if needed)')
-            break
+            skipped.append(f'{f}:{lo}-{hi}')  # too big for what is left: a smaller one after it may still fit
+            continue
         out.append(text)
+    if skipped:
+        out.append(f"(more matched methods, over the budget: {', '.join(skipped[:6])})")
     missing = [f for f, v in files.items() if v is None]
     if missing:
         out.append(f"(source not found under {repo}: {', '.join(missing[:5])}; the graph may be from another checkout)")
@@ -254,14 +300,15 @@ def hook():
         if not gp:
             return
         out = gp.parent.parent
-        text = '\n'.join(lookup(gp, prompt, tokens=1500, docs_dir=out, excerpt_tokens=1200, repo=out.parent))
+        # sizes: the docs sections, the graph part and the source share the hook's 9,500 characters
+        text = '\n'.join(lookup(gp, prompt, tokens=700, docs_dir=out, excerpt_tokens=950, repo=out.parent, section_chars=2400))
     except Exception:  # noqa: BLE001 - a broken lookup must not stop the user's prompt
         return
     if '\n## ' not in text:
         return  # nothing matched: adding only warnings would cost tokens for no help
     print(fit(f"[codebase-docs] Local lookup for this question in {out} (docs pages there; paths relative to {out.parent}). "
-              "Answer from it, the source below and the docs pages it names; open other files only if these do not answer "
-              "the question, and say so. Ignore it if the question is not about this code.\n" + text))
+              "The docs sections and source lines below are the current code's: do not read them again. Answer from them "
+              "and the graph part; open other files only if these do not answer the question, and say so. Ignore it if the question is not about this code.\n" + text))
 
 
 def main():

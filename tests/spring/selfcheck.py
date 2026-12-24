@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent  # tests/spring: this file and its mock repos
 ROOT = HERE.parents[1]
@@ -718,6 +719,17 @@ with tempfile.TemporaryDirectory() as tmp:  # a page in plain words, the class c
     found = lookup_py.doc_words({Path(tmp) / '3-flows.md': (Path(tmp) / '3-flows.md').read_text('utf-8')}, ['buy', 'refund'],
                                 {'t.Checkout': {'name': 'Checkout'}, 't.Unrelated': {'name': 'Unrelated'}})
     lk_docs = {q: {t for t, ws in found.items() if q in ws} for q in ['buy', 'refund']}
+SECTION_PAGES = {  # a flow in plain words with a diagram, a route list, and a section on something else
+    Path('3-flows.md'): '# Key flows\n## Customer registration\nTrigger: `AuthApi.register`\n```mermaid\nflowchart LR\n  A --> B\n```\n'
+                        '1. `CustomerFacade.register` saves the new customer.\n## Change order status\n1. `OrderApi.status` sets it.\n',
+    Path('5-api.md'): '# API\n## Customer registration\n- POST /customer/register\n'}
+lk_sections = lookup_py.doc_sections(SECTION_PAGES, lookup_py.question_words('How does a new customer register?'), 2000)
+EXCERPT_SRC = ''.join(f'    step({i});\n' for i in range(1, 61))
+with tempfile.TemporaryDirectory() as tmp:  # a 62-line method: the excerpt holds all of it, not its first 40 lines
+    (Path(tmp) / 'Big.java').write_text('void run() {\n' + EXCERPT_SRC + '}\n', 'utf-8')
+    fake = SimpleNamespace(methods={'m': {'type': 't', 'line': 1, 'end_line': 62}}, types={'t': {'file': 'Big.java'}},
+                                 is_setter=lambda m: False)
+    lk_excerpt = lookup_py.excerpts(fake, ['m'], tmp, 2000)
 LONG_HOOK = ''.join(f'line {i} of a long lookup |\n' for i in range(900))  # about 24,000 characters
 lk_types = re.findall(r'^## (\S+)', lk.stdout, re.M)
 sw = (sw_graph.get('switches') or [{}])[0]
@@ -818,6 +830,11 @@ checks = {
         and 'OrderServiceImpl.java:51-' in hk['question'] and 'notificationService.orderCancelled(order);' in hk['question']
         and '## OrderServiceImpl' in hk['ask'] and hk['statement'] == hk['command'] == hk['bad'] == hk['off'] == ''
         and hk['codes'] == {0},
+    'lookup: the docs section a question is about comes with it, diagram left out; route and table lists do not':
+        len(lk_sections) == 1 and lk_sections[0].startswith('## From the docs: 3-flows.md, Customer registration')
+        and '`CustomerFacade.register`' in lk_sections[0] and 'mermaid' not in lk_sections[0] and 'Change order status' not in lk_sections[0],
+    'lookup: a matched method comes whole, not cut at 40 lines':
+        'Big.java:1-62' in lk_excerpt and '61     step(60);' in lk_excerpt,
     'lookup hook: output stays under the 10,000 characters Claude Code passes inline, cut at a line end and saying so':
         len(lookup_py.fit(LONG_HOOK)) <= 10000 and lookup_py.fit(LONG_HOOK).endswith('docs pages or files above for more)')
         and LONG_HOOK.startswith(lookup_py.fit(LONG_HOOK).rsplit('\n', 1)[0] + '\n')
