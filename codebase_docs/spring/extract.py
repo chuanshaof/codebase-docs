@@ -562,7 +562,7 @@ def sql_in(node, ctx, scope, local=(), seen=None, query=False):
                     x = todo.pop()
                     if x.type in JOIN_NODES:
                         todo += x.named_children
-                    elif x.type in STRING_NODES or constant_text(txt(x), ctx, scope, ()).strip():
+                    elif text_of(x, ctx, scope).strip():
                         read.add(x.id)
         elif n.type in MEMBER_NODES or n.type == 'identifier' and p not in MEMBER_NODES:
             name = txt(n)
